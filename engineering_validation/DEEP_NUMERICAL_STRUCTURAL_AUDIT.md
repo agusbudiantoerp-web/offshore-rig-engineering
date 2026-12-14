@@ -198,3 +198,20 @@ These values are covered by automated tests. This is a bounded independent bench
 The reviewed fixed-leg notebook evaluated the same wavelength equation twice with `fsolve(..., 100)`, ignored solver convergence metadata, and did not check the dispersion residual. The equation is equivalent to the linear finite-depth dispersion relation `omega² = g k tanh(k d)`. For positive finite period, depth and gravity, its right-hand side is strictly increasing for positive `k`, so there is one positive root.
 
 An isolated `engineering_validation/wave_dispersion.py` now brackets that positive root and solves it with Brent's method, validates physical inputs and checks the residual. The reviewed notebook uses this helper and computes wavelength from `2π/k`. Regression tests cover the finite-depth equation, deep-water limiting behavior, and invalid inputs. This is a numerical root-finding/convergence improvement; the dispersion equation and physical parameters are unchanged. The original fixed-leg notebook remains untouched and neither original nor reviewed notebook has been executed.
+
+
+## PDE pipe mass parameter — shared gravity and inertia basis
+
+A source-level inspection of the reviewed PDE notebook establishes that the single input mp = 125.90 (commented as "submerged pipe weight" but dimensioned [kg/m]) is used in multiple physically distinct roles:
+
+- The translational pipe inertia block in fun1() is assembled directly from mp as a line-mass coefficient.
+- The pipe rotary inertia terms I1, I2, and I3 are also calculated from that same mp and the pipe radii.
+- The distributed gravity load is separately formed as fe_g = [0, 0, -mp*9.81].
+
+The notebook also defines water density qw = 1025 kg/m³ and pipe diameters, but the inspected source does not derive mp from steel, coating, contents, or displaced-water contributions. The pipe inertia block contains no separately identified pipe hydrodynamic added-mass matrix; T.MA is the vessel's six-DOF added-mass matrix, not pipe added mass.
+
+This creates a material model-form ambiguity: the same quantity is treated as the pipe's inertial line mass and as the mass basis for a net submerged gravity load. If mp is already a net submerged mass (as its comment suggests), using it as structural translational and rotary inertia may under-represent pipe inertia. If mp is structural mass, mp*g alone does not document displaced-water buoyancy. Hydrodynamic added mass is a further distinct term and must not be conflated with static buoyancy.
+
+The prior geometric hand-check (bare steel annulus minus external displaced seawater) numerically approaches 125.90 kg/m for the stated dimensions and densities, but that consistency does not establish the intended physical meaning or upstream provenance of the notebook constant.
+
+**Disposition:** unresolved engineering blocker. Obtain the original mass-property schedule and hydrodynamic model definition; explicitly partition structural mass (steel/coating/content), displaced-water buoyancy, and pipe added mass; then derive translational and rotary inertia and gravity terms independently. Do not substitute one partition into the solver by assumption. No notebook equation or numerical output was changed, and the notebook remains unexecuted.
