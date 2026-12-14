@@ -38,6 +38,13 @@ class PipelayStressDiagnosticTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             max_bending_surface_von_mises(1e308, 1e308, 0.0)
 
+
+    def test_overflow_guards_cover_surface_sum_and_equivalent_multiplier(self):
+        with self.assertRaisesRegex(ValueError, "Combined axial surface stress"):
+            max_bending_surface_von_mises(1e308, 1e308, 0.0)
+        with self.assertRaisesRegex(ValueError, "Equivalent stress"):
+            plane_stress_von_mises(1.7e308, -1.7e308)
+
     def test_large_finite_stress_without_overflow_is_preserved(self):
         value = plane_stress_von_mises(1e150, 0.0)
         self.assertTrue(math.isfinite(value))
