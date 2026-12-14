@@ -553,3 +553,20 @@ The reviewed notebook uses the opposite vertical basis for its scalar z coordina
 **Disposition:** the apparent vertical sign reversal is explained by an opposite vertical basis, so it is not by itself evidence of a sign defect. This resolves only the coordinate-sign ambiguity. It does **not** close the separate assembly issue: the notebook evaluates `f7` only at the lower node, appends zero contact force at all other nodes, and comments the `f7` contribution out of both static and dynamic residuals. The paper's weak-form energy includes the seabed spring potential integrated over the pipe domain (Eq. 70), and Eq. 38 describes contact on the pipe section that is in contact with the seabed. Thus a finite laid/contacting length requires distributed activation and a consistent weak-form contribution. If the notebook intentionally models only a suspended span with a fixed touchdown endpoint, that reduced scope must be explicitly stated and independently justified; it must not be described as the full distributed-contact Jensen model.
 
 The source basis for this comparison is the paper's reference-frame definition (Sec. 2.2), submerged restoring term (Eq. 33), seabed interaction law and penetration definition (Eq. 38), and potential-energy expression (Eq. 70). The paper PDF is available at https://www.fossen.biz/publications/2010%20Jensen%20et%20al%20JOE.pdf. No notebook, solver, or simulation was executed, and no force term was enabled.
+
+
+## 14. PDE pipe distributed-mass input — independent bare-pipe consistency check
+
+The reviewed PDE notebook declares `mp = 125.90` with the comment “submerged pipe weight” and units `[kg/m]`. It then uses `mp` both in the gravity load `fe_g = [0, 0, -mp*9.81]` and in the pipe translational/rotational inertia terms. The units and usage therefore indicate a mass per unit length, not a force per unit length; the comment is imprecise.
+
+A narrow independent check was added in `engineering_validation/pde_submerged_mass_audit.py`. For the reviewed geometry `d0=0.762 m`, `dI=0.696 m`, water density `qw=1025 kg/m³`, and an explicitly assumed bare steel density `7850 kg/m³`:
+
+- steel annular area = 0.07557729447 m²;
+- steel mass = 593.28176157 kg/m;
+- displaced external water mass = 467.43764947 kg/m;
+- bare-pipe effective submerged mass = 125.84411210 kg/m;
+- notebook value = 125.90 kg/m, a relative difference of approximately 0.0444%.
+
+The close match is a strong numerical consistency clue that `mp` may represent bare steel mass minus external buoyancy for this section. It is **not proof of upstream provenance**: the notebook does not show where 125.90 was constructed, and the comparison assumes bare steel, no coating, no internal contents, no marine growth, and no hydrodynamic added mass. The value must be traced to its original pipe-property/load definition before it is accepted as the correct structural inertia and submerged weight for the modeled configuration.
+
+Added focused tests for the reference arithmetic, mismatch disposition, geometry/density domain, non-finite values, and invalid submerged-mass domains. The helper is not wired into the notebook or solver and does not change `mp`, any mass matrix, load, or engineering output. The notebook remains unexecuted.
