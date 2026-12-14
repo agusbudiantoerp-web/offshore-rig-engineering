@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from engineering_validation.pde_pipe_mass_properties import decompose_pipe_mass_properties
+from engineering_validation.pde_pipe_mass_properties import (\n    compare_inherited_mass_parameter,\n    decompose_pipe_mass_properties,\n)
 
 
 class PdePipeMassPropertiesTests(unittest.TestCase):
@@ -75,6 +75,27 @@ class PdePipeMassPropertiesTests(unittest.TestCase):
             self.base(water_density_kg_m3=math.inf)
         with self.assertRaises(ValueError):
             self.base(outer_diameter_m=1e200, inner_diameter_m=1e199)
+
+
+    def test_inherited_mp_matches_net_submerged_mass_not_bare_steel_mass(self):
+        props = self.base()
+        audit = compare_inherited_mass_parameter(125.90, props, relative_tolerance=0.01)
+        self.assertTrue(audit["matches_net_submerged_mass"])
+        self.assertFalse(audit["matches_structural_mass"])
+        self.assertAlmostEqual(audit["net_submerged_mass_relative_error"], 0.00044410419639052214)
+        self.assertEqual(
+            audit["interpretation"],
+            "numerically_matches_net_submerged_mass_not_structural_mass",
+        )
+        self.assertTrue(audit["potential_net_mass_used_as_inertia_warning"])
+        self.assertEqual(audit["status"], "REVIEW_REQUIRED")
+
+    def test_inherited_mass_comparison_rejects_invalid_tolerance(self):
+        props = self.base()
+        with self.assertRaises(ValueError):
+            compare_inherited_mass_parameter(125.90, props, relative_tolerance=1.0)
+        with self.assertRaises(ValueError):
+            compare_inherited_mass_parameter(math.nan, props)
 
     def test_gravity_weight_is_not_used_as_inertial_mass(self):
         r1 = self.base(gravity_m_s2=9.81)
