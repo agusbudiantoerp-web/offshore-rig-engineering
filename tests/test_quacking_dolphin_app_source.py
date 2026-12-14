@@ -50,6 +50,9 @@ class QuackingDolphinAppSourceTests(unittest.TestCase):
         )
         self.assertNotIn('raise RuntimeError(\n        "OPENAI_API_KEY is not configured.', self.logic_source)
 
+    def test_whitespace_only_api_key_is_normalized_to_missing(self):
+        self.assertIn('OPENAI_API_KEY = OPENAI_API_KEY.strip() or None', self.logic_source)
+
     def test_missing_api_key_displays_setup_guidance_and_disables_chat(self):
         self.assertIn("if MODEL is None:", self.source)
         self.assertIn("Tambahkan OPENAI_API_KEY pada Streamlit Secrets", self.source)
