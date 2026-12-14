@@ -45,10 +45,10 @@ class QuackingDolphinDeploymentSourceTests(unittest.TestCase):
 
     def test_live_tool_runs_shared_preflight_before_solver_equations(self):
         source = (APP_DIR / "logic.py").read_text(encoding="utf-8")
-        preflight = source.index("validate_static_pipelay_inputs(preflight_inputs)")
-        first_equation = source.index("Pi = 3.14")
-        self.assertLess(preflight, first_equation)
         self.assertIn("StaticPipelayInputs", source)
+        self.assertIn("run_validated_static_pipelay(preflight_inputs)", source)
+        self.assertNotIn("validate_static_pipelay_inputs(preflight_inputs)", source)
+        self.assertNotIn("Pi = 3.14", source)
 
     def test_local_streamlit_secrets_are_git_ignored(self):
         gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
