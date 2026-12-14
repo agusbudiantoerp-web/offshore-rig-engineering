@@ -19,11 +19,6 @@ if not OPENAI_API_KEY:
     except Exception:
         OPENAI_API_KEY = None
 
-if not OPENAI_API_KEY:
-    raise RuntimeError(
-        "OPENAI_API_KEY is not configured. Set it in the deployment secrets "
-        "or as an environment variable; do not commit API keys to Git."
-    )
 import sys
 from pathlib import Path
 
@@ -36,13 +31,15 @@ from engineering_validation.static_pipelay_adapter import run_validated_static_p
 
 
 class DialogModel:
-    openai_client= None
-    _model= None
+    openai_client = None
+    _model = None
 
     def __init__(self, model, api_key_):
         self._model = model
         self._key = api_key_
-        self.openai_client = langchain_openai.ChatOpenAI(model=self._model, openai_api_key=self._key)
+        self.openai_client = langchain_openai.ChatOpenAI(
+            model=self._model, openai_api_key=self._key
+        )
 
 
 class StaticAnInput(BaseModel):
@@ -69,42 +66,19 @@ class StaticAnInput(BaseModel):
     # Lay-Barge Input Data
     thetaPT: float = Field(..., description="Angle of inclination of firing line from horizontal, [deg]")
     LFL: float = Field(..., description="Length of pipe on inclined firing line, [m]")
-    RB: float = Field(..., description="Radius of over-bend curve  between stinger and straight section of firing line, [m]")
-    ELPT: float = Field(..., description="Height of Point of Tangent above  Reference Point (sternpost at keel level),[m]")
+    RB: float = Field(..., description="Radius of over-bend curve between stinger and straight section of firing line, [m]")
+    ELPT: float = Field(..., description="Height of Point of Tangent above Reference Point (sternpost at keel level), [m]")
     LPT: float = Field(..., description="Horizontal distance between Point of Tangent and Reference Point, [m]")
     ELWL: float = Field(..., description="Elevation of Water Level above Reference Point, [m]")
     LMP: float = Field(..., description="Horizontal distance between Reference Point and Marriage Point, [m]")
     RS: float = Field(..., description="Stinger radius, [m]")
-    CL: float = Field(..., description="Chord length of the stinger between the Marriage Point and the Lift-Off Point at the second from last roller , [m]")
+    CL: float = Field(..., description="Chord length of the stinger between the Marriage Point and the Lift-Off Point at the second from last roller, [m]")
 
 
 @tool(args_schema=StaticAnInput)
 def get_static_pipelay_res(ODs, ts, Es, SMYS, rho_s, tFBE, rhoFBE, tconc, rho_conc, d,
                             rho_sea, mu_roller, thetaPT, LFL, RB, ELPT, LPT, ELWL, LMP, RS, CL):
-    """Static analysis for pipelay offshore operation.
-        Default parameters if not specified by user:
-        ODs = 761,
-        ts = 761-690,
-        Es = 210,
-        SMYS =358,
-        rho_s = 7850,
-        tFBE = 0,
-        rhoFBE = 1300,
-        tconc = 0 ,
-        rho_conc = 2250,
-        d =  700,
-        rho_sea = 1025,
-        mu_roller = 0.1,
-        thetaPT = 3,
-        LFL = 116,
-        RB = 150,
-        ELPT = 8,
-        LPT = 10,
-        ELWL = 6,
-        LMP = 5,
-        RS = 135,
-        CL = 60
-        """
+    """Static analysis for pipelay offshore operation."""
     preflight_inputs = StaticPipelayInputs(
         ODs=ODs, ts=ts, Es=Es, SMYS=SMYS, rho_s=rho_s,
         tFBE=tFBE, rhoFBE=rhoFBE, tconc=tconc, rho_conc=rho_conc,
@@ -122,4 +96,7 @@ def get_static_pipelay_res(ODs, ts, Es, SMYS, rho_s, tFBE, rhoFBE, tconc, rho_co
         "assessment_status": result["assessment_status"],
     }
 
-MODEL = DialogModel("gpt-4o-mini", OPENAI_API_KEY)
+
+# Keep the UI importable when credentials are not configured. The application
+# can then display setup guidance instead of crashing during module import.
+MODEL = DialogModel("gpt-4o-mini", OPENAI_API_KEY) if OPENAI_API_KEY else None
