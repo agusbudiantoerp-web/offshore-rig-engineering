@@ -226,5 +226,20 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
         self.assertIn("return a * (np.cosh(x / a) - 1.0)", catenary)
         self.assertIn("z0 = catenary_z(x0, w, Tx)", catenary)
 
+    def test_pde_dynamic_lower_endpoint_enforces_source_clamped_boundary(self):
+        _, notebook = notebook_code(REVIEWED / "pde_pipe_v33c_reviewed.ipynb")
+        code_cells = [
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        ]
+        imports = next(source for source in code_cells if "from engineering_validation.pde_boundary_conditions" in source)
+        dynamic = next(source for source in code_cells if "def dynamic_func(" in source)
+        self.assertIn("enforce_fixed_node_derivative", imports)
+        self.assertIn("return enforce_fixed_node_derivative(ans, N, node_index=0)", dynamic)
+        self.assertIn("u(0,t)=0", " ".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "markdown"
+        ))
+
 if __name__ == "__main__":
     unittest.main()
