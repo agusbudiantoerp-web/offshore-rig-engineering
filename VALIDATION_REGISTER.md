@@ -321,3 +321,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 
 - Added the source-model contact potential `U(k)=∫_0^k k_s(x)dx` to the isolated diagnostic helper and verified numerically that `dU/dk=k_s(k)` in both branches and at the C1 transition.
 - Added monotonicity, nonnegativity and invalid-input tests. This validates the scalar spring's conservative potential, not the notebook's residual assembly; `f7` remains excluded and no contact term is wired into the solver.
+
+
+## Static pipelay touchdown stress interaction — 2026-12-15
+
+- Independently verified the live tool's zero-shear equivalent stress interaction `sqrt(σ_axial²+σ_hoop²-σ_axialσ_hoop)` as the plane-stress von Mises invariant and confirmed that both bending extreme fibres are evaluated.
+- Added a helper with the full `+3τ²` term and regression tests for the zero-shear limit, bending envelope and non-finite inputs.
+- This does not validate omitted shear, external-pressure stress assumptions, coating/load transfer, ovalization, residual stress or design allowables. Diagnostic is not wired into the solver; no stress result changed.
