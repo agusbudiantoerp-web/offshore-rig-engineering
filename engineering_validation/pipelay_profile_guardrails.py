@@ -73,13 +73,14 @@ def validate_static_pipelay_inputs(
     di = ODs - 2 * ts
     dac = ODs + 2 * tFBE
     dcoat = dac + 2 * tconc
-    area_s = math.pi / 4 * (ODs * ODs - di * di)
+    legacy_pi = 3.14  # match inherited static_pipelay.py arithmetic exactly
+    area_s = legacy_pi / 4 * (ODs * ODs - di * di)
     mass_dry = (
         area_s * rho_s
-        + math.pi / 4 * (dac * dac - ODs * ODs) * rhoFBE
-        + math.pi / 4 * (dcoat * dcoat - dac * dac) * rho_conc
+        + legacy_pi / 4 * (dac * dac - ODs * ODs) * rhoFBE
+        + legacy_pi / 4 * (dcoat * dcoat - dac * dac) * rho_conc
     ) / 1e6
-    mass_sea = (math.pi / 4 * dcoat * dcoat * rho_sea) / 1e6
+    mass_sea = (legacy_pi / 4 * dcoat * dcoat * rho_sea) / 1e6
     w_sub = (mass_dry - mass_sea) * 9.81
     if w_sub <= 0:
         raise ValueError("selected pipe/coating geometry has non-positive submerged weight")
