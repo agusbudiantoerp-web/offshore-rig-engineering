@@ -90,8 +90,8 @@ def decompose_pipe_mass_properties(
     m_coating = coating_area * rho_c
     m_contents = contents_area * rho_i
     m_growth = growth_area * rho_g
-    m_structural = m_steel + m_coating + m_contents
-    m_physical = m_structural + m_growth
+    m_structural = m_steel
+    m_physical = m_steel + m_coating + m_contents + m_growth
 
     def annulus_inertias(mass: float, r_outer: float, r_inner: float) -> tuple[float, float]:
         polar = 0.5 * mass * (r_outer * r_outer + r_inner * r_inner)
@@ -136,6 +136,7 @@ def decompose_pipe_mass_properties(
         "contents_mass_kg_m": m_contents,
         "marine_growth_mass_kg_m": m_growth,
         "structural_mass_kg_m": m_structural,
+        "pipe_and_coating_mass_kg_m": m_steel + m_coating,
         "total_physical_mass_kg_m": m_physical,
         "polar_mass_moment_kg_m": i_polar,
         "diametral_mass_moment_kg_m": i_diametral,
