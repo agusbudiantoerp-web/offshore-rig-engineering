@@ -11,7 +11,19 @@ class PdeHydrodynamicDragAuditTests(unittest.TestCase):
         coefficients = np.array([1.0, 1.5, 2.0])
         actual = anisotropic_drag_global(np.eye(3), velocity, current, 0.75, 1025.0, coefficients)
         relative = velocity - current
-        expected = 0.5 * 0.75 * 1025.0 * coefficients * np.abs(relative) * relative
+        transverse_speed = np.linalg.norm(relative[1:])
+        expected_shape = np.array([
+            abs(relative[0]) * relative[0],
+            transverse_speed * relative[1],
+            transverse_speed * relative[2],
+        ])
+        expected = 0.5 * 0.75 * 1025.0 * coefficients * expected_shape
+        np.testing.assert_allclose(actual, expected)
+
+    def test_transverse_drag_uses_combined_transverse_speed(self):
+        velocity = np.array([0.0, 3.0, 4.0])
+        actual = anisotropic_drag_global(np.eye(3), velocity, [0, 0, 0], 1.0, 1000.0, [1, 1, 1])
+        expected = 0.5 * 1000.0 * np.array([0.0, 15.0, 20.0])
         np.testing.assert_allclose(actual, expected)
 
     def test_drag_is_objective_under_common_global_rotation(self):
