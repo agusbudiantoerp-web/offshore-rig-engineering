@@ -117,3 +117,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - For the notebook inputs (T=15.4 s, d=61 m, g=9.81 m/s²), derived values are k≈0.02014643658 rad/m and ω≈0.40799904592 rad/s; supplied values are 0.0201 rad/m and 0.408 rad/s.
 - The difference is within the diagnostic's default 0.5% rounding tolerance. The check reports consistency and does not overwrite supplied values.
 - CI: [54 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49281814116). This includes static notebook syntax validation; no notebook was executed.
+
+### Static pipelay roller recurrence — zero-friction limit benchmark (2026-12-14)
+
+- Added an independent Gauss–Legendre quadrature hand-check for the frictionless circular-arc equilibrium integral (dT/d\phi=-Rw\sin\phi).
+- Regression tests extract the nested legacy `T2` function from the unchanged solver and compare its `mu=0` limit against the independent integral for multiple arc-angle intervals.
+- This is a bounded limiting-case check only. It does not validate finite-friction sign, the recurrence denominator, roller normal reaction, or local air/submerged line-load selection.
+- Latest code/test CI: [56 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49284628512). No notebook or application was run.
