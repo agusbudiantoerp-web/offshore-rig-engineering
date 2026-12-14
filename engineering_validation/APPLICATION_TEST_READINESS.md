@@ -281,3 +281,11 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - This supplements the roundoff-aware tight-tolerance test; it does not change the physical reference model or its default one-percent comparison.
 - Latest code/test commit: `13b96f491e6473a6a5c837c3fa20e4be353700f2`. CI for this exact commit is pending; the preceding code/test checkpoint `5f7c2e3808581312046fe82118882d7ac469da1d` passed 197 tests in run [49418141608](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49418141608).
 - Structural mass/buoyancy partition, distributed seabed-contact assembly, static vessel preload scope, and approved mixed-unit residual criteria remain unresolved. Application remains NOT READY for manual testing.
+
+
+## Static pipelay friction direction — additional model-scope blocker (2026-12-15)
+
+- The inherited solver hard-codes positive friction contributions in the three roller-arc `T2` evaluations and the firing-line top-tension term. `T2` preserves the supplied angle order in `1 - mu_roller*sin((phi1-phi2)/2)`; reversing the order changes the denominator.
+- Neither the legacy solver signature nor the live tool schema has an explicit sliding/travel-direction input. The legacy source comment describes the tensioner requirement as recovery of pipe onboard, but the live tool description is generic offshore pipelay. This may represent a single assumed operating direction; the code alone does not establish that the same friction signs are valid for deployment and recovery.
+- Required evidence: a source-backed free-body derivation for each contact segment, stated tangent/normal and roller-reaction conventions, explicit sliding direction, and an independently benchmarked reverse-direction case. Do not implement reverse operation by blindly negating `mu`.
+- No inherited solver equation, result, or UI input was changed. The finite-friction law remains unverified. **Application test status remains NOT READY.**
