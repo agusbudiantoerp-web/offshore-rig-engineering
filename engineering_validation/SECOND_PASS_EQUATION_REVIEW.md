@@ -456,3 +456,18 @@ This verifies that the isolated scalar spring law admits the expected conservati
 The live static-pipelay tool evaluates the touchdown equivalent stress using `σ_vm = sqrt(σ_axial² + σ_hoop² - σ_axial σ_hoop)` at both extreme bending fibres, then takes the larger value. This is the zero-shear plane-stress von Mises invariant. An isolated helper `engineering_validation/pipelay_stress_diagnostic.py` adds the full `+3τ²` term for independent reference and tests the zero-shear limit, both bending fibres, and non-finite rejection.
 
 This confirms the algebraic interaction formula only. The live tool supplies no shear component to this check; the adequacy of neglecting shear, the external-pressure stress model (including use of `Dhyd` in the axial pressure term), coating/load transfer, residual stress, ovalization and applicable installation acceptance criteria remain unverified. The helper is not wired into the solver; no stress result changed.
+
+
+## 35. PDE lower-end kinematic boundary — explicit dynamic clamp
+
+The governing source states that the pipe is clamped at the seabed, with u(0,t)=0 and R(0,t)=I (Jensen et al., 2010, Eq. 39). The static residual enforces the lower node's six coordinates against the prescribed reference. In contrast, the inherited dynamic ODE included node 0 in the integrated state vector but did not explicitly constrain its six coordinate rates and six velocity rates. The node had no internal force terms and its f7 term was omitted; zero initial velocity could make it appear stationary, but this did not structurally enforce the Dirichlet boundary.
+
+Added `engineering_validation/pde_boundary_conditions.py` with `enforce_fixed_node_derivative(rhs, node_count, node_index=0)`. The reviewed notebook now applies it to the dynamic right-hand side, zeroing the twelve derivative entries belonging to node 0 (six coordinate derivatives and six velocity derivatives). This is a source-backed boundary-condition correction; it does not change the remaining node equations, mass matrix, material constitutive law, loads or time integrator. Tests cover block indexing, preservation of unconstrained nodes, input non-mutation and invalid inputs. The notebook was not executed.
+
+### Scope distinction: clamp versus distributed seabed contact
+
+The source paper's nonlinear seabed spring acts on pipe sections in contact with the seabed (Eqs. 31 and 38), whereas Eq. 39 separately fixes the lower endpoint. In this reviewed notebook, only node 0 receives f7 evaluation; all interior-node f7 entries are zero. The endpoint clamp is now explicitly enforced, but no distributed contact is represented along a laid pipe segment. If the intended physical scope is only the suspended span attached at a fixed touchdown point, this may be a deliberate boundary idealization. If the pipe is allowed to rest on the seabed over a finite length, a distributed contact domain and consistent weak-form contribution remain a model-form blocker.
+
+### Scope distinction: static pipe preload versus coupled vessel equilibrium
+
+The static upper-boundary residual currently applies the prescribed wrench `[Fx_0,0,0,0,0,0]` and excludes the computed `g_eta`. It therefore solves the pipe static balance under a prescribed vessel-end surge wrench; it does not solve the vessel's full hydrostatic equilibrium together with the pipe. The dynamic boundary then adds incremental vessel restoring about the static pipe solution. This can be a deliberate staged/preload model, but the app/report must label it accurately and must not claim a coupled static vessel equilibrium unless a vessel force-balance solve is added and validated.
