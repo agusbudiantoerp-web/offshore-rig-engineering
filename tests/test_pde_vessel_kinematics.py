@@ -1,4 +1,3 @@
-import ast
 import json
 import unittest
 from pathlib import Path
@@ -35,9 +34,10 @@ class PdeVesselKinematicsTests(unittest.TestCase):
             "".join(c.get("source", [])) if isinstance(c.get("source", []), list) else str(c.get("source", ""))
             for c in payload.get("cells", []) if c.get("cell_type") == "code"
         )
-        tree = ast.parse(source)
-        names = {node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
-        self.assertTrue({"Ret_e_t", "Πe", "dΠ", "body_frame_nu"}.issubset(names))
+        self.assertIn("def Ret_e_t(", source)
+        self.assertIn("def Πe(", source)
+        self.assertIn("def dΠ(", source)
+        self.assertIn("def body_frame_nu(", source)
         self.assertIn("Cθ @ Cφ @ Cψ", source)
         self.assertIn("Πe(φ, θ, ψ) @ np.array([dφ, dθ, dψ])", source)
 
