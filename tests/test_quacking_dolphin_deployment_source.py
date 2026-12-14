@@ -46,6 +46,10 @@ class QuackingDolphinDeploymentSourceTests(unittest.TestCase):
         self.assertLess(preflight, first_equation)
         self.assertIn("StaticPipelayInputs", source)
 
+    def test_local_streamlit_secrets_are_git_ignored(self):
+        gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn(".streamlit/secrets.toml", gitignore)
+
 
 if __name__ == "__main__":
     unittest.main()
