@@ -215,3 +215,18 @@ This creates a material model-form ambiguity: the same quantity is treated as th
 The prior geometric hand-check (bare steel annulus minus external displaced seawater) numerically approaches 125.90 kg/m for the stated dimensions and densities, but that consistency does not establish the intended physical meaning or upstream provenance of the notebook constant.
 
 **Disposition:** unresolved engineering blocker. Obtain the original mass-property schedule and hydrodynamic model definition; explicitly partition structural mass (steel/coating/content), displaced-water buoyancy, and pipe added mass; then derive translational and rotary inertia and gravity terms independently. Do not substitute one partition into the solver by assumption. No notebook equation or numerical output was changed, and the notebook remains unexecuted.
+
+
+### PDE pipe hydrodynamic drag — local/global frame consistency blocker
+
+A source-level trace of the reviewed notebook identifies a coordinate-frame inconsistency in the anisotropic quadratic drag path:
+
+- The pipe centerline position and its rates are stored as global components `(x,y,z)` and `(dx,dy,dz)`. The element constitutive expression in `ne()` compares the global centerline derivative with `R @ [1,0,0]`, establishing `R = Ret_e_t(...)` as the local-to-global pipe orientation map.
+- `f_t_d(dx,dy,dz)` subtracts the three current components and applies distinct axial/transverse quadratic terms directly to those three components. It does not receive `R` and does not first transform the relative velocity into the pipe-local frame.
+- The element load assembly then premultiplies that result by `R` in `Ret_e_t(...) @ f_t_d(...)`, treating the result as a local-frame force before mapping it to global coordinates.
+
+For a generally oriented pipe, the anisotropic drag law must use the relative velocity in the pipe-local frame, then map the resulting local force back to global coordinates. Applying the axial/transverse split to global x/y/z components and subsequently rotating the force is not frame-objective; the force can depend on the arbitrary global coordinate orientation. The issue may be hidden when the pipe axis happens to align with global x.
+
+Added isolated helper `engineering_validation/pde_hydrodynamic_drag_audit.py` and regression tests for the aligned limit, common-rotation covariance, invalid rotations/domains, and numeric overflow. The helper illustrates the required frame transformation but is deliberately not wired into the notebook: the intended hydrodynamic coefficient convention, current-vector frame, force sign, and governing Morison formulation must first be confirmed. No inherited drag coefficient, force term, solver equation, notebook output, or engineering result was changed. The reviewed notebook remains unexecuted.
+
+**Disposition:** open model-form blocker. Confirm the source's local/global frames and current convention, derive the drag vector in the pipe-local frame, independently benchmark an inclined straight-pipe case, then integrate only after review. This finding is separate from the unresolved pipe added-mass and structural-mass/buoyancy partition.
