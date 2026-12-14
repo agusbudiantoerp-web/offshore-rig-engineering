@@ -131,7 +131,9 @@ def decompose_pipe_mass_properties(
         raise ValueError("derived pipe mass properties exceed finite numeric range")
 
     return {
-        "outer_diameter_m": od,\n        "inner_diameter_m": id_,\n        "steel_mass_kg_m": m_steel,
+        "outer_diameter_m": od,
+        "inner_diameter_m": id_,
+        "steel_mass_kg_m": m_steel,
         "coating_mass_kg_m": m_coating,
         "contents_mass_kg_m": m_contents,
         "marine_growth_mass_kg_m": m_growth,
