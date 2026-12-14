@@ -36,6 +36,17 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
         self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
 
 
+
+    def test_nonlinear_pipelay_reviewed_models_guard_mesh_and_pipe_domains(self):
+        for name in ("malahy_pipelay_v3_reviewed.ipynb", "malahy_pipelay_3D_v2_reviewed.ipynb"):
+            with self.subTest(notebook=name):
+                code, notebook = notebook_code(REVIEWED / name)
+                self.assertIn("nodes_xyb must contain at least two", code)
+                self.assertIn("Stress-free finite-element lengths must be finite and positive.", code)
+                self.assertIn("Pipe geometry, stiffness, mass and drag coefficient", code)
+                self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
+                self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
+
     def test_nonlinear_pipelay_2d_integrator_reports_failure_and_hits_exact_end_time(self):
         code, notebook = notebook_code(REVIEWED / "malahy_pipelay_v3_reviewed.ipynb")
         self.assertIn("dt = min(h, t_end-t)", code)
