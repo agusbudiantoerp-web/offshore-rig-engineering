@@ -143,6 +143,10 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
         self.assertIn("if not 0.0 < share < 1.0:", code)
         self.assertIn("if abs(theta) >= np.pi/2:", code)
         self.assertIn("must be a finite three-component vector", code)
+        self.assertIn("if not sol.success", code)
+        self.assertIn("if (not sol2.success", code)
+        self.assertIn("passive_on_grid", code)
+        self.assertIn("No radiation state-space fit converged", code)
         self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
         self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
 
