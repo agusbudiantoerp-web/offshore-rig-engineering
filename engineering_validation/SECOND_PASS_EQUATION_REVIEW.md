@@ -471,3 +471,36 @@ The source paper's nonlinear seabed spring acts on pipe sections in contact with
 ### Scope distinction: static pipe preload versus coupled vessel equilibrium
 
 The static upper-boundary residual currently applies the prescribed wrench `[Fx_0,0,0,0,0,0]` and excludes the computed `g_eta`. It therefore solves the pipe static balance under a prescribed vessel-end surge wrench; it does not solve the vessel's full hydrostatic equilibrium together with the pipe. The dynamic boundary then adds incremental vessel restoring about the static pipe solution. This can be a deliberate staged/preload model, but the app/report must label it accurately and must not claim a coupled static vessel equilibrium unless a vessel force-balance solve is added and validated.
+
+
+## 36. Quacking Dolphin live tool — canonical solver path and force-unit contract
+
+A source-level trace found that the Streamlit/LangGraph tool in
+`ocean_intella/quacking_dolphin/logic.py` contained a second inline copy of
+the static pipelay equations. The repository already had a reviewed adapter
+that validates inputs, calls the inherited canonical solver, rejects
+non-finite/negative outputs, and converts its returned force from kN to
+tonne-force. Maintaining two equation copies created a concrete drift risk:
+the live agent could diverge from the solver used by the reviewed GA and
+independent audit tests.
+
+The live tool now constructs the shared `StaticPipelayInputs` object and calls
+`run_validated_static_pipelay`. It returns both `top_tension_kN` and
+`top_tension` with the explicit unit `tonnef`, along with the adapter's
+preliminary-only assessment status. The inline duplicate geometry, tension,
+and stress equations were removed from the agent tool; the canonical legacy
+solver and its equations were not modified.
+
+Regression source guards were updated to inspect the canonical solver for
+catenary and stress identities and to require the live tool's adapter
+delegation and unit labels. Two additional source-guard tests cover this
+integration.
+
+**Disposition:** this is an application architecture/unit-contract correction,
+not a new engineering-model validation. It removes duplicate implementations
+and centralizes preflight/conversion, but it does not validate the inherited
+finite-friction recurrence, stress/pressure assumptions, catenary scope, or
+installation allowables. No notebook was run and no solver output was
+recomputed. The application remains **NOT READY** for user testing until the
+remaining engineering gates are closed and final-head CI plus controlled
+preview smoke testing pass.
