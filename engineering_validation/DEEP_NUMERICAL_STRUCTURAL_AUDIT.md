@@ -263,3 +263,12 @@ Added a source-level regression test that pins the distinction between contact e
 - Added `compare_inherited_mass_parameter()` to report candidate relative errors and flag the specific risk of a net submerged scalar being reused as inertial mass. Its output remains `REVIEW_REQUIRED`; it does not choose a correction or feed the solver.
 - If the inherited value is indeed net submerged mass, using it as translational and rotary inertia would conflate gravity/buoyancy with material inertia. The notebook's explicit `I1`/`I2` formulas also derive rotary inertia from this same `mp`. Resolve against certified pipe dimensions, steel/coating/contents schedule, displaced volume, rotary mass moments, and any hydrodynamic added-mass model before modifying equations.
 - No solver values/equations changed; notebook remains unexecuted. **Application remains NOT READY for manual testing.**
+
+
+## PDE anisotropic pipe drag — corrected local-frame reference diagnostic (2026-12-15)
+
+- Re-inspection of the isolated drag reference helper found that its first version applied componentwise `abs(v_i) v_i` to all three local components. That did **not** reproduce the inherited transverse law, which uses the combined transverse speed `sqrt(v_2^2+v_3^2)` multiplying both transverse components. The helper has now been corrected and a dedicated 3-4-5 transverse-velocity regression case added.
+- The corrected reference computes relative global velocity, transforms it with `R.T` into the pipe-local frame, applies axial `|u|u` and transverse `sqrt(v²+w²)[v,w]` drag terms, then maps the force back with `R`.
+- Source trace: the notebook's centreline coordinates/rates are global, `Ret_e_t` is used as local-to-global in the constitutive kinematics, but `f_t_d(dx,dy,dz)` applies axial-vs-transverse decomposition directly to global x/y/z before `Ret_e_t @ f_t_d` maps the result again. This makes the drag direction depend on the global coordinate axes rather than the pipe axis for a generally oriented pipe.
+- This is a frame-objectivity finding, not a coefficient calibration or complete Morison validation. The notebook's current values are zero, but the dynamic formulation is intended to accept nonzero flow/pipe velocities. The isolated helper remains **not wired** into the notebook; no hydrodynamic load or engineering result was changed.
+- Regression coverage now includes the combined transverse-speed law and common global-rotation covariance. The reviewed notebook remains unexecuted.
