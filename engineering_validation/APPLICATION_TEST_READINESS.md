@@ -247,3 +247,12 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - **Still open:** `f7` is only evaluated at the lower node and its contribution is excluded from both static and dynamic residuals. The source paper's seabed potential is integrated over the pipe domain. A finite laid/contacting length therefore needs distributed contact assembly; a suspended-span-only simplification needs an explicit model-scope statement and justification.
 - No contact term was activated, no force equation or notebook was changed, and no notebook/runtime simulation was run.
 - Application test status remains **NOT READY**.
+
+
+## PDE submerged pipe-mass input — independent consistency evidence (2026-12-15)
+
+- The reviewed notebook sets `mp=125.90 kg/m`, labels it “submerged pipe weight”, uses `mp*g` for gravity loading, and uses `mp` in distributed inertia terms. The dimensions indicate mass per unit length; the comment should not be read as a force.
+- An isolated reference diagnostic compares this value with bare steel annular mass minus external displaced-water mass. For OD 0.762 m, ID 0.696 m, steel density assumed 7850 kg/m³, and notebook water density 1025 kg/m³, the reference is 125.84411210 kg/m versus the notebook 125.90 kg/m (about 0.0444% difference).
+- This is numerical consistency evidence only. Upstream construction of `mp` is not present in the reviewed notebook excerpt; coatings, contents, marine growth, added mass, and the actual modeled pipe configuration remain to be reconciled. The diagnostic is isolated and not wired into the solver.
+- Added seven focused tests; latest CI for the resulting branch head is pending.
+- This does not close the PDE mass provenance, distributed seabed-contact, vessel static preload, or equilibrium-residual acceptance blockers. **Application test status remains NOT READY.**
