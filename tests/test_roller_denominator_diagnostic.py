@@ -42,7 +42,7 @@ class RollerDenominatorDiagnosticTests(unittest.TestCase):
             diagnose_roller_denominator(math.nan, 0.0, 0.1)
 
     def test_positive_small_denominator_is_reported_without_threshold(self):
-        result = diagnose_roller_denominator(180.0, 0.0, 1.999999)
+        result = diagnose_roller_denominator(180.0, 0.0, 0.999999)
         self.assertGreater(result.denominator, 0.0)
         self.assertGreater(result.reciprocal_amplification, 100000.0)
 
