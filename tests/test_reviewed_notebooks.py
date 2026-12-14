@@ -26,7 +26,7 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
         self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
         self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
 
-    def test_jackup_reviewed_copy_uses_consistent_imperial_units(self):
+    def test_jackup_reviewed_copy_uses_explicit_height_basis_and_mass_density(self):
         code, notebook = notebook_code(REVIEWED / "three_legged_jackup_rig_reviewed.ipynb")
         self.assertIn("Hs_m = 15", code)
         self.assertIn("B = 3.11/Hs_m**2", code)
