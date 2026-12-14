@@ -20,6 +20,23 @@ class PdeHydrodynamicDragAuditTests(unittest.TestCase):
         expected = 0.5 * 0.75 * 1025.0 * coefficients * expected_shape
         np.testing.assert_allclose(actual, expected)
 
+    def test_rotated_pipe_axial_drag_follows_pipe_axis(self):
+        angle = np.pi / 2.0
+        rotation = np.array([
+            [np.cos(angle), -np.sin(angle), 0.0],
+            [np.sin(angle), np.cos(angle), 0.0],
+            [0.0, 0.0, 1.0],
+        ])
+        # Global velocity and current are chosen so the relative flow is
+        # purely axial in the rotated pipe-local frame.
+        velocity_global = rotation @ np.array([2.0, 0.0, 0.0])
+        current_global = rotation @ np.array([0.5, 0.0, 0.0])
+        actual = anisotropic_drag_global(
+            rotation, velocity_global, current_global, 0.5, 1000.0, [1, 1, 1]
+        )
+        expected = rotation @ np.array([0.5 * 0.5 * 1000.0 * 1.5**2, 0.0, 0.0])
+        np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=1e-12)
+
     def test_transverse_drag_uses_combined_transverse_speed(self):
         velocity = np.array([0.0, 3.0, 4.0])
         actual = anisotropic_drag_global(np.eye(3), velocity, [0, 0, 0], 1.0, 1000.0, [1, 1, 1])
