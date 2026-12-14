@@ -42,3 +42,11 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - The Streamlit API-key configuration contained a duplicated Streamlit Secrets fallback block. The redundant second block was removed without changing configuration precedence or solver behavior, and a regression test now requires exactly one Secrets fallback.
 - This checkpoint validates helper-level tests and source guards only. It does not execute the Streamlit application or any engineering notebook, and does not close the numerical/model-scope blockers above.
 - Application test status remains **NOT READY**.
+
+## Latest Streamlit chat-response hardening — 2026-12-15
+
+- Added `engineering_validation/chat_response.py` to extract the latest displayable assistant response from LangGraph message sequences. It accepts LangChain AI message objects and text-block content, ignores tool messages, and fails closed when no assistant text is available.
+- Updated `ocean_intella/quacking_dolphin/app.py` to validate the agent result before rendering it instead of blindly indexing and stringifying the final message object.
+- Added four focused helper tests and a source guard for the UI integration.
+- Code/test checkpoint: `84996240626882333e16ec2a74cb412c0c8767c7`; **157 tests passed** in [GitHub Actions run 49403982424](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49403982424).
+- This remains a pure response-format/UI robustness check. No Streamlit runtime, LLM API call, engineering tool execution, solver, or notebook was run. Numerical/model-scope blockers listed above remain open; application test status remains **NOT READY**.
