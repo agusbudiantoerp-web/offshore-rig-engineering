@@ -95,6 +95,7 @@ class PdePipeMassPropertiesTests(unittest.TestCase):
         self.assertEqual(audit["status"], "REVIEW_REQUIRED")
 
     def test_inherited_rotary_moments_are_compared_with_layer_resolved_moments(self):
+        """Guard the homogeneous-annulus formula against layer-resolved mass moments."""
         props = self.base()
         audit = compare_inherited_rotary_inertia(125.90, props)
         self.assertAlmostEqual(
