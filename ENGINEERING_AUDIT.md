@@ -70,3 +70,6 @@ All reviewed notebooks are separate copies under `engineering_validation/reviewe
 ## Coverage checkpoint
 
 The repository tree contains 13 inherited offshore-engineering notebooks. A separate reviewed copy now exists for each of them under `engineering_validation/reviewed_notebooks/`. The original notebooks and numerical solver source remain unchanged. This completes the first-pass static inventory, not the engineering validation programme.
+
+
+| OI-024 | High | Static pipelay / GA | Static solver divides force in newtons by 1,000 (kN) but names the result `Ttens_tonnef`; GA treats that kN value as tonne-force. Its NaN-only fallback also fails to reject infinite tension or non-finite stress ratios. | Isolated reviewed GA routes through validated adapter, converts kN to tonne-force, rejects non-finite/infeasible results, and refuses an all-infeasible best candidate. Original files unchanged; GA not executed. |
