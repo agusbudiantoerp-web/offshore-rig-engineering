@@ -70,3 +70,14 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - No engineering equation in the canonical solver was changed; no notebook or Streamlit runtime was executed.
 - CI is being re-run against the updated branch head. This integration does not close the outstanding finite-friction, stress/pressure, PDE model-scope, or equilibrium-residual blockers.
 - Application test status remains **NOT READY**.
+
+
+## Latest verified branch-head checkpoint — 2026-12-15
+
+- Live Quacking Dolphin pipelay tool now delegates to the canonical inherited solver through the shared validated adapter; tension is returned with explicit kN and tonne-force fields.
+- Regression guards now follow the canonical solver source rather than the removed duplicate equations.
+- Latest code/test commit: `1b8591ccde8a28eae6b8d3cc624542d5e2a1f505`.
+- GitHub Actions push run [49406015069](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49406015069) completed successfully: **159 tests passed**.
+- Intermediate runs on earlier commits exposed stale source guards that still expected the former duplicated tool equations and whitespace-specific solver text. Those guards were corrected to check the canonical solver and adapter contract; the latest run above is green.
+- This CI run covers unit tests and source guards only. It does not run the Streamlit application, invoke the LLM/API, execute engineering notebooks, or validate the finite-friction/contact/stress model assumptions.
+- **Application test status remains NOT READY.** Remaining engineering dispositions and a controlled preview smoke test are still required before user testing.
