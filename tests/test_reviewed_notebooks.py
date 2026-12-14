@@ -35,6 +35,25 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
         self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
         self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
 
+
+    def test_nonlinear_pipelay_2d_integrator_reports_failure_and_hits_exact_end_time(self):
+        code, notebook = notebook_code(REVIEWED / "malahy_pipelay_v3_reviewed.ipynb")
+        self.assertIn("dt = min(h, t_end-t)", code)
+        self.assertIn("hist['completed'] = False", code)
+        self.assertIn("hist['failure_time'] = t_next", code)
+        self.assertNotIn("nsteps = int(round(t_end/h))", code)
+        self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
+        self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
+
+    def test_nonlinear_pipelay_3d_integrator_reports_failure_and_hits_exact_end_time(self):
+        code, notebook = notebook_code(REVIEWED / "malahy_pipelay_3D_v2_reviewed.ipynb")
+        self.assertIn("dt = min(h, t_end-t)", code)
+        self.assertIn("hist['completed'] = False", code)
+        self.assertIn("hist['failure_time'] = t_next", code)
+        self.assertNotIn("nsteps = int(round(t_end/h))", code)
+        self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
+        self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
+
     def test_two_vessel_reviewed_copy_rejects_singular_share_and_rope_angle(self):
         code, notebook = notebook_code(REVIEWED / "tandem_lift_two_vessels_reviewed.ipynb")
         self.assertIn("if not 0.0 < share < 1.0:", code)
