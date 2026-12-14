@@ -238,3 +238,12 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - This is a confirmed energy-identity violation for the tested inherited operator/state and a high-priority model-form concern. It is not yet safe to replace: recover the exact cited Fossen MSS rig.m implementation, velocity ordering, body frame/reference origin, and rigid-body/added-mass momentum conventions first.
 - Do not merely antisymmetrize the sparse operator or substitute a generic textbook matrix. No solver or notebook equation changed; no engineering response was recomputed.
 - Latest prior CI for commit 9f08edd891ade4b6f47d5c34b3e3514862929f8f completed successfully: 104 tests passed. The new documentation-only Coriolis derivation and register update require their own branch-head CI confirmation.
+
+
+## PDE vessel Coriolis — source-backed correction in reviewed notebook (2026-12-15)
+
+- Recovered the official Cybergalactic MSS source `LIBRARY/modeling/m2c.m` (blob `ecee098a37e5d0365fc30baa9be150b804c1b015`). Its documented 6-DOF ordering is `[u,v,w,p,q,r]` and its examples explicitly compute rigid-body and added-mass terms separately using `m2c(MRB,nu)` and `m2c(MA,nu)`.
+- The reviewed notebook's former sparse norm-scaled Coriolis helper was replaced by a direct Python transcription of the MSS momentum-partition/cross-product construction. The original notebook and inherited source remain unchanged.
+- Regression tests independently transcribe MSS `m2c`, compare both MRB and MA contributions, verify skew-symmetry and zero quadratic power, reject invalid inputs, and guard the reviewed notebook against the old sparse operator.
+- This correction changes the Coriolis force and can change vessel response when the reviewed notebook is eventually executed. It is isolated to the reviewed copy and has not been numerically run. Confirm the exact coefficient-source revision, body-frame velocity order and reference point before design use.
+- CI for the new source-backed correction is pending; do not reuse the earlier 104-test result as validation of this change.
