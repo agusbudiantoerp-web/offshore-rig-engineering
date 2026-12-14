@@ -180,3 +180,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - This conflicts with the zero-power property of a conventional energy-preserving Coriolis/centripetal representation. It is a high-priority model-form concern, not an automatic formula correction: the notebook's Fossen rig.m reference, velocity/frame convention, and any intended reduced approximation must be checked before changing it.
 - Added tests/test_pde_vessel_matrix_audit.py to check the inherited mass/damping/restoring matrix symmetry and definiteness properties and to lock the observed Coriolis skew-symmetry/power finding. The tests execute only extracted coefficient definitions/helper, not notebook solvers.
 - No engineering equation or result changed; no notebook, static/dynamic solve, GA optimization, or manual application test was performed.
+
+
+### PDE bending-strain response metric — 2026-12-14
+
+- The reviewed dynamic post-processing previously selected the largest signed transverse moment component. This can return a negative bending strain or understate the resultant when both orthogonal bending components contribute.
+- Added `engineering_validation/pde_bending.py` and changed only the isolated reviewed notebook's reported sagbend strain to use the Euclidean resultant of the two transverse bending moments. Static/dynamic equations and solver trajectory are untouched.
+- Tests cover sign-invariant resultant magnitude and invalid inputs. Confirm the torsion/bending component mapping against the source formulation before design use; no notebook was executed.
