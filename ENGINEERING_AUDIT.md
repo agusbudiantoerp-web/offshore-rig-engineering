@@ -59,3 +59,6 @@ The inherited calculation source files are intentionally unchanged in this audit
 Latest CI run: [32 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49273228643). The suite includes Python AST parsing of every reviewed notebook code cell and source/guardrail tests. It does not execute notebooks or validate engineering outputs.
 
 All reviewed notebooks are separate copies under `engineering_validation/reviewed_notebooks/`. Inherited notebooks and solver source files remain unchanged. PR remains draft/unmerged.
+
+| OI-021 | High | Robotic S-lay 2-D / stinger notebooks | Static `fsolve` and dynamic `solve_ivp` results were consumed without success/finiteness/final-time checks. | Reviewed copies add mandatory checks; stinger continuation checks each intermediate solve. Not executed. |
+| OI-022 | High | Robotic S-lay 2-D / stinger notebooks | Adaptive `solve_ivp` output uses non-uniform times, but post-processing estimated one scalar `dt=max_t/n_samples` for all velocity differences. | Reviewed copies use interval-specific `np.diff(t_)` for acceleration reconstruction. Original notebooks unchanged. |
