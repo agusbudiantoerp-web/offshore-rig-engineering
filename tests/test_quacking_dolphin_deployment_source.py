@@ -1,0 +1,38 @@
+import ast
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).parents[1]
+APP_DIR = ROOT / "ocean_intella" / "quacking_dolphin"
+
+
+class QuackingDolphinDeploymentSourceTests(unittest.TestCase):
+    def test_logic_module_parses(self):
+        source = (APP_DIR / "logic.py").read_text(encoding="utf-8")
+        ast.parse(source)
+
+    def test_api_key_can_come_from_environment_or_streamlit_secrets(self):
+        source = (APP_DIR / "logic.py").read_text(encoding="utf-8")
+        self.assertIn('os.environ.get("OPENAI_API_KEY")', source)
+        self.assertIn('st.secrets.get("OPENAI_API_KEY")', source)
+
+    def test_no_real_api_key_is_committed_in_example(self):
+        example = (APP_DIR / ".streamlit" / "secrets.toml.example").read_text(encoding="utf-8")
+        self.assertIn("replace-with-your-openai-api-key", example)
+        self.assertNotIn("sk-", example)
+
+    def test_runtime_requirements_cover_streamlit_agent_and_numeric_stack(self):
+        requirements = (APP_DIR / "requirements.txt").read_text(encoding="utf-8")
+        for package in ("streamlit", "langgraph", "langchain-openai", "numpy", "pydantic"):
+            with self.subTest(package=package):
+                self.assertIn(package, requirements)
+
+    def test_readme_documents_deployment_entrypoint_and_secret(self):
+        readme = (APP_DIR / "README.md").read_text(encoding="utf-8")
+        self.assertIn("ocean_intella/quacking_dolphin/app.py", readme)
+        self.assertIn("OPENAI_API_KEY", readme)
+
+
+if __name__ == "__main__":
+    unittest.main()
