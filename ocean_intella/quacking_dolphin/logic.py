@@ -97,6 +97,11 @@ def get_static_pipelay_res(ODs, ts, Es, SMYS, rho_s, tFBE, rhoFBE, tconc, rho_co
     }
 
 
+# Treat whitespace-only secret values as missing configuration instead of
+# allowing a misleading 'configured' state followed by an authentication error.
+if isinstance(OPENAI_API_KEY, str):
+    OPENAI_API_KEY = OPENAI_API_KEY.strip() or None
+
 # Keep the UI importable when credentials are not configured. The application
 # can then display setup guidance instead of crashing during module import.
 MODEL = DialogModel("gpt-4o-mini", OPENAI_API_KEY) if OPENAI_API_KEY else None
