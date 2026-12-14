@@ -31,7 +31,7 @@ class PipelayStressDiagnosticTests(unittest.TestCase):
             max_bending_surface_von_mises(0.0, 0.0, float("inf"))
 
     def test_live_tool_uses_the_zero_shear_plane_stress_interaction(self):
-        source = (Path(__file__).parents[1] / "ocean_intella" / "quacking_dolphin" / "logic.py").read_text(encoding="utf-8")
+        source = (Path(__file__).parents[1] / "ocean_intella" / "pipelay_profile_optimization" / "static_pipelay.py").read_text(encoding="utf-8")
         self.assertIn("sigmaTDlt ** 2 + (sigmaTDh / 1000000) ** 2 - (sigmaTDh / 1000000) * sigmaTDlt", source)
         self.assertIn("sigmaTDlb ** 2 + (sigmaTDh / 1000000) ** 2 - (sigmaTDh / 1000000) * sigmaTDlb", source)
 
