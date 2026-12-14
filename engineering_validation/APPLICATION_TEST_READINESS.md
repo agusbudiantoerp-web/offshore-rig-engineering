@@ -33,3 +33,11 @@ This gate prevents the Streamlit interface from being treated as ready merely be
 6. After that smoke test passes, notify the user that application testing can begin.
 
 Unit tests, AST/source checks and helper-level analytical identities are not application runtime tests, numerical solver validation, engineering verification, or design approval. Do not merge the draft PR or deploy to production without explicit approval.
+
+
+## Latest verified static CI checkpoint — 2026-12-15
+
+- Branch head: `b82ddf9a1df2a578dded2518229d2f1313da5345`
+- Unit/guardrail tests: **151 passed** ([GitHub Actions run 49402495697](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49402495697)).
+- This checkpoint validates helper-level tests and source guards only. It does not execute the Streamlit application or any engineering notebook, and does not close the numerical/model-scope blockers above.
+- Application test status remains **NOT READY**.
