@@ -17,6 +17,10 @@ class QuackingDolphinDeploymentSourceTests(unittest.TestCase):
         self.assertIn('os.environ.get("OPENAI_API_KEY")', source)
         self.assertIn('st.secrets.get("OPENAI_API_KEY")', source)
 
+    def test_streamlit_secrets_fallback_is_defined_only_once(self):
+        source = (APP_DIR / "logic.py").read_text(encoding="utf-8")
+        self.assertEqual(source.count('st.secrets.get("OPENAI_API_KEY")'), 1)
+
     def test_no_real_api_key_is_committed_in_example(self):
         example = (ROOT / ".streamlit" / "secrets.toml.example").read_text(encoding="utf-8")
         self.assertIn("replace-with-your-openai-api-key", example)
