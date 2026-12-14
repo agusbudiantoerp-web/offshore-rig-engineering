@@ -95,3 +95,11 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Confirmed force-unit mismatch: inherited static solver returns kN (`N/1000`) while its variable name and GA reporting claim tonne-force. The separate chat/tool implementation performs the missing kN-to-tonnef conversion.
 - Reviewed GA copy uses the validated static adapter and explicit tonne-force conversion. It rejects non-finite results and invalid stress ratios, applies an infeasibility penalty, and refuses to report a best candidate when no feasible candidate exists.
 - Added regression tests for the unit contract, finite-fitness handling, and reviewed GA source syntax. No GA optimization run or notebook execution was performed.
+
+## Second-pass equation-level review — 2026-12-14
+
+- Added `engineering_validation/SECOND_PASS_EQUATION_REVIEW.md` documenting unit traces and unresolved equation-level checks for static pipelay, monopod and PDE pipelay.
+- Static pipelay: dimensional path is internally traceable from annular areas through line weights and reported stress units. Roller-friction recurrence, sign convention, touchdown catenary/radius, pressure loading and combined stress criterion still lack independent derivation/benchmark. No formula was rewritten.
+- Monopod: current eigenpairs are for a matrix assembled with soil stiffness frozen at 1.24 rad/s. The frequency-dependent eigenproblem is not solved self-consistently. No new eigen-solver was introduced without the underlying impedance derivation and coordinate definitions.
+- PDE pipelay: seabed contact `f7` is computed but excluded from both residuals; static vessel restoring `g_eta` is excluded while the dynamic equation includes it. These are confirmed code-path facts, but intended physical treatment remains unresolved; no force-balance term was toggled.
+- No notebooks, GA optimization or application were executed. These remain static-review findings, not engineering validation.
