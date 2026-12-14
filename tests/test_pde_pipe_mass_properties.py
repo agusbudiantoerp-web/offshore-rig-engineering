@@ -1,7 +1,10 @@
 import math
 import unittest
 
-from engineering_validation.pde_pipe_mass_properties import (\n    compare_inherited_mass_parameter,\n    decompose_pipe_mass_properties,\n)
+from engineering_validation.pde_pipe_mass_properties import (
+    compare_inherited_mass_parameter,
+    decompose_pipe_mass_properties,
+)
 
 
 class PdePipeMassPropertiesTests(unittest.TestCase):
