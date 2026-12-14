@@ -86,3 +86,6 @@ The repository tree contains 13 inherited offshore-engineering notebooks. A sepa
 
 | OI-028 | Medium | Quacking Dolphin tool input schema | Most numeric fields are typed as integers although the solver/GA accept fractional dimensions and material inputs. | Added isolated Pydantic v2 reviewed schema using finite real-valued fields and existing geometric preflight. Not wired into production tool; original schema unchanged. |
 | OI-029 | High | Static pipelay GA stress filter | Inherited lower touchdown ratio cutoff 0.3 has no cited design basis and can exclude lower-stress candidates; source does not distinguish search preference from code allowable. | Reviewed copy preserves numerical behavior but labels 0.3/0.6/0.9 as legacy search filters, not design acceptance criteria. Requires project code/design-basis confirmation. |
+
+
+| OI-030 | Medium | Static pipelay section-weight subproblem | Existing solver had no independent reference case for coating areas, mass per unit length and buoyancy. | Added independent hand-check module and regression values for a fractional pipe/coating case. This validates only section weight/buoyancy arithmetic, not tension/stress equations or the full pipelay model. |
