@@ -361,3 +361,19 @@ The residual is a flattened nodal vector containing translational force and rota
 Added an isolated `equilibrium_residual_metrics` helper. It reports raw L2/L-infinity norms, remains `REVIEW_REQUIRED` unless characteristic scales are supplied, and only returns PASS/FAIL when both positive scales and an explicit acceptance tolerance are supplied. It is not wired into the solver and does not change its stopping criteria or state.
 
 **Disposition:** confirmed verification gap, not a proven bad equilibrium solution. Before interpreting `root_.success` as static equilibrium, define physically justified force/moment residual scales and an acceptance criterion from the governing model/design basis. No root solver settings or engineering results changed.
+
+
+## 27. Static pipelay roller-friction recurrence — external model-form cross-check
+
+A targeted literature search was made for the inherited finite-friction roller recurrence. The closest directly relevant published models located do **not** reproduce the same closed-form recurrence:
+
+- Zan et al. (2018), *Numerical Simulations of Dynamic Pipeline-Vessel Response on a Deepwater S-Laying Vessel*, describes discrete roller support/contact and models the roller reaction through a linear contact stiffness law based on pipe diameter and surface separation (Eq. 33). The paper also includes roller reactions in the coupled vessel/pipeline force balance and reports comparison against OrcaFlex. DOI: https://doi.org/10.3390/pr6120261
+- Liang et al. (2018), *Study on the contact behavior of pipe and rollers in deep S-lay*, develops a refined finite-element contact model for pipe/roller contact and compares roller-force distributions with commercial design software. DOI: https://doi.org/10.1016/j.apor.2017.12.007
+
+These papers support the importance of unilateral/contact-state and reaction-force treatment in S-lay roller modeling. They do **not** prove that the inherited static capstan-like recurrence is wrong, because the formulations, discretization, contact assumptions and solver scope differ. They also do not independently establish the sign or denominator of the inherited friction term.
+
+Disposition:
+- Keep the inherited recurrence unchanged.
+- The independent zero-friction quadrature benchmark remains valid only for the `mu=0` limit.
+- The finite-friction formula remains **not verified** until a free-body derivation is produced for the exact assumed arc geometry, distributed-load direction, normal reaction, sliding direction and roller-contact state, followed by a numerical benchmark against that derivation.
+- Do not use the legacy friction formula as a verified design basis based solely on the cited papers.
