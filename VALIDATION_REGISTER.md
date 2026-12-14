@@ -138,3 +138,11 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Added an isolated scalar helper reproducing the inherited piecewise penalty magnitude, with no changes to notebook force assembly.
 - The two branches meet at `k=d0/20` with common value `0.25 |fe_g|` and common slope `10 |fe_g|/d0`; tests cover C1 continuity, monotonicity, non-negativity and invalid inputs.
 - This does not resolve seabed axis/sign, penalty calibration, contact activation, or the omitted `f7` residual term. No notebook or application was executed.
+
+
+### Monopod independent characteristic-polynomial check — 2026-12-14
+
+- Added `engineering_validation/monopod_eigen_audit.py` and regression tests that independently solve the scalar quadratic `det(K - lambda M)=0` and check characteristic residuals.
+- The inherited matrix gives `lambda≈1.53758996` and `7.45669121 s⁻²`, i.e. `omega≈1.2400` and `2.7307 rad/s`, consistent with the notebook's displayed values.
+- Off-diagonal terms remain mismatched by approximately `0.5962%`. This is not silently symmetrized; coordinate/energy derivation remains open.
+- PDE vessel reference vectors are interpreted in two stages: initial catenary geometry and its zero lateral/yaw/roll plus `theta0` profile define the static reference; the solved static equilibrium `root_.x` defines the dynamic perturbation reference. The dynamic `eta` subtraction is therefore an equilibrium-relative increment, not by itself a demonstrated bug. The static vessel `g_eta` is computed but commented out of the static force vector, so its reference expression does not enter the active static residual.
