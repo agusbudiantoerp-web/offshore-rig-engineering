@@ -172,3 +172,11 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Added `tests/test_pde_kinematic_identities.py` to extract and test only the reviewed notebook's `Ret_e_t`, `Πe`, and `dΠ` helper definitions.
 - Regression checks verify proper-rotation orthogonality/determinant and compare `dΠ` with the centered finite-difference directional derivative of `Πe`. These checks are algebraic consistency checks, not independent validation of the Euler convention or governing structural model.
 - No notebook execution, static/dynamic solver run, or engineering-formula change was made.
+
+
+### PDE vessel Coriolis operator audit — 2026-12-14
+
+- Confirmed the active vessel dynamic equation calls the inherited coriolis_matrix helper for both rigid-body and added-mass terms. Its sparse 6×6 operator is not skew-symmetric; a representative velocity vector produces nonzero nu.T @ C(nu) @ nu (about 1.415e8 in the inherited coefficient units).
+- This conflicts with the zero-power property of a conventional energy-preserving Coriolis/centripetal representation. It is a high-priority model-form concern, not an automatic formula correction: the notebook's Fossen rig.m reference, velocity/frame convention, and any intended reduced approximation must be checked before changing it.
+- Added tests/test_pde_vessel_matrix_audit.py to check the inherited mass/damping/restoring matrix symmetry and definiteness properties and to lock the observed Coriolis skew-symmetry/power finding. The tests execute only extracted coefficient definitions/helper, not notebook solvers.
+- No engineering equation or result changed; no notebook, static/dynamic solve, GA optimization, or manual application test was performed.
