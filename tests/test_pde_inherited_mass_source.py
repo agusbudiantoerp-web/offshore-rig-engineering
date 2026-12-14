@@ -32,7 +32,7 @@ class PdeInheritedMassSourceTests(unittest.TestCase):
 
     def test_same_scalar_is_used_for_translational_inertia_and_gravity(self):
         self.assertIn("A=mp*1/2*(1-x_int)*1/2*(1+x_int)*np.identity(3)", self.source)
-        self.assertIn("fe_g=np.array([0,0,-mp*9.81])", self.source)
+        self.assertIn("fe_g = np.array([0,0, -mp*9.81])", self.source)
 
     def test_rotary_inertia_uses_homogeneous_annular_line_mass_formulas(self):
         self.assertIn("I1=(1/2)*mp*((d0/2)**2+(dI/2)**2)", self.source)
