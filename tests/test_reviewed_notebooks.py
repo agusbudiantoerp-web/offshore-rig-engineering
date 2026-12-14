@@ -24,7 +24,7 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
                 if cell.get("cell_type") == "code":
                     source = "".join(cell.get("source", []))
                     # Ignore IPython line magics; they are notebook directives, not Python syntax.
-                    source = "\\n".join(
+                    source = "\n".join(
                         line for line in source.splitlines()
                         if not line.lstrip().startswith(("%", "!"))
                     )
