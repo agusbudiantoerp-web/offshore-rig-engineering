@@ -76,6 +76,8 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
         self.assertIn("dt_j = t[j+1]-t[j]", code)
         self.assertIn("K[:, 0]*u0[0]", code)
         self.assertIn("m < 3", code)
+        self.assertIn("this is not a stability proof", code)
+        self.assertNotIn("Stable: bounded response", code)
         self.assertNotIn("n = int(round(T/dt))", code)
         self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
         self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
