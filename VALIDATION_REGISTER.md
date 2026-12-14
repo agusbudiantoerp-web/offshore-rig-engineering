@@ -280,3 +280,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - The studies describe discrete pipe/roller contact, contact-state checks and roller reaction-force treatment. They use contact formulations different from the inherited static friction recurrence.
 - These references reinforce that roller reaction/contact assumptions require explicit derivation, but do not prove the inherited recurrence wrong or verify its finite-friction denominator/sign.
 - The independent `mu=0` quadrature benchmark remains a limited frictionless check. The finite-friction recurrence remains NOT VERIFIED pending its own free-body derivation and independent benchmark. No formula changed.
+
+
+## Static pipelay touchdown catenary identity — 2026-12-15
+
+- Independently derived the flexible-catenary relationship under uniform positive submerged line weight and horizontal touchdown tangent: `a=H/w`, `T=H sec(theta)`, and `dz=a(sec(theta)-1)`.
+- This implies the inherited identities `T(1-cos(theta))=w dz`, `H=T-w dz=T cos(theta)`, and `R_TD=H/w`. Added an independent parameterization helper and tests comparing it to the live tool's unchanged lay-off expressions.
+- This closes an algebraic subproblem under stated assumptions only. Datum, angle convention, suspended-pipe boundary conditions and suitability of the flexible-catenary approximation remain open. Helper is diagnostic only; no solver formula or result changed.
