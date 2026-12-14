@@ -328,3 +328,11 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Independently verified the live tool's zero-shear equivalent stress interaction `sqrt(σ_axial²+σ_hoop²-σ_axialσ_hoop)` as the plane-stress von Mises invariant and confirmed that both bending extreme fibres are evaluated.
 - Added a helper with the full `+3τ²` term and regression tests for the zero-shear limit, bending envelope and non-finite inputs.
 - This does not validate omitted shear, external-pressure stress assumptions, coating/load transfer, ovalization, residual stress or design allowables. Diagnostic is not wired into the solver; no stress result changed.
+
+
+## PDE lower-end dynamic clamp and model-scope disposition — 2026-12-15
+
+- Governing source Jensen et al. (2010), Eq. 39, prescribes a clamped seabed endpoint. Static residual already fixes all six lower-node coordinates, but the inherited dynamic ODE did not explicitly constrain node 0's twelve first-order state derivatives.
+- Added a boundary helper and wired it into the reviewed notebook dynamic RHS to zero all six coordinate and six velocity derivatives at node 0. Regression tests cover indexing, non-mutation, preservation of other nodes and input validation. Notebook remains unexecuted.
+- This does not add distributed seabed contact. Source Eqs. 31/38 describe a spring acting on pipe sections in contact; notebook interior-node contact remains absent. Acceptable only if the modeled domain is the suspended span with a fixed touchdown endpoint; a finite laid/contacting span requires distributed weak-form contact.
+- The static pipe solve uses a prescribed upper-boundary surge wrench and omits vessel restoring. It is not a coupled static vessel-plus-pipe hydrostatic equilibrium. Dynamic restoring is incremental about the solved static pipe reference. Report scope must reflect this distinction.
