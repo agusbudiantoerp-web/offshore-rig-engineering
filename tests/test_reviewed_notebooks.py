@@ -1,3 +1,4 @@
+import ast
 import json
 import unittest
 from pathlib import Path
@@ -16,6 +17,15 @@ def notebook_code(path):
 
 
 class ReviewedNotebookPatchTests(unittest.TestCase):
+    def test_all_reviewed_notebook_code_cells_parse_as_python(self):
+        for path in sorted(REVIEWED.glob("*.ipynb")):
+            notebook = json.loads(path.read_text(encoding="utf-8"))
+            for index, cell in enumerate(notebook.get("cells", [])):
+                if cell.get("cell_type") == "code":
+                    source = "".join(cell.get("source", []))
+                    with self.subTest(notebook=path.name, cell=index):
+                        ast.parse(source, filename=f"{path.name}:cell-{index}")
+
     def test_fixed_leg_reviewed_copy_uses_current_time_and_derived_modal_frequencies(self):
         code, notebook = notebook_code(REVIEWED / "fixed_leg_platform_reviewed.ipynb")
         self.assertIn("w*q_(-(d-l2), t_, Nc, Dc", code)
