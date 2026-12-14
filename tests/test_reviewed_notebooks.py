@@ -47,6 +47,16 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
                 self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
                 self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
 
+
+    def test_ar_reviewed_copy_caps_continuation_step_and_validates_mesh(self):
+        code, notebook = notebook_code(REVIEWED / "pipelay_initiation_AR_2d_reviewed.ipynb")
+        self.assertIn("direction*min(dp_max, abs(dp)*1.5)", code)
+        self.assertIn("dp_max <= 0 or tol <= 0", code)
+        self.assertIn("Each line element must have one finite positive stress-free length.", code)
+        self.assertIn("Pipe pay-out scale must be finite and positive.", code)
+        self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
+        self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
+
     def test_nonlinear_pipelay_2d_integrator_reports_failure_and_hits_exact_end_time(self):
         code, notebook = notebook_code(REVIEWED / "malahy_pipelay_v3_reviewed.ipynb")
         self.assertIn("dt = min(h, t_end-t)", code)
