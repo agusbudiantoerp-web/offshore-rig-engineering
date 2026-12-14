@@ -3,3 +3,5 @@
 numpy>=1.26
 # Required to import and exercise the isolated reviewed DEAP elitism helper.
 deap>=1.4.3
+# Pydantic v2 for the isolated reviewed tool-input schema tests.
+pydantic>=2.6
