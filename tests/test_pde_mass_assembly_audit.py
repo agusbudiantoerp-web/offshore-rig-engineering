@@ -29,7 +29,7 @@ class PdeMassAssemblyAuditTests(unittest.TestCase):
 
     def test_reviewed_notebook_retains_unresolved_n1_n2_diagonal_mass_path(self):
         payload = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-        source = "\\n".join(
+        source = "\n".join(
             "".join(cell.get("source", [])) if isinstance(cell.get("source", []), list) else str(cell.get("source", ""))
             for cell in payload.get("cells", []) if cell.get("cell_type") == "code"
         )
