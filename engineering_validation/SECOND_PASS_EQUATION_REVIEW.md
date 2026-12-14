@@ -251,3 +251,51 @@ The earlier quadrature note treated `n=1` in `fun2_1`/`fun2_2` as requiring conv
 The reviewed notebook defines `R = Ry(theta) @ Rx(phi) @ Rz(psi)`. Its `Πe(phi,theta,psi)` is independent of `psi`; independent centered-difference evaluation confirms that `Πe @ [phi_dot,theta_dot,psi_dot]` equals the spatial angular-velocity vector associated with `Rdot @ R.T`, not the body-frame angular velocity. The notebook then rotates that vector with `R.T` in `body_frame_nu`, and forms the vessel generalized-coordinate Jacobian angular block as `R.T @ Πe`. Those transformations are mutually consistent under the stated convention. The analytic `dΠ` also matches the directional derivative of `Πe` with respect to `phi,theta`.
 
 Added independent kinematic identity helpers and tests for rotation orthogonality/proper determinant, spatial angular-velocity mapping, and `dΠ` directional derivative; source-level checks ensure the reviewed notebook retains the audited convention. This is an algebraic consistency result only: it does not confirm that the convention matches the vessel data source, hydrodynamic coefficient reference frame, or structural model's global frame. No notebook equations were changed.
+
+
+## 23. PDE vessel Coriolis operator — energy identity and formulation boundary
+
+The reviewed source defines a velocity-independent sparse matrix
+`L` with only `L[1,5]=1` and `L[2,4]=-1`, then computes
+`C(M,nu)=M (||nu|| L)`. The same callable is assigned to both
+`CRB` and `CA`, and the dynamic vessel balance adds
+`CRB(MRB,nu) + CA(MA,nu)`.
+
+For a symmetric mass matrix `M`, the scalar power delivered by this
+operator is
+
+`nu.T @ C @ nu = ||nu||/2 * nu.T @ (M @ L + L.T @ M) @ nu`.
+
+Thus energy neutrality for every velocity requires the weighted
+skew-symmetry identity `M @ L + L.T @ M = 0`; it is not enough that
+the diagonal or sign pattern of `L` looks plausible. The inherited
+`L` is not skew-symmetric, and the existing source-extraction regression
+test confirms that the combined inherited operator has a nonzero
+quadratic power for a representative nonzero `nu`. The test also
+confirms a nonzero skew defect. This is a reproducible algebraic
+counterexample to an unconditional energy-neutrality claim.
+
+There is a second provenance issue: rigid-body and added-mass Coriolis
+terms are assigned the same generic function, differing only in the
+matrix argument. In a conventional marine-craft formulation, these
+terms are derived from their respective momentum/mass representations;
+their entries depend on the ordering of translational/angular velocity,
+the reference point, and whether coefficients are expressed in body
+coordinates. A sparse template multiplied by `||nu||` is not shown to
+follow either derivation. The current notebook also uses non-diagonal
+mass coupling terms, so replacing `L` with an arbitrary skew matrix
+would not establish the correct physical Coriolis/centripetal vector.
+
+**Disposition:** confirmed energy-identity violation for the tested
+inherited coefficients and velocity; high-priority formulation defect
+candidate. It is not yet a safe solver correction because the exact
+MSS source version, velocity ordering, reference origin, and coefficient
+convention have not been recovered. Do not merely antisymmetrize `L`,
+force `C` to be skew, or substitute a textbook formula. The safe
+next action is to recover the cited Fossen MSS vessel implementation
+and compare the rigid-body and added-mass momentum derivations term by
+term against the notebook's `MRB`, `MA`, and `nu` ordering.
+
+No Coriolis coefficient, equation, solver trajectory, or reported
+engineering result was changed. The regression test records the defect
+signal only; it does not validate a replacement model.
