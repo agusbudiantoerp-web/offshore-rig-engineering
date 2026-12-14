@@ -131,3 +131,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Quantified inherited soil-fit factors at the two displayed frequencies: sliding changes from 0.960568 to 0.913186 (-4.9327%); rocking changes from 0.830120 to 0.625990 (-24.5904%) between 1.24 and 2.73 rad/s.
 - Added a non-invasive helper, reviewed-notebook diagnostic cell, and regression tests. No stiffness matrix, eigenvalue, mode shape, or engineering result is modified.
 - This quantifies sensitivity only; the intended fixed-frequency approximation and physical impedance formulation remain unresolved pending source derivation.
+
+
+### PDE seabed penalty algebra-only regression — 2026-12-14
+
+- Added an isolated scalar helper reproducing the inherited piecewise penalty magnitude, with no changes to notebook force assembly.
+- The two branches meet at `k=d0/20` with common value `0.25 |fe_g|` and common slope `10 |fe_g|/d0`; tests cover C1 continuity, monotonicity, non-negativity and invalid inputs.
+- This does not resolve seabed axis/sign, penalty calibration, contact activation, or the omitted `f7` residual term. No notebook or application was executed.
