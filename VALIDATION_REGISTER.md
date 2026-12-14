@@ -336,3 +336,14 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Added a boundary helper and wired it into the reviewed notebook dynamic RHS to zero all six coordinate and six velocity derivatives at node 0. Regression tests cover indexing, non-mutation, preservation of other nodes and input validation. Notebook remains unexecuted.
 - This does not add distributed seabed contact. Source Eqs. 31/38 describe a spring acting on pipe sections in contact; notebook interior-node contact remains absent. Acceptable only if the modeled domain is the suspended span with a fixed touchdown endpoint; a finite laid/contacting span requires distributed weak-form contact.
 - The static pipe solve uses a prescribed upper-boundary surge wrench and omits vessel restoring. It is not a coupled static vessel-plus-pipe hydrostatic equilibrium. Dynamic restoring is incremental about the solved static pipe reference. Report scope must reflect this distinction.
+
+
+
+## PDE hydrodynamic drag frame correction — source-backed reviewed-copy change — 2026-12-15
+
+- Jensen et al. (2010), DOI 10.1016/j.oceaneng.2009.12.009, Eqs. (34)–(36), defines relative velocity by subtracting spatial current and transforming the result into the pipe material frame before applying axial/transverse Morison drag.
+- The reviewed PDE notebook now calls the independent frame-consistent helper from both element drag assemblers. It maps the resulting local drag back to the spatial frame once; the former duplicate rotation is removed.
+- The inherited drag coefficients, pipe diameter, water density, combined transverse-speed law, and residual force sign are retained. The original notebook is unchanged.
+- The change assumes the three inherited current components are expressed in the spatial frame. Confirm their upstream provenance before nonzero-current production use. No notebook execution or solver simulation was performed.
+- Regression tests cover aligned and rotated-pipe axial drag, combined transverse drag, rotation covariance, input/overflow rejection, and reviewed-notebook wiring. Latest full CI count is not yet established for this new head.
+- Separate blockers remain: pipe mass/added-mass partition, seabed contact omission/domain, static vessel restoring scope, equilibrium residual acceptance, and remaining model-specific validation.
