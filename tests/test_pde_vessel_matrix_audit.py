@@ -70,8 +70,8 @@ class PdeVesselMatrixAuditTests(unittest.TestCase):
         # operator. It is not an endorsement of the current implementation.
         nu = np.array([1.0, 2.0, 3.0, 0.1, 0.2, 0.3])
         coriolis = (
-            self.coriolis_matrix(self.vessel.MRB, nu)
-            + self.coriolis_matrix(self.vessel.MA, nu)
+            self.coriolis_matrix.__func__(self.vessel.MRB, nu)
+            + self.coriolis_matrix.__func__(self.vessel.MA, nu)
         )
         skew_defect = np.linalg.norm(coriolis + coriolis.T)
         power = float(nu @ coriolis @ nu)
