@@ -29,6 +29,14 @@ class PdeSubmergedMassAuditTests(unittest.TestCase):
         self.assertEqual(result["status"], "MATCH")
         self.assertLess(result["relative_difference"], 1e-15)
 
+    def test_relative_tolerance_boundary_is_inclusive(self):
+        baseline = audit_submerged_pipe_mass_consistency(**self.inputs)
+        threshold = baseline["relative_difference"]
+        inputs = dict(self.inputs, relative_tolerance=threshold)
+        result = audit_submerged_pipe_mass_consistency(**inputs)
+        self.assertEqual(result["status"], "MATCH")
+        self.assertEqual(result["relative_difference"], threshold)
+
     def test_material_mismatch_requires_review(self):
         inputs = dict(self.inputs, reported_submerged_mass_kg_m=150.0)
         result = audit_submerged_pipe_mass_consistency(**inputs)
