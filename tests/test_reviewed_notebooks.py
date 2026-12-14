@@ -286,7 +286,10 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
         self.assertLess(contact_assembly, contact_storage)
         self.assertLess(contact_storage, residual)
         residual_expression = dynamic[residual:dynamic.index("X_raw =", residual)]
-        self.assertNotIn("f7", residual_expression)
+        active_residual_expression = "\n".join(
+            line.split("#", 1)[0] for line in residual_expression.splitlines()
+        )
+        self.assertNotIn("f7", active_residual_expression)
         self.assertIn("# + f7", residual_expression)
         self.assertTrue(all(
             cell.get("execution_count") is None and not cell.get("outputs")
