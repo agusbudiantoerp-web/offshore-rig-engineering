@@ -46,3 +46,8 @@ This clarification was made after checking the significant-height parameterizati
 A cell-level review found stale `solutions[0]` / `solutions[1]` references after the eigenvalue-root refactor. They would raise `NameError` at execution despite passing AST syntax checks. The reviewed copy replaces these with comments and adds regression coverage.
 
 A subsequent cell contained the hard assertion `xi21_ > 0` and inferred clockwise rotation. Because directional interpretation requires an explicit generalized-coordinate/sign convention, that assertion and inference were removed; mode-shape ratios remain available without a direction claim. The original notebook is unchanged and the reviewed copy remains unexecuted.
+
+
+## Reviewed GA orchestration helper
+
+Static inspection found that the inherited elitism helper dereferenced `halloffame.items` before checking for a missing hall-of-fame argument, and silently accepted a fitness-map result count mismatch through `zip`. The isolated reviewed helper now validates its required inputs and checks evaluation cardinality before proceeding. The reviewed GA uses this helper; the inherited `elitism.py` remains unchanged. The GA was not executed.
