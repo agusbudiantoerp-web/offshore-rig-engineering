@@ -198,3 +198,12 @@ The reviewed notebook's pure kinematic helpers were isolated for algebraic regre
 - `dΠ(φ,θ,ψ,φ̇,θ̇,ψ̇)` is checked against the centered finite-difference directional time derivative of `Πe` for representative states and rates.
 
 These tests pass for the inherited formulas and establish internal algebraic consistency of these helper functions only. They do not independently establish that the selected Euler sequence, the physical interpretation/frame of `Πe`, or its use in the pipe/vessel equations matches the cited governing formulation. No kinematic formula or engineering result was changed. The tests execute only the three extracted pure helper definitions; no notebook cell, static solve, or dynamic solve is run.
+
+
+## 16. PDE pipelay — vessel Coriolis operator structure
+
+The vessel model assigns the same local helper coriolis_matrix(M, nu) to both rigid-body and added-mass Coriolis terms, and dynamic_func evaluates both terms in the vessel acceleration balance. The helper constructs a 6×6 zero matrix and sets only L[1,5]=1 and L[2,4]=-1, then returns M @ (||nu|| L). This L is not skew-symmetric. For the inherited symmetric vessel mass matrices, the resulting combined operator is not skew-symmetric either; for the representative nonzero velocity vector [1, 2, 3, 0.1, 0.2, 0.3], the quadratic power nu.T @ C(nu) @ nu is nonzero (approximately 1.415e8 in the notebook's coefficient units).
+
+For a conventional energy-preserving rigid-body Coriolis/centripetal representation, the matrix is normally skew-symmetric and therefore does no work (nu.T C(nu) nu = 0). The inherited implementation is therefore a **high-priority model-form concern**. The source labels the vessel model as based on Fossen MSS rig.m, but the notebook does not provide a derivation explaining this sparse operator or its intended approximation. This is not enough evidence to replace it with a textbook formula: the exact velocity ordering, frame, coefficient convention, and intended simplification must first be checked against the cited source. No Coriolis formula or vessel response was changed.
+
+An isolated audit test also checks that the literal vessel MRB, MA, combined M, D, and G matrices are symmetric and positive definite (positive semidefinite for G) for the inherited coefficients. These matrix-property checks do not validate their hydrodynamic calibration or the dynamic equation as a whole.
