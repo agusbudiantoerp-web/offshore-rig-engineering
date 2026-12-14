@@ -78,7 +78,7 @@ class StaticAnInput(BaseModel):
 @tool(args_schema=StaticAnInput)
 def get_static_pipelay_res(ODs, ts, Es, SMYS, rho_s, tFBE, rhoFBE, tconc, rho_conc, d,
                             rho_sea, mu_roller, thetaPT, LFL, RB, ELPT, LPT, ELWL, LMP, RS, CL):
-    """Static analysis for pipelay offshore operation."""
+    """Preliminary static pipelay analysis; friction travel-direction applicability is unverified."""
     preflight_inputs = StaticPipelayInputs(
         ODs=ODs, ts=ts, Es=Es, SMYS=SMYS, rho_s=rho_s,
         tFBE=tFBE, rhoFBE=rhoFBE, tconc=tconc, rho_conc=rho_conc,
