@@ -194,3 +194,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Extracted the inherited 6-DOF `MRB`, `MA`, `D`, and `G` arrays directly from the reviewed notebook source (no notebook execution).
 - `MRB`, `MA`, `M=MRB+MA`, and `D` are symmetric positive definite for the literal coefficients. `G` is symmetric positive-semidefinite with three numerical zero eigenvalues.
 - Added `engineering_validation/vessel_matrix_diagnostic.py` and regression tests that re-extract notebook literals. No engineering coefficients or solver equations were changed. Confirm physical DOF/reference-point meaning and hydrostatic restoring derivation before design use.
+
+
+### PDE distributed pipe inertia assembly — open, potentially material
+
+- `fun1` integrates `N1*N2=(1-x²)/4` for translational inertia and the result is placed into one independent 6×6 block per node; no inter-node mass blocks are assembled in the current acceleration solve.
+- A conventional two-node consistent mass formulation requires `N1²`, `N2²` diagonal terms and `N1*N2` off-diagonal coupling, yielding the scalar `h/6 [[2,1],[1,2]]` coefficient matrix before line-mass/orientation factors.
+- Intent may be a deliberate lumped/reduced formulation, so this remains unresolved pending weak-form and interpolation derivation. No mass or solver equation was modified. Require total-mass and rigid-body-mode benchmarks before design use.
