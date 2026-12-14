@@ -9,13 +9,28 @@ from __future__ import annotations
 import math
 
 
-def plane_stress_von_mises(axial: float, hoop: float, shear: float = 0.0) -> float:
+def _equivalent_stress(axial: float, hoop: float, shear: float) -> float:
     values = (axial, hoop, shear)
     if not all(math.isfinite(float(value)) for value in values):
         raise ValueError("Stress components must be finite")
     sx, sh, tau = map(float, values)
-    equivalent_squared = sx * sx + sh * sh - sx * sh + 3.0 * tau * tau
-    return math.sqrt(max(0.0, equivalent_squared))
+    scale = max(abs(sx), abs(sh), abs(tau))
+    if scale == 0.0:
+        return 0.0
+
+    # Scale before squaring so large but finite stresses do not silently
+    # overflow intermediate squares and return an infinite equivalent stress.
+    sx_n, sh_n, tau_n = sx / scale, sh / scale, tau / scale
+    invariant = sx_n * sx_n + sh_n * sh_n - sx_n * sh_n + 3.0 * tau_n * tau_n
+    result = scale * math.sqrt(max(0.0, invariant))
+    if not math.isfinite(result):
+        raise ValueError("Equivalent stress is outside the finite numeric range")
+    return result
+
+
+def plane_stress_von_mises(axial: float, hoop: float, shear: float = 0.0) -> float:
+    """Return plane-stress von Mises equivalent stress, rejecting overflow."""
+    return _equivalent_stress(axial, hoop, shear)
 
 
 def max_bending_surface_von_mises(
@@ -27,7 +42,12 @@ def max_bending_surface_von_mises(
     values = (axial_membrane, bending, hoop, shear)
     if not all(math.isfinite(float(value)) for value in values):
         raise ValueError("Stress components must be finite")
+    axial, bend, hoop_stress, shear_stress = map(float, values)
+    tensile_face = axial + bend
+    compressive_face = axial - bend
+    if not math.isfinite(tensile_face) or not math.isfinite(compressive_face):
+        raise ValueError("Combined axial surface stress is outside the finite numeric range")
     return max(
-        plane_stress_von_mises(float(axial_membrane) + float(bending), hoop, shear),
-        plane_stress_von_mises(float(axial_membrane) - float(bending), hoop, shear),
+        _equivalent_stress(tensile_face, hoop_stress, shear_stress),
+        _equivalent_stress(compressive_face, hoop_stress, shear_stress),
     )
