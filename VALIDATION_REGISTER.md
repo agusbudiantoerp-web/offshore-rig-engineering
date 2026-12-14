@@ -262,3 +262,21 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Confirmed the reviewed notebook checks LM `root.success` and finite values, then prints the residual norm, but does not enforce a residual acceptance criterion. LM success can represent least-squares termination without a zero residual.
 - Raw residual norm mixes translational force and rotational moment units; no arbitrary tolerance was introduced.
 - Added isolated metrics helper and tests. Without caller-supplied characteristic scales and an explicit tolerance, its status remains REVIEW_REQUIRED. No solver settings or equations changed.
+
+
+## Quacking Dolphin application hardening — 2026-12-15
+
+- Corrected the Streamlit chat lifecycle: agent invocation is gated by a submitted prompt, only user/assistant messages are rendered, conversation history is passed explicitly, and the previous process-global checkpointer/shared thread identifier is removed.
+- Added secure API-key loading from local ignored config, environment variables or Streamlit Secrets; added runtime dependencies, a non-secret secrets example, and deployment instructions.
+- Updated the live tool input schema to finite floats so fractional dimensions/material properties are preserved. The shared static-pipelay input preflight now runs before the first inherited solver equation.
+- The numerical equations and stress calculations remain unchanged. The preflight only rejects invalid/non-finite/out-of-domain input sets; it does not validate the underlying model.
+- Latest completed branch-head CI at commit `224ac95006af9710af50b52441aee9f1617ef5dc`: **128 tests passed** ([run 49399624021](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49399624021)). Subsequent documentation update is awaiting its branch-head run.
+- No Streamlit app, LLM agent, notebook, GA optimizer or engineering solver has been launched/executed. Manual application testing is not yet authorized by the validation status.
+
+
+## Static pipelay roller-contact literature cross-check — 2026-12-15
+
+- Located two directly relevant S-lay roller-contact studies: Zan et al. (2018), DOI 10.3390/pr6120261, and Liang et al. (2018), DOI 10.1016/j.apor.2017.12.007.
+- The studies describe discrete pipe/roller contact, contact-state checks and roller reaction-force treatment. They use contact formulations different from the inherited static friction recurrence.
+- These references reinforce that roller reaction/contact assumptions require explicit derivation, but do not prove the inherited recurrence wrong or verify its finite-friction denominator/sign.
+- The independent `mu=0` quadrature benchmark remains a limited frictionless check. The finite-friction recurrence remains NOT VERIFIED pending its own free-body derivation and independent benchmark. No formula changed.
