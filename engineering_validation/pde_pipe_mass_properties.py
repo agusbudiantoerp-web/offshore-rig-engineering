@@ -149,3 +149,66 @@ def decompose_pipe_mass_properties(
         "added_mass_is_separate": "true",
         "scope": "concentric uniform layers; empty or fully filled contents; diagnostic only",
     }
+
+
+def compare_inherited_mass_parameter(
+    mp_kg_m: float,
+    properties: dict[str, float | str],
+    *,
+    relative_tolerance: float = 0.01,
+) -> dict[str, float | bool | str]:
+    """Compare an inherited scalar mass parameter with independent candidates.
+
+    A match is a numerical compatibility observation, not provenance or
+    engineering approval. The report explicitly flags that using a net
+    submerged mass as structural inertia would omit displaced-fluid and
+    added-mass treatment from the inertial model.
+    """
+    try:
+        mp = float(mp_kg_m)
+        tol = float(relative_tolerance)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("mp and relative_tolerance must be finite numbers") from exc
+    if not math.isfinite(mp) or not math.isfinite(tol):
+        raise ValueError("mp and relative_tolerance must be finite numbers")
+    if mp <= 0.0 or tol < 0.0 or tol >= 1.0:
+        raise ValueError("mp must be positive and tolerance must be in [0, 1)")
+    required = ("structural_mass_kg_m", "total_physical_mass_kg_m", "net_submerged_mass_kg_m")
+    candidates = {}
+    for key in required:
+        try:
+            value = float(properties[key])
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"properties must contain finite {key}") from exc
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{key} must be finite and positive")
+        candidates[key] = value
+
+    def relative_error(value: float) -> float:
+        return abs(mp - value) / value
+
+    errors = {key: relative_error(value) for key, value in candidates.items()}
+    matches = {key: error <= tol for key, error in errors.items()}
+    if matches["net_submerged_mass_kg_m"] and not matches["structural_mass_kg_m"]:
+        interpretation = "numerically_matches_net_submerged_mass_not_structural_mass"
+        inertia_warning = True
+    elif matches["structural_mass_kg_m"]:
+        interpretation = "numerically_compatible_with_structural_mass"
+        inertia_warning = False
+    else:
+        interpretation = "no_candidate_mass_match_within_tolerance"
+        inertia_warning = False
+
+    return {
+        "mp_kg_m": mp,
+        "relative_tolerance": tol,
+        "structural_mass_relative_error": errors["structural_mass_kg_m"],
+        "physical_mass_relative_error": errors["total_physical_mass_kg_m"],
+        "net_submerged_mass_relative_error": errors["net_submerged_mass_kg_m"],
+        "matches_structural_mass": matches["structural_mass_kg_m"],
+        "matches_physical_mass": matches["total_physical_mass_kg_m"],
+        "matches_net_submerged_mass": matches["net_submerged_mass_kg_m"],
+        "interpretation": interpretation,
+        "potential_net_mass_used_as_inertia_warning": inertia_warning,
+        "status": "REVIEW_REQUIRED",
+    }
