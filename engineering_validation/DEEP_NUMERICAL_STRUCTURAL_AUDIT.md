@@ -31,7 +31,7 @@ Original solver and notebooks are preserved unchanged. Corrected copies are stor
 | OS-004 | Medium | `three_legged_jackup_rig.ipynb` | The significant height is used only in the empirical `B=3.11/Hs²` parameterization, whose coefficient is calibrated with Hs in metres; this unit basis was implicit while the response model otherwise uses imperial units. | Reviewed copy names the input `Hs_m` and keeps the calibrated metre basis explicit. The spectrum output remains in imperial units through `g` in ft/s². Original retained. |
 | OS-005 | High | `three_legged_jackup_rig.ipynb` | `rho_g=64.3 lb/ft³` is weight density, but Morison inertia coefficient requires mass density in slug/ft³. Direct use omits division by `g`. | Reviewed copy uses `rho_g/g` in the inertia coefficient. Original retained. |
 | OS-006 | Medium | `three_legged_jackup_rig.ipynb` | Spectral integration is truncated to 0.16–1.6 rad/s without a reported tail-convergence study. | Open; integration range must be varied and tail contribution reported. |
-| OS-007 | High | `monopod.ipynb` | Positive generalized eigenvalues alone are used to assert stability; soil stiffness frequency dependence, matrix symmetry/coordinate definition and damping assumptions are not independently justified. | No stability claim accepted. Requires derivation and independent model verification. |
+| OS-007 | High | `monopod.ipynb` | The notebook asserts stability from real/positive roots without establishing that the generalized-coordinate matrices and frequency-dependent soil stiffness form a physically valid conservative/damped system. It also computes eigenvector ratios using hard-coded `omega1`, `omega2` rather than the corresponding calculated roots. | Reviewed copy removes the unsupported stability claim, substitutes the matching calculated eigenvalue in each eigenvector equation, and adds symbolic eigenpair residual expressions. Matrix formulation and soil impedance remain unverified. |
 
 ## Important engineering notes
 
@@ -52,3 +52,17 @@ Original solver and notebooks are preserved unchanged. Corrected copies are stor
 - Qualified engineering review and project-specific design basis/class requirements.
 
 **Disposition:** preliminary research only — not for design, fabrication, marine operation, or certification.
+
+## Additional deep-review findings
+
+### Static pipelay guardrail parity
+The legacy solver explicitly uses `Pi = 3.14` for pipe/coating areas and displaced volume. The pre-flight buoyancy guard originally used full-precision `math.pi`, creating a small but avoidable difference between the pre-flight submerged-weight boundary and the unchanged solver. The guardrail now uses the legacy constant for this check so boundary decisions match the legacy arithmetic. This is a parity correction, not a change to the solver's physical model.
+
+### Monopod reviewed copy
+A third isolated copy, `reviewed_notebooks/monopod_reviewed.ipynb`, is added. It:
+- removes the unsupported statement that positive roots alone prove structural stability;
+- substitutes the calculated generalized eigenvalues, rather than hard-coded frequency values, when solving for each mode-shape ratio;
+- adds symbolic eigenpair residual expressions as an algebraic diagnostic;
+- clears all notebook outputs and execution counters.
+
+The residual diagnostic only checks internal algebraic consistency. It does not prove that the mass/stiffness matrices, soil stiffness functions, boundary conditions, or physical stability model are correct. The original notebook remains unchanged and the reviewed copy has not been executed.
