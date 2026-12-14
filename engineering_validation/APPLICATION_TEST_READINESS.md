@@ -231,3 +231,10 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - Replaced those equivalent expressions with factored identities: steel `π t (D-t)`, FBE `π t (D+t)`, and concrete `π t (D_outer+t)`. The normal reference case remains covered by its existing expected-value regression.
 - Added a deliberately thin-wall/thin-coating regression that checks the small positive annulus areas remain representable instead of collapsing through subtraction cancellation.
 - This is a numerical-stability improvement to the isolated benchmark only. It does not modify the canonical solver or establish any design allowable/model validity. No notebook, solver, GA, or Streamlit runtime was executed. Application status remains **NOT READY**.
+
+## PDE equilibrium residual diagnostic numeric-range hardening — 2026-12-15
+
+- The isolated mixed-unit residual diagnostic already rejected non-finite input components and non-finite normalized components, but finite components could still produce an infinite Euclidean norm through overflow.
+- It now rejects non-finite raw and normalized L2/L-infinity norm results with explicit numeric-range errors instead of returning metrics containing infinity.
+- Added regressions for raw L2 overflow and normalized L2 overflow even when each individual component remains finite.
+- No physical residual scales, tolerances, solver wiring, or acceptance criteria were invented. Without source-approved characteristic scales and a justified tolerance, status remains REVIEW_REQUIRED. No PDE notebook or solver was executed; application remains NOT READY.
