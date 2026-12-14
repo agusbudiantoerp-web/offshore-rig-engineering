@@ -56,7 +56,7 @@ The inherited calculation source files are intentionally unchanged in this audit
 
 ## Current automated evidence
 
-Latest completed CI: [40 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49276438480). A follow-up run is pending for the additional DEAP idempotent-registration assertion. The suite does not execute notebooks or validate engineering outputs.
+Latest GitHub Actions: [40 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49276608517). This includes monopod static checks, reviewed GA elitism preconditions, and idempotent DEAP registration assertions. The suite does not execute notebooks or validate engineering outputs.
 
 All reviewed notebooks are separate copies under `engineering_validation/reviewed_notebooks/`. Inherited notebooks and solver source files remain unchanged. PR remains draft/unmerged.
 
