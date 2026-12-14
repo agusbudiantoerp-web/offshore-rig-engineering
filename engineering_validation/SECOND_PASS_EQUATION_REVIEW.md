@@ -429,3 +429,16 @@ The reviewed notebook's scalar law has the same piecewise structure and coeffici
 However, the notebook computes `f7` only at the lower boundary node, sets it to zero at all other nodes, and comments it out of both static and dynamic residual assembly. The corresponding contact potential is therefore also absent from the implemented discrete residual/energy path. This is a confirmed code fact and a model-form gap relative to the cited source formulation **if** the reviewed notebook is intended to implement that full seabed-contact model.
 
 No force was inserted. To determine the correct discrete implementation, derive the weak-form boundary/contact contribution for the notebook's chosen contact domain, decide whether contact is a point boundary reaction or a distributed per-length interaction, and verify action/reaction plus energy consistency before enabling any term.
+
+
+## 32. PDE vessel restoring boundary — source-model comparison
+
+Jensen et al. (2010), DOI 10.1016/j.oceaneng.2009.12.009, includes the vessel hydrostatic restoring term in the low-speed vessel equation (Eq. 41) and derives heave/roll/pitch restoring components in Section 2.7.2 (Eqs. 57–63). The reviewed notebook similarly constructs `g_eta=T.G@eta) at the vessel boundary.
+
+The code path differs between static and dynamic stages:
+- Static equilibrium computes `g_eta` relative to the prescribed catenary reference but comments it out of `F_body`.
+- Dynamic vessel boundary includes the incremental `g_eta` relative to the converged static root state.
+
+This is a confirmed source-code difference and a potential model-form omission if the static solve is intended to allow the vessel boundary to move under the same hydrostatic restoring model. It is not automatically a defect if the static stage intentionally prescribes/fixes the vessel pose and only the dynamic stage permits perturbations about the solved state.
+
+Before changing the static residual, establish whether the upper boundary's static pose is prescribed or free, define the restoring reference/equilibrium pose, and map the source vessel restoring force into the notebook's generalized coordinates. Then verify static force balance and zero initial dynamic acceleration with consistent reference states. No `g_eta` term was enabled.
