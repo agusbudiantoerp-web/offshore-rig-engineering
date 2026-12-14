@@ -8,6 +8,9 @@ from langgraph.prebuilt import create_react_agent
 from logic import MODEL, get_static_pipelay_res
 
 
+st.set_page_config(page_title="Quacking Dolphin | Ocean Intella", page_icon="🐬")
+
+
 SYSTEM_PROMPT = """You are Quacking Dolphin, an offshore pipeline installation engineering
 assistant for preliminary static pipelay analysis. Collect missing engineering
 inputs explicitly. Never invent inputs, design allowables, code compliance, or
@@ -24,7 +27,6 @@ def get_agent():
 
 agent = get_agent()
 
-st.set_page_config(page_title="Quacking Dolphin | Ocean Intella", page_icon="🐬")
 st.title("🐬 Quacking Dolphin")
 st.caption("Preliminary static pipelay analysis · Human engineering review required")
 
