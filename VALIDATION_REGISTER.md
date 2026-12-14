@@ -187,3 +187,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - The reviewed dynamic post-processing previously selected the largest signed transverse moment component. This can return a negative bending strain or understate the resultant when both orthogonal bending components contribute.
 - Added `engineering_validation/pde_bending.py` and changed only the isolated reviewed notebook's reported sagbend strain to use the Euclidean resultant of the two transverse bending moments. Static/dynamic equations and solver trajectory are untouched.
 - Tests cover sign-invariant resultant magnitude and invalid inputs. Confirm the torsion/bending component mapping against the source formulation before design use; no notebook was executed.
+
+
+### PDE vessel matrix algebraic screening — 2026-12-14
+
+- Extracted the inherited 6-DOF `MRB`, `MA`, `D`, and `G` arrays directly from the reviewed notebook source (no notebook execution).
+- `MRB`, `MA`, `M=MRB+MA`, and `D` are symmetric positive definite for the literal coefficients. `G` is symmetric positive-semidefinite with three numerical zero eigenvalues.
+- Added `engineering_validation/vessel_matrix_diagnostic.py` and regression tests that re-extract notebook literals. No engineering coefficients or solver equations were changed. Confirm physical DOF/reference-point meaning and hydrostatic restoring derivation before design use.
