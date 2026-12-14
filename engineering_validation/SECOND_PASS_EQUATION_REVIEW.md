@@ -509,3 +509,11 @@ preview smoke testing pass.
 ### Static pipelay roller recurrence — denominator conditioning and direction sensitivity
 
 The inherited recurrence denominator is (D=1-\mu\sin((\phi_1-\phi_2)/2)). An isolated diagnostic now reports (D) and (1/D), since this factor directly multiplies the numerator in the recurrence and can amplify the computed tension as it approaches zero from above. It preserves the caller's angle order: reversing the angle pair changes the denominator to (1+\mu\sin((\phi_1-\phi_2)/2)), so the two directions are not algebraic reciprocals in general. This is a property of the written expression, not proof of an error; whether the asymmetry is physically correct depends on the original contact/friction derivation and the definition of positive sliding direction. The helper applies no arbitrary conditioning threshold and does not modify or replace the legacy solver. Tests verify both angle orders, limiting cases and non-positive-denominator rejection. Finite-friction model validity remains **OPEN**.
+
+## Catenary diagnostic floating-point domain hardening — 2026-12-15
+
+The isolated flexible-catenary diagnostic previously evaluated `sec(theta)-1` directly. For small positive angles this subtracts nearly equal floating-point values and can lose significant precision or round the denominator to zero. It also formed `tan(theta)` as an intermediate near the vertical-tangent limit.
+
+The helper now evaluates `1-cos(theta)=2 sin²(theta/2)`, uses `a=dz cos(theta)/(1-cos(theta))`, and evaluates `asinh(tan(theta))` through the equivalent logarithmic identity `log((1+sin(theta))/cos(theta))`. It rejects angles whose denominator is no longer numerically resolvable and rejects any non-finite output rather than returning inf/nan.
+
+Regression coverage includes a small-angle reference, a near-vertical tangent, under-resolved angle rejection, overflow rejection, and malformed input. This hardens the isolated diagnostic only; it does not change or execute the inherited pipelay solver, validate its angle/datum assumptions, or close the finite-friction/contact/stress model questions. **Application remains NOT READY for user testing.**
