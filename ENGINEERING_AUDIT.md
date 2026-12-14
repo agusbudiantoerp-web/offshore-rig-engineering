@@ -56,7 +56,7 @@ The inherited calculation source files are intentionally unchanged in this audit
 
 ## Current automated evidence
 
-Previous baseline CI: [37 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49275009134). A follow-up run is pending for the monopod notebook regression tests added in this audit pass. The suite does not execute notebooks or validate engineering outputs.
+Latest GitHub Actions: [39 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49276054420). This includes the monopod stale-reference/sign-assertion regression checks. The suite does not execute notebooks or validate engineering outputs.
 
 All reviewed notebooks are separate copies under `engineering_validation/reviewed_notebooks/`. Inherited notebooks and solver source files remain unchanged. PR remains draft/unmerged.
 
