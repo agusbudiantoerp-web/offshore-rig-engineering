@@ -23,10 +23,10 @@ engineering review before design or offshore use."""
 def get_agent():
     # The chat history is passed explicitly on each turn. Avoid a process-global
     # MemorySaver with a hard-coded thread ID shared by all users.
+    if MODEL is None:
+        raise RuntimeError("OPENAI_API_KEY is not configured.")
     return create_react_agent(MODEL.openai_client, tools=[get_static_pipelay_res])
 
-
-agent = get_agent()
 
 st.title("🐬 Quacking Dolphin")
 st.caption("Preliminary static pipelay analysis · Human engineering review required")
@@ -39,7 +39,15 @@ for message in st.session_state.messages:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-prompt = st.chat_input("Describe the pipelay case or ask a question")
+if MODEL is None:
+    st.warning("LLM API key belum dikonfigurasi. Aplikasi berhasil dimuat, tetapi chat agent belum dapat digunakan.")
+    st.caption(
+        "Tambahkan OPENAI_API_KEY pada Streamlit Secrets atau environment variable, "
+        "kemudian restart aplikasi. Jangan menyimpan API key di repository."
+    )
+    prompt = None
+else:
+    prompt = st.chat_input("Describe the pipelay case or ask a question")
 
 if prompt:
     st.session_state.messages.append({"role": "user", "content": prompt})
@@ -48,6 +56,7 @@ if prompt:
 
     with st.chat_message("assistant"):
         try:
+            agent = get_agent()
             result = agent.invoke({"messages": st.session_state.messages})
             response = extract_assistant_text(
                 result.get("messages") if isinstance(result, dict) else None
