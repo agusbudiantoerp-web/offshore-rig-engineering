@@ -13,6 +13,7 @@ This gate prevents the Streamlit interface from being treated as ready merely be
 - Runtime dependency manifest and deployment instructions are tracked.
 - The live tool schema accepts finite floating-point engineering inputs and applies shared pipelay preflight before inherited equations.
 - Static source regression tests cover these contracts.
+- The agent system prompt now requires explicit unit labelling and disclosure of unverified finite-friction and stress-model assumptions. It prohibits interpreting stress ratios as code acceptance or reporting PASS/SAFE/operational approval from a numerical result.
 
 ## Numerical/engineering blockers
 
@@ -95,3 +96,12 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - The suite covers unit tests and source guards. It does not launch Streamlit, call the LLM/API, execute notebooks, or provide engineering verification/sign-off.
 - The branch remains separate from `main`; PR #1 remains draft and unmerged.
 - **Application test status remains NOT READY.** Outstanding numerical/model-form dispositions and a controlled preview smoke test are still required.
+
+
+## Agent limitation-disclosure hardening — 2026-12-15
+
+- Updated the Quacking Dolphin system prompt to preserve tool units (tonnef and kN as separate values), describe stress ratios as model-reported only, and disclose the zero-shear plane-stress assumption and unverified finite-friction recurrence.
+- The prompt explicitly prohibits unsupported PASS/SAFE/FIT FOR PURPOSE or operational-approval language based only on a finite solver result.
+- Added source regression assertions for each required disclosure. No solver equation, numerical output, inherited notebook, or engineering acceptance criterion was changed.
+- This update is application communication hardening only; it does not close the numerical/model-form blockers. CI for the new code/test head is pending.
+- **Application test status remains NOT READY.**
