@@ -20,6 +20,9 @@ class ReviewedGeneticAlgorithmTests(unittest.TestCase):
         self.assertNotIn("from static_pipelay import static_pipe_lay", source)
         self.assertNotIn("static_pipe_lay(", source)
         self.assertIn("elitism_reviewed as elitism", source)
+        self.assertIn('if not hasattr(creator, "FitnessMin"):', source)
+        self.assertIn('if not hasattr(creator, "Individual"):', source)
+        self.assertIn("incompatible objective weights", source)
 
     def test_reviewed_elitism_validates_hall_of_fame_before_evaluation(self):
         source = ELITISM_REVIEWED.read_text(encoding="utf-8")
