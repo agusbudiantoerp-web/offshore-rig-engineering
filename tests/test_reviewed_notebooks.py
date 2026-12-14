@@ -66,6 +66,17 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
 
 
 
+
+    def test_single_vessel_tandem_reviewed_copy_checks_integrators_and_passivity_screen(self):
+        code, notebook = notebook_code(REVIEWED / "tandem_lift_single_vessel_reviewed.ipynb")
+        self.assertIn("if not sol.success", code)
+        self.assertIn("if (not sol2.success", code)
+        self.assertIn("if best is None:", code)
+        self.assertIn("passive_on_grid", code)
+        self.assertNotIn("min()/Bhat(A,B,C,w).max()", code)
+        self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
+        self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
+
     def test_robotic_pipelay_reviewed_copies_check_solvers_and_use_nonuniform_dt(self):
         for name in ("robotic_pipe_v8a_reviewed.ipynb", "robotic_pipe_v8b_stinger_reviewed.ipynb"):
             with self.subTest(notebook=name):
