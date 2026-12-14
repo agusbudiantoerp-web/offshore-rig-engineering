@@ -40,3 +40,15 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - No original Ocean Intella solver or notebook was modified.
 
 - Monopod static-review follow-up identified and corrected a variable-overwrite defect in the reviewed copy: the eigenvalue root list had been reused for the modal equation vector. The reviewed copy now keeps `eigenvalue_roots` and `mode_equations` separate and uses matching roots for mode ratios and residual expressions. Original notebook remains unchanged.
+
+
+## Expanded static audit — 2026-12-14
+
+- Added isolated reviewed copies for davit lifting, two-vessel tandem lifting, and Malahy nonlinear pipelay 2-D/3-D.
+- Davit copy: finite/positive section and weight inputs, array dimension consistency, positive clamp spacing, normalized non-negative lift shares, and optional capacity checks.
+- Two-vessel copy: prevents zero/one load-share singularities, invalid rope inclination, and invalid load-COG geometry before eye-spacing and rope-tension calculations.
+- Malahy 2-D/3-D copies: explicit solver completion/failure status, exact final time interval for non-integral `t_end/h`, and mesh/pipe/support-domain preflight.
+- Static pipelay profile adapter: kN output naming, input-domain checks, non-finite result rejection, and finite GA penalty contract. The inherited GA entry point is unchanged and does not yet call this helper.
+- Latest CI evidence: **28 standard-library regression tests passed** on tested head `33461a8967b0aa402d28179c0c851f0232589458` ([workflow run](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49272427625)).
+- The reviewed notebooks have not been executed. These are source/guardrail tests only; no numerical solver, finite-element result, load case, stress result, or offshore design has been independently validated.
+- Original Ocean Intella source notebooks and solver modules remain unchanged. All reviewed copies and audit controls remain isolated on `audit/engineering-hardening`.
