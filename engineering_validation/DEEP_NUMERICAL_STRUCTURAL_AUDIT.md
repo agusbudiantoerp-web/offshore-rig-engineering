@@ -245,3 +245,11 @@ Thus the lower-node contact candidate is calculated and stored but has no effect
 Added a source-level regression test that pins the distinction between contact evaluation/storage and exclusion from the dynamic residual. This test does not assert that simply uncommenting f7 would be physically correct. Before any integration, define whether the model is a suspended span with a prescribed touchdown boundary or includes a finite laid section; derive the appropriate boundary reaction and/or distributed contact weak form and verify signs, nodal assembly, and energy behavior. No contact force was activated, and no notebook was executed.
 
 **Disposition:** open dynamic seabed-contact model-form blocker. The prior scalar penalty-law continuity tests do not close this assembly gap.
+
+
+## PDE pipe mass-property decomposition diagnostic — 2026-12-15
+
+- Added `engineering_validation/pde_pipe_mass_properties.py` as an isolated parametric diagnostic. It separately reports steel structural mass, coating mass, contents mass, marine-growth mass, displaced-water mass, net submerged weight, concentric polar/diametral mass moments, and caller-supplied axial/transverse hydrodynamic added mass.
+- The helper deliberately rejects partial internal filling because its eccentric fluid centroid and section inertia need a separate geometric treatment. It assumes concentric uniform layers and does not infer coating, contents, marine-growth, or added-mass coefficients.
+- Added regression coverage for the bare-pipe dimensional reference, layer accounting, physical-mass invariance to added-mass coefficients, separate gravity scaling, invalid domains, and numeric overflow.
+- This provides a transparent input schedule for future engineering review; it does not establish the actual pipe specification, validate hydrodynamic coefficients, or connect any new mass term to the PDE solver. The inherited `mp=125.90 kg/m` remains unchanged and its provenance remains unverified. Notebook remains unexecuted. **Application test status remains NOT READY.**
