@@ -183,3 +183,14 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - GitHub Actions run [49412947310](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49412947310) executed **178 tests**, with the test command reporting `OK`. Workflow cleanup was still completing when this note was prepared; the run's final overall conclusion must be checked separately.
 - This diagnostic hardening does not establish external hydrodynamic frame/reference-point correctness, coefficient provenance, or engineering suitability.
 - **Application test status remains NOT READY.** Model-form and acceptance items elsewhere in this register remain open; no Streamlit preview smoke test has been performed.
+
+## Exact branch-head CI verification — 2026-12-15
+
+- Exact branch head: `7fa04b91299aafd03f72a4cccd885bed53c11b15` (`docs: record vessel kinematics diagnostic hardening`).
+- GitHub Actions push run [49413042342](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49413042342), run #385, completed with conclusion **success** on that exact SHA.
+- The `unit-tests` job log confirms **178 tests passed** (`Ran 178 tests in 0.302s`, `OK`).
+- This verifies the full current automated guardrail suite on the recorded branch head. It does not execute the Streamlit application, call an LLM/API, execute an engineering notebook, run an offshore solver, or validate unresolved physical model assumptions.
+- The vessel Euler-kinematics diagnostic input-hardening change is included in the tested code ancestry; its documented limitation on external vessel frames/reference points and coefficient provenance remains.
+- The open model-form and acceptance blockers above remain unresolved. No preview smoke test has been run.
+- PR #1 remains draft/open/unmerged; `main` remains untouched.
+- **Application test status remains NOT READY FOR USER APPLICATION TESTING.**
