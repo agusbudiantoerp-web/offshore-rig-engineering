@@ -201,3 +201,9 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - `fun1` integrates `N1*N2=(1-x²)/4` for translational inertia and the result is placed into one independent 6×6 block per node; no inter-node mass blocks are assembled in the current acceleration solve.
 - A conventional two-node consistent mass formulation requires `N1²`, `N2²` diagonal terms and `N1*N2` off-diagonal coupling, yielding the scalar `h/6 [[2,1],[1,2]]` coefficient matrix before line-mass/orientation factors.
 - Intent may be a deliberate lumped/reduced formulation, so this remains unresolved pending weak-form and interpolation derivation. No mass or solver equation was modified. Require total-mass and rigid-body-mode benchmarks before design use.
+
+
+### PDE pipe two-node inertia coefficient comparison — 2026-12-14
+
+- Exact `N1*N2` integration gives `h/6`. A conventional linear consistent mass element has diagonal `h/3` and inter-node `h/6`; the inherited `fun1` contributes only diagonal `h/6` per node, i.e. half the conventional element diagonal and no inter-node coupling for an isolated element.
+- Added `engineering_validation/pde_mass_assembly_audit.py` and source-level tests. This quantifies deviation from conventional consistent mass, but does not determine whether a reduced/lumped formulation was intended. No engineering equation changed pending weak-form derivation.
