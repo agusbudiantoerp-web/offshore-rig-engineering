@@ -1,41 +1,59 @@
+"""Streamlit chat front-end for the Quacking Dolphin static pipelay agent.
+
+This UI hardening does not change the legacy engineering solver or its equations.
+"""
 import streamlit as st
-from langgraph.checkpoint.memory import MemorySaver
 from langgraph.prebuilt import create_react_agent
-from logic import get_static_pipelay_res,MODEL
 
-memory = MemorySaver()
+from logic import MODEL, get_static_pipelay_res
 
-agent_ = create_react_agent(MODEL.openai_client, tools=[get_static_pipelay_res], checkpointer=memory)
 
+SYSTEM_PROMPT = """You are Quacking Dolphin, an offshore pipeline installation engineering
+assistant for preliminary static pipelay analysis. Collect missing engineering
+inputs explicitly. Never invent inputs, design allowables, code compliance, or
+solver results. Clearly label outputs as preliminary and require qualified
+engineering review before design or offshore use."""
+
+
+@st.cache_resource
+def get_agent():
+    # The chat history is passed explicitly on each turn. Avoid a process-global
+    # MemorySaver with a hard-coded thread ID shared by all users.
+    return create_react_agent(MODEL.openai_client, tools=[get_static_pipelay_res])
+
+
+agent = get_agent()
+
+st.set_page_config(page_title="Quacking Dolphin | Ocean Intella", page_icon="🐬")
+st.title("🐬 Quacking Dolphin")
+st.caption("Preliminary static pipelay analysis · Human engineering review required")
 
 if "messages" not in st.session_state:
-    st.session_state.messages = [{'role': "system", "content": """This is Quacking Dolphin (a part of Ocean Intella software) - an offshore pipeline installation engineering 
-    agent. It is tasked with calculating static pipelay analysis. When doing static analysis and providing the results,
-    it uses paradigm: think, act, observe."""}]
+    st.session_state.messages = [{"role": "system", "content": SYSTEM_PROMPT}]
 
 for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
+    if message["role"] in ("user", "assistant"):
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
 
-if prompt := st.chat_input("Hello, how can I help you?"):
+prompt = st.chat_input("Describe the pipelay case or ask a question")
+
+if prompt:
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
 
-with st.chat_message("assistant"):
-
-    stream = agent_.invoke(
-        {"input": prompt, "messages": [
-            {"role": m["role"], "content": m["content"]}
-            for m in st.session_state.messages
-        ]},
-        {
-            # "callbacks":[get_streamlit_cb(st.empty())],
-            "configurable": {"thread_id": "abc321"},
-        },
-    )
-
-    response = list(stream["messages"][len(stream["messages"])-1])[0][1]
-    st.write(response)
-
-st.session_state.messages.append({"role": "assistant", "content": response})
+    with st.chat_message("assistant"):
+        try:
+            result = agent.invoke({"messages": st.session_state.messages})
+            final_message = result["messages"][-1]
+            response = getattr(final_message, "content", None)
+            if not isinstance(response, str):
+                response = str(final_message)
+            st.markdown(response)
+            st.session_state.messages.append(
+                {"role": "assistant", "content": response}
+            )
+        except Exception as exc:
+            st.error("The analysis agent could not complete this request.")
+            st.caption(f"Technical detail: {type(exc).__name__}: {exc}")
