@@ -1,7 +1,10 @@
 import math
 import unittest
 
-from engineering_validation.seabed_penalty_diagnostic import seabed_penalty_magnitude
+from engineering_validation.seabed_penalty_diagnostic import (
+    seabed_penalty_magnitude,
+    seabed_penalty_potential,
+)
 
 
 class SeabedPenaltyDiagnosticTests(unittest.TestCase):
@@ -41,6 +44,30 @@ class SeabedPenaltyDiagnosticTests(unittest.TestCase):
             with self.subTest(args=args):
                 with self.assertRaises(ValueError):
                     seabed_penalty_magnitude(*args)
+
+    def test_contact_potential_derivative_matches_penalty_magnitude(self):
+        d0, scale = 0.8, 1234.0
+        eps = 1e-7
+        for penetration in (0.01, d0 / 20.0, 0.08):
+            derivative = (
+                seabed_penalty_potential(penetration + eps, d0, scale)
+                - seabed_penalty_potential(penetration - eps, d0, scale)
+            ) / (2.0 * eps)
+            force = seabed_penalty_magnitude(penetration, d0, scale)
+            with self.subTest(penetration=penetration):
+                self.assertAlmostEqual(derivative, force, delta=max(1e-4, force * 1e-5))
+
+    def test_contact_potential_is_nonnegative_and_monotone(self):
+        values = [seabed_penalty_potential(k, 0.6, 900.0) for k in (0, .001, .01, .03, .04, .1, .3)]
+        self.assertTrue(all(value >= 0.0 for value in values))
+        self.assertEqual(values, sorted(values))
+
+    def test_contact_potential_rejects_invalid_parameters(self):
+        for args in ((0.1, 0.0, 1.0), (0.1, -1.0, 1.0), (0.1, 1.0, -1.0),
+                     (math.nan, 1.0, 1.0), (0.1, math.inf, 1.0)):
+            with self.subTest(args=args):
+                with self.assertRaises(ValueError):
+                    seabed_penalty_potential(*args)
 
 
 if __name__ == "__main__":
