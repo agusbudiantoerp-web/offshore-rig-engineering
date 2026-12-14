@@ -44,11 +44,17 @@ random.seed(RANDOM_SEED)
 
 toolbox = base.Toolbox()
 
-# define a single objective, minimizing fitness strategy:
-creator.create("FitnessMin", base.Fitness, weights=(-1.0,))
+# Register DEAP classes idempotently so reruns/reloads do not silently
+# replace classes already referenced by existing populations/toolboxes.
+if not hasattr(creator, "FitnessMin"):
+    creator.create("FitnessMin", base.Fitness, weights=(-1.0,))
+elif tuple(creator.FitnessMin.weights) != (-1.0,):
+    raise RuntimeError("Existing DEAP FitnessMin has incompatible objective weights")
 
-# create the Individual class based on list:
-creator.create("Individual", list, fitness=creator.FitnessMin)
+if not hasattr(creator, "Individual"):
+    creator.create("Individual", list, fitness=creator.FitnessMin)
+elif not issubclass(creator.Individual, list) or not hasattr(creator.Individual, "fitness"):
+    raise RuntimeError("Existing DEAP Individual class is incompatible")
 
 
 # define the hyperparameter attributes individually:
