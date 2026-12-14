@@ -8,7 +8,7 @@ import numpy
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-from ocean_intella.pipelay_profile_optimization import elitism
+from engineering_validation.reviewed_solvers import elitism_reviewed as elitism
 from engineering_validation import StaticPipelayInputs, ValidationError
 from engineering_validation.static_pipelay_adapter import run_validated_static_pipelay
 
