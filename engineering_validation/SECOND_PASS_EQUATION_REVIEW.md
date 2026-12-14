@@ -117,3 +117,18 @@ This is a defensible numerical guard against division by zero, sign reversal, an
 The reviewed notebook defines the empirical linear factors `1 - 0.0318*omega` for sliding stiffness and `1 - 0.137*omega` for rocking stiffness, with omega in rad/s. These factors cease to be positive at 1/0.0318 ≈ 31.45 rad/s and 1/0.137 ≈ 7.30 rad/s respectively. Therefore the common positive-stiffness domain of the two supplied fits is strictly `0 <= omega < 7.29927 rad/s`; the rocking fit controls the upper bound. The notebook's displayed frequencies 1.24 and 2.73 rad/s lie inside this mathematical domain.
 
 Added `engineering_validation/monopod_soil_stiffness_domain.py` and regression tests to make this narrow extrapolation boundary explicit and reject negative/non-finite frequencies or non-positive fit factors. This is a guard on the algebraic domain of the inherited empirical expressions only. It does not establish calibration validity, physical passivity, correct soil impedance, or a self-consistent frequency-dependent eigenpair. The reviewed monopod matrix still evaluates the stiffness functions at fixed 1.24 rad/s before solving its eigenproblem; that model-form issue remains open and no eigen-solver or engineering output was changed.
+
+## 9. Monopod 2-DOF stiffness-matrix symmetry diagnostic
+
+The reviewed notebook defines the generalized mass matrix as diagonal and assembles the off-diagonal stiffness terms from separate expressions:
+- `K12 = -m*hG/JG * (k_theta(1.24) - m0*g*hG + mb*g*hb)`
+- `K21 = -hG*k1(1.24)`
+
+Using the notebook's displayed parameter values gives approximately:
+- `K12 = -6.4079198156e10`
+- `K21 = -6.3697185216e10`
+- relative off-diagonal mismatch `|K12-K21| / max(|K12|, |K21|) ≈ 0.00596` (about 0.60%).
+
+The entries have compatible generalized-force units for the stated translational/rotational coordinates. For a conservative system derived from a scalar potential in consistently defined generalized coordinates, a symmetric tangent stiffness is normally expected. However, the notebook does not document the full coordinate transformation, derivation, or whether the reduced soil model introduces a non-conservative/non-reciprocal coupling. The 0.60% difference may reflect rounded empirical inputs, a transcription error, or a model feature; code evidence alone cannot decide which.
+
+Added `engineering_validation/monopod_matrix_diagnostic.py` and regression tests to report this mismatch and reject non-finite matrix entries. The helper deliberately imposes **no pass/fail symmetry tolerance** and does not modify `K`, coefficients, roots, or reported frequencies. Resolve the discrepancy against the cited source derivation before treating the matrix as a physically valid conservative eigenproblem.
