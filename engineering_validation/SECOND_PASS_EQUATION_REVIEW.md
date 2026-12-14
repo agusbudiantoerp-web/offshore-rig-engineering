@@ -350,3 +350,14 @@ or distributed support, or the appropriate static/dynamic inclusion.
 The next required evidence is the governing variational statement/contact
 boundary condition, seabed datum/elevation, and a one-element virtual-work
 sign check. Only then can the contact contribution be assembled safely.
+
+
+## 26. PDE static equilibrium solver — convergence flag versus residual acceptance
+
+The reviewed copy calls SciPy `root(..., method="lm")` with tight `xtol`/`ftol`, checks `success` and finiteness, then prints `||root_.fun||_2`. It does not enforce an engineering acceptance limit on the final residual. Levenberg–Marquardt can terminate at a least-squares stationary point with nonzero residual; a successful optimizer termination is therefore not, by itself, proof that the nonlinear equilibrium equations are satisfied.
+
+The residual is a flattened nodal vector containing translational force and rotational moment components. A raw Euclidean norm combines different physical units and cannot be assigned a universal acceptance threshold without component-wise characteristic scales and an approved tolerance. Choosing an arbitrary threshold here could falsely accept or reject an equilibrium.
+
+Added an isolated `equilibrium_residual_metrics` helper. It reports raw L2/L-infinity norms, remains `REVIEW_REQUIRED` unless characteristic scales are supplied, and only returns PASS/FAIL when both positive scales and an explicit acceptance tolerance are supplied. It is not wired into the solver and does not change its stopping criteria or state.
+
+**Disposition:** confirmed verification gap, not a proven bad equilibrium solution. Before interpreting `root_.success` as static equilibrium, define physically justified force/moment residual scales and an acceptance criterion from the governing model/design basis. No root solver settings or engineering results changed.
