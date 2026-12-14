@@ -59,10 +59,12 @@ class PdeHydrodynamicDragAuditTests(unittest.TestCase):
         notebook = json.loads(path.read_text(encoding="utf-8"))
         code = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code")
         drag = next("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code" and "def f_t_d(" in "".join(cell.get("source", [])))
-        self.assertIn("vr1 = dx - dv1_curr", drag)
-        self.assertIn("vr2 = dy - dv2_curr", drag)
-        self.assertIn("Ret_e_t(φ,θ,ψ)@f_t_d(dx,dy,dz)", code)
-        self.assertNotIn("Ret_e_t(φ,θ,ψ).T @ np.array([dx, dy, dz])", code)
+        self.assertIn("anisotropic_drag_global", code)
+        self.assertIn("current_global = np.array([dv1_curr, dv2_curr, dv3_curr])", drag)
+        self.assertIn("Ret_e_t(φ,θ,ψ)", drag)
+        self.assertIn("f_t_d(dx,dy,dz,φ,θ,ψ)", code)
+        self.assertNotIn("Ret_e_t(φ,θ,ψ)@f_t_d(dx,dy,dz)", code)
+        self.assertNotIn("np.sqrt(vr2**2 + vr3**2)", drag)
         self.assertTrue(all(cell.get("execution_count") is None and not cell.get("outputs") for cell in notebook["cells"] if cell.get("cell_type") == "code"))
 
 if __name__ == "__main__":
