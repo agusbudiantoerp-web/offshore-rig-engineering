@@ -203,9 +203,9 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
             "".join(c.get("source", [])) for c in notebook["cells"]
             if c.get("cell_type") == "markdown" and c.get("id") == "pde-audit-warning"
         )
-        self.assertIn("only at the lower boundary node", warning)
-        self.assertIn("no seabed-contact reaction", warning)
-        self.assertIn("Static equilibrium and dynamic boundary force balance", warning)
+        self.assertIn("only at node `j == 0`", warning)
+        self.assertIn("no distributed contact is represented", warning)
+        self.assertIn("not a coupled static vessel-plus-pipe hydrostatic equilibrium", warning)
         self.assertIn("dynamic vessel `eta` is zero at the initial dynamic state", warning)
         self.assertIn("negative of the static equilibrium residual", warning)
         self.assertIn("Do not describe the static/dynamic `eta` reference shift alone as a defect", warning)
@@ -240,6 +240,15 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
             "".join(cell.get("source", []))
             for cell in notebook["cells"] if cell.get("cell_type") == "markdown"
         ))
+
+    def test_pde_static_vessel_boundary_is_labeled_as_prescribed_surge_wrench(self):
+        _, notebook = notebook_code(REVIEWED / "pde_pipe_v33c_reviewed.ipynb")
+        static = next(
+            "".join(c.get("source", [])) for c in notebook["cells"]
+            if c.get("cell_type") == "code" and "def static_solution(" in "".join(c.get("source", []))
+        )
+        self.assertIn("F_body = (\n                # g_eta", static)
+        self.assertIn("np.array([Fx_0, 0, 0, 0, 0, 0])", static)
 
 if __name__ == "__main__":
     unittest.main()
