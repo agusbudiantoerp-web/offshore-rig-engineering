@@ -1,5 +1,5 @@
 import langchain_openai
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from langchain_core.tools import tool
 from typing import Union, Dict
 import os
@@ -24,6 +24,17 @@ if not OPENAI_API_KEY:
     )
 from langchain_core.messages import HumanMessage
 import numpy as np
+import sys
+from pathlib import Path
+
+_REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPOSITORY_ROOT))
+
+from engineering_validation.pipelay_guardrails import (
+    StaticPipelayInputs,
+    validate_static_pipelay_inputs,
+)
 
 
 class DialogModel:
@@ -37,34 +48,36 @@ class DialogModel:
 
 
 class StaticAnInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
     # Pipe data
-    ODs: int = Field(..., description="Outer diameter of steel pipe, [mm]")
-    ts: int = Field(..., description="Wall thickness of steel pipe, [mm]")
-    Es: int = Field(..., description="Young's modulus of steel, [GPa]")
-    SMYS: int = Field(..., description="SMYS for X52 steel, [MPa]")
-    rho_s: int = Field(..., description="Density of steel,[kg⋅m^−3]")
-    tFBE: int = Field(..., description="Thickness of FBE insulation layer, [mm]")
-    rhoFBE: int = Field(..., description="Density of FBE, [kg⋅m^−3]")
-    tconc: int = Field(..., description="Thickness of concrete coating,[mm]")
-    rho_conc: int = Field(..., description="Density of concrete,[kg⋅m^−3]")
+    ODs: float = Field(..., description="Outer diameter of steel pipe, [mm]")
+    ts: float = Field(..., description="Wall thickness of steel pipe, [mm]")
+    Es: float = Field(..., description="Young's modulus of steel, [GPa]")
+    SMYS: float = Field(..., description="SMYS for X52 steel, [MPa]")
+    rho_s: float = Field(..., description="Density of steel,[kg⋅m^−3]")
+    tFBE: float = Field(..., description="Thickness of FBE insulation layer, [mm]")
+    rhoFBE: float = Field(..., description="Density of FBE, [kg⋅m^−3]")
+    tconc: float = Field(..., description="Thickness of concrete coating,[mm]")
+    rho_conc: float = Field(..., description="Density of concrete,[kg⋅m^−3]")
 
     # Environmental data
-    d: int = Field(..., description="Water depth, [m]")
-    rho_sea: int = Field(..., description="Density of seawater,[kg⋅m^−3]")
+    d: float = Field(..., description="Water depth, [m]")
+    rho_sea: float = Field(..., description="Density of seawater,[kg⋅m^−3]")
 
     # Pipe Launch Rollers
     mu_roller: float = Field(..., description="Roller friction for pipe on stinger.")
 
     # Lay-Barge Input Data
-    thetaPT: int = Field(..., description="Angle of inclination of firing line from horizontal, [deg]")
-    LFL: int = Field(..., description="Length of pipe on inclined firing line, [m]")
-    RB: int = Field(..., description="Radius of over-bend curve  between stinger and straight section of firing line, [m]")
-    ELPT: int = Field(..., description="Height of Point of Tangent above  Reference Point (sternpost at keel level),[m]")
-    LPT: int = Field(..., description="Horizontal distance between Point of Tangent and Reference Point, [m]")
-    ELWL: int = Field(..., description="Elevation of Water Level above Reference Point, [m]")
-    LMP: int = Field(..., description="Horizontal distance between Reference Point and Marriage Point, [m]")
-    RS: int = Field(..., description="Stinger radius, [m]")
-    CL: int = Field(..., description="Chord length of the stinger between the Marriage Point and the Lift-Off Point at the second from last roller , [m]")
+    thetaPT: float = Field(..., description="Angle of inclination of firing line from horizontal, [deg]")
+    LFL: float = Field(..., description="Length of pipe on inclined firing line, [m]")
+    RB: float = Field(..., description="Radius of over-bend curve  between stinger and straight section of firing line, [m]")
+    ELPT: float = Field(..., description="Height of Point of Tangent above  Reference Point (sternpost at keel level),[m]")
+    LPT: float = Field(..., description="Horizontal distance between Point of Tangent and Reference Point, [m]")
+    ELWL: float = Field(..., description="Elevation of Water Level above Reference Point, [m]")
+    LMP: float = Field(..., description="Horizontal distance between Reference Point and Marriage Point, [m]")
+    RS: float = Field(..., description="Stinger radius, [m]")
+    CL: float = Field(..., description="Chord length of the stinger between the Marriage Point and the Lift-Off Point at the second from last roller , [m]")
 
 
 @tool(args_schema=StaticAnInput)
@@ -94,6 +107,17 @@ def get_static_pipelay_res(ODs, ts, Es, SMYS, rho_s, tFBE, rhoFBE, tconc, rho_co
         RS = 135,
         CL = 60
         """
+    preflight_inputs = StaticPipelayInputs(
+        ODs=ODs, ts=ts, Es=Es, SMYS=SMYS, rho_s=rho_s,
+        tFBE=tFBE, rhoFBE=rhoFBE, tconc=tconc, rho_conc=rho_conc,
+        d=d, rho_sea=rho_sea, mu_roller=mu_roller, thetaPT=thetaPT,
+        LFL=LFL, RB=RB, ELPT=ELPT, LPT=LPT, ELWL=ELWL, LMP=LMP,
+        RS=RS, CL=CL,
+    )
+    input_issues = validate_static_pipelay_inputs(preflight_inputs)
+    if input_issues:
+        raise ValueError("Static pipelay pre-flight rejected the inputs: " + " ".join(input_issues))
+
     Pi = 3.14
     As = Pi / 4 * (ODs ** 2 - (ODs - 2 * ts) ** 2)
     # Is =Pi/64 * (ODs**4 - (ODs - 2*ts)**4)
