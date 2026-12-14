@@ -50,3 +50,12 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - Added four focused helper tests and a source guard for the UI integration.
 - Code/test checkpoint: `84996240626882333e16ec2a74cb412c0c8767c7`; **157 tests passed** in [GitHub Actions run 49403982424](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49403982424).
 - This remains a pure response-format/UI robustness check. No Streamlit runtime, LLM API call, engineering tool execution, solver, or notebook was run. Numerical/model-scope blockers listed above remain open; application test status remains **NOT READY**.
+
+
+## Branch-head verification — 2026-12-15
+
+- Latest code/test hardening remains in commit `84996240626882333e16ec2a74cb412c0c8767c7`; its focused response-extraction regression coverage is included in the 157-test suite.
+- Readiness documentation was reconciled in commit `b1a7f2a0e12e71bccc3894bf9c6785d5f585aa97`.
+- Verified GitHub Actions push run for that exact branch head: [run 49404064920](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49404064920), conclusion **success**. The run corresponds to the same 157-test validation suite.
+- This confirms the final recorded branch head is green for static/unit validation. It does not close the numerical/model-form blockers or authorize manual application testing.
+- **Application test status remains NOT READY.** Do not launch a Streamlit preview smoke test until the engineering blockers above have documented dispositions and the remaining acceptance criteria are independently supported.
