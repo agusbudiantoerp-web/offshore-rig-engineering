@@ -179,5 +179,35 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
 
 
 
+    def test_pde_reviewed_copy_documents_exact_contact_and_restoring_load_paths(self):
+        code, notebook = notebook_code(REVIEWED / "pde_pipe_v33c_reviewed.ipynb")
+        static = next(
+            "".join(c.get("source", [])) for c in notebook["cells"]
+            if c.get("cell_type") == "code" and "def static_solution(" in "".join(c.get("source", []))
+        )
+        dynamic = next(
+            "".join(c.get("source", [])) for c in notebook["cells"]
+            if c.get("cell_type") == "code" and "def dynamic_func(" in "".join(c.get("source", []))
+        )
+        self.assertIn("res_f7 = integrate.fixed_quad", static)
+        self.assertIn("f7.append(np.zeros(6))", static)
+        self.assertIn("# + f7", static)
+        self.assertIn("res_f7 = integrate.fixed_quad", dynamic)
+        self.assertIn("f7.append(np.zeros(6))", dynamic)
+        self.assertIn("# + f7", dynamic)
+        self.assertIn("g_eta = T.G@eta", static)
+        self.assertIn("# g_eta", static)
+        self.assertIn("g_eta = T.G @ eta", dynamic)
+        self.assertIn("+ g_eta", dynamic)
+        warning = next(
+            "".join(c.get("source", [])) for c in notebook["cells"]
+            if c.get("cell_type") == "markdown" and c.get("id") == "pde-audit-warning"
+        )
+        self.assertIn("only at the lower boundary node", warning)
+        self.assertIn("no seabed-contact reaction", warning)
+        self.assertIn("Static equilibrium and dynamic boundary force balance", warning)
+        self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
+        self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
+
 if __name__ == "__main__":
     unittest.main()
