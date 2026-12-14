@@ -54,7 +54,7 @@ class PdeHydrodynamicDragAuditTests(unittest.TestCase):
         with self.assertRaises(FloatingPointError):
             anisotropic_drag_global(np.eye(3), [1e200, 0, 0], [0, 0, 0], 1, 1025, [1e200, 1, 1])
 
-    def test_reviewed_notebook_records_the_unresolved_frame_mismatch(self):
+    def test_reviewed_notebook_uses_source_backed_local_frame_drag(self):
         path = Path(__file__).resolve().parents[1] / "engineering_validation" / "reviewed_notebooks" / "pde_pipe_v33c_reviewed.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
         code = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code")
