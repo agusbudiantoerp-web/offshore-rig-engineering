@@ -570,3 +570,19 @@ A narrow independent check was added in `engineering_validation/pde_submerged_ma
 The close match is a strong numerical consistency clue that `mp` may represent bare steel mass minus external buoyancy for this section. It is **not proof of upstream provenance**: the notebook does not show where 125.90 was constructed, and the comparison assumes bare steel, no coating, no internal contents, no marine growth, and no hydrodynamic added mass. The value must be traced to its original pipe-property/load definition before it is accepted as the correct structural inertia and submerged weight for the modeled configuration.
 
 Added focused tests for the reference arithmetic, mismatch disposition, geometry/density domain, non-finite values, and invalid submerged-mass domains. The helper is not wired into the notebook or solver and does not change `mp`, any mass matrix, load, or engineering output. The notebook remains unexecuted.
+
+
+## 15. PDE pipe mass versus submerged-weight load path — distinct physical quantities
+
+The mass consistency check in Section 14 raises a more important model-form question. The same notebook variable `mp` is used in both:
+
+- gravity loading, `fe_g = [0, 0, -mp*g]`; and
+- the pipe inertia terms `J_t_rho`, `I1`, `I2`, and `I3`.
+
+If the numerical match in Section 14 means `mp` is **steel mass minus displaced-water mass**, it is an effective submerged mass/weight basis suitable for a net static gravity-minus-buoyancy line load under the stated bare-pipe assumptions. It is not, by itself, the physical structural mass per unit length for the pipe's inertial matrix. Structural inertia normally uses the actual pipe/coating/content mass, with hydrodynamic added mass treated separately where applicable.
+
+Conversely, if `mp` is intended to be actual structural mass per unit length for the inertia matrix, then using `mp*g` alone as the submerged gravity load omits the displaced-water buoyancy term (unless buoyancy is accounted for elsewhere, which is not evident in the reviewed load path).
+
+Thus a single `mp` cannot be accepted as both structural inertial mass and net submerged weight without a documented modeling assumption or separate derivation. Required resolution is to trace the original input and separate, as applicable, (1) structural mass per length, (2) displaced-fluid buoyancy, (3) hydrodynamic added mass, and (4) any internal contents/coating contributions. Added mass must not be conflated with static buoyancy.
+
+No values or solver terms were changed. This is a model-form blocker, not a conclusion that a particular replacement value is correct. The notebook remains unexecuted.
