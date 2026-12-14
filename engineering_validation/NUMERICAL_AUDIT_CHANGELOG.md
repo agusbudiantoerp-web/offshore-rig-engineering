@@ -61,3 +61,7 @@ The reviewed GA also makes DEAP `creator` registration idempotent and rejects in
 The inherited Quacking Dolphin Pydantic schema declares most geometry/material fields as integers despite the solver and GA using fractional inputs (e.g. 323.9 mm OD, 14.2 mm wall, 0.5 mm FBE). An isolated Pydantic v2 schema now preserves real-valued inputs, rejects non-finite/unknown fields, and delegates cross-field geometry checks to the existing preflight. It is not wired into the production tool; the original schema remains unchanged pending integration review.
 
 The reviewed GA also names the inherited 0.3–0.6 touchdown and 0.9 barge ratio filters explicitly as legacy search bounds, not verified design-code allowables. The numerical search filter is preserved; no engineering acceptance claim is made.
+
+## Fixed-leg wave-dispersion root-finding improvement
+
+The reviewed fixed-leg notebook's repeated `fsolve` calls for wavelength used a fixed initial guess and discarded convergence information. The reviewed copy now calls an isolated bracketed Brent solver for the mathematically equivalent finite-depth dispersion equation `ω² = g k tanh(k d)`. Input and residual checks plus finite-depth/deep-water regression tests were added. The inherited physical relation and parameter values are preserved; original notebook untouched and no notebook was executed.
