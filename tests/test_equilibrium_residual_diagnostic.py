@@ -11,6 +11,18 @@ class EquilibriumResidualDiagnosticTests(unittest.TestCase):
         self.assertEqual(result["residual_l2"], 5.0)
         self.assertEqual(result["residual_linf"], 4.0)
         self.assertIsNone(result["normalized_linf"])
+        self.assertIsNone(result["normalized_components"])
+        self.assertIsNone(result["governing_component_index"])
+        self.assertEqual(result["status"], "REVIEW_REQUIRED")
+
+    def test_scaled_residual_reports_components_and_governing_index(self):
+        result = equilibrium_residual_metrics(
+            np.array([0.01, -0.06, 0.02]),
+            characteristic_scales=np.array([1.0, 2.0, 4.0]),
+        )
+        self.assertEqual(result["normalized_components"], [0.01, -0.03, 0.005])
+        self.assertEqual(result["governing_component_index"], 1)
+        self.assertAlmostEqual(result["normalized_linf"], 0.03)
         self.assertEqual(result["status"], "REVIEW_REQUIRED")
 
     def test_scaled_residual_can_be_evaluated_against_explicit_tolerance(self):
@@ -39,6 +51,8 @@ class EquilibriumResidualDiagnosticTests(unittest.TestCase):
             equilibrium_residual_metrics([np.nan])
         with self.assertRaises(ValueError):
             equilibrium_residual_metrics([1.0], characteristic_scales=[1.0, 2.0])
+        with self.assertRaises(ValueError):
+            equilibrium_residual_metrics([1e308], characteristic_scales=[1e-308])
 
 
 if __name__ == "__main__":
