@@ -1,0 +1,3 @@
+# Minimal development/test tooling for the new validation layer.
+# Legacy numerical modules have additional dependencies; see ENGINEERING_AUDIT.md.
+numpy>=1.26
