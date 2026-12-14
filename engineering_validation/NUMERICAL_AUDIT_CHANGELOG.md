@@ -33,3 +33,9 @@ The first reviewed-notebook CI run caught a missed text replacement in the fixed
 ## Remaining gates
 
 No notebook execution, independent numerical benchmark, convergence study, hydrodynamic model validation, class review, or design acceptance is claimed. Those remain open in `DEEP_NUMERICAL_STRUCTURAL_AUDIT.md`.
+
+## Jack-up spectrum unit-basis clarification
+
+The reviewed jack-up copy now makes the empirical parameterization explicit as `Hs_m = 15` and `B = 3.11/Hs_m**2`. The coefficient 3.11 is retained with its metre-based significant-height convention; converting Hs to feet while retaining 3.11 would be an incorrect change. The response spectrum's dimensional output remains in the notebook's imperial system through `g` in ft/s². The separate Morison inertia-density correction (`rho_g/g`) remains applied.
+
+This clarification was made after checking the significant-height parameterization; no numerical outputs are asserted because the reviewed notebook has not been executed.
