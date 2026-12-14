@@ -60,6 +60,19 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
 
 
 
+
+    def test_robotic_pipelay_reviewed_copies_check_solvers_and_use_nonuniform_dt(self):
+        for name in ("robotic_pipe_v8a_reviewed.ipynb", "robotic_pipe_v8b_stinger_reviewed.ipynb"):
+            with self.subTest(notebook=name):
+                code, notebook = notebook_code(REVIEWED / name)
+                self.assertIn("root_ier != 1", code)
+                self.assertIn("if not us.success:", code)
+                self.assertIn("dt_steps = np.diff(t_)", code)
+                self.assertIn("dt_steps[:, None, None]", code)
+                self.assertNotIn("dt=max_t/us_.shape[0]", code)
+                self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
+                self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
+
     def test_pde_reviewed_copy_requires_static_and_dynamic_solver_completion(self):
         code, notebook = notebook_code(REVIEWED / "pde_pipe_v33c_reviewed.ipynb")
         self.assertIn("if not root_.success", code)
