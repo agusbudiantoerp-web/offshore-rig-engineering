@@ -167,5 +167,17 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
         self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
 
 
+    def test_davit_reviewed_copy_rejects_non_finite_nonlinear_solver_outputs(self):
+        code, notebook = notebook_code(REVIEWED / "davit_lift_v2_reviewed.ipynb")
+        self.assertIn("not np.isfinite(z).all() or not np.isfinite(resid(z)).all()", code)
+        self.assertIn("not np.isfinite(sol.x).all()", code)
+        self.assertIn("not np.isfinite(sol.y).all()", code)
+        self.assertIn("not np.isfinite(sol.p).all()", code)
+        self.assertIn("not np.isfinite(sol.rms_residuals).all()", code)
+        self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
+        self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
+
+
+
 if __name__ == "__main__":
     unittest.main()
