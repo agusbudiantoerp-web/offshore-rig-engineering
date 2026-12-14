@@ -30,7 +30,7 @@ class ChatResponseTests(unittest.TestCase):
         }]
         self.assertEqual(
             extract_assistant_text(messages),
-            "First part\\nSecond part",
+            "First part\nSecond part",
         )
 
     def test_rejects_missing_or_non_displayable_assistant_response(self):
