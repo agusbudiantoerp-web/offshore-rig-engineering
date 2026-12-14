@@ -256,3 +256,11 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - This is numerical consistency evidence only. Upstream construction of `mp` is not present in the reviewed notebook excerpt; coatings, contents, marine growth, added mass, and the actual modeled pipe configuration remain to be reconciled. The diagnostic is isolated and not wired into the solver.
 - Added seven focused tests; latest CI for the resulting branch head is pending.
 - This does not close the PDE mass provenance, distributed seabed-contact, vessel static preload, or equilibrium-residual acceptance blockers. **Application test status remains NOT READY.**
+
+
+## PDE distinction between structural inertia and submerged gravity — blocker (2026-12-15)
+
+- The reviewed notebook uses the same `mp` in the gravity line load and in translational/rotational pipe inertia.
+- The independent bare-pipe calculation suggests 125.90 kg/m may be net steel mass minus displaced water mass. If so, that is not automatically the structural inertial mass. If `mp` instead means structural mass, the gravity path appears to omit buoyancy unless another explicit term accounts for it.
+- The model must document separate structural mass, displaced-water buoyancy, and hydrodynamic added mass (plus coating/content contributions where applicable). Do not substitute values or activate terms until the original pipe-property basis and governing formulation are traced.
+- This additional mass/load-path issue keeps the PDE model open; no solver equation or notebook was modified or executed. **Application test status remains NOT READY.**
