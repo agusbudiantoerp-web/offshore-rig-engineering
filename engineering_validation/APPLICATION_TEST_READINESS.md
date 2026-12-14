@@ -149,3 +149,14 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - The exact-head `unit-tests` job completed successfully; its log confirms **169 tests passed** (`Ran 169 tests`, `OK`). This resolves the earlier uncertainty about whether the documentation-only head had a CI run.
 - The result is static/unit-test evidence only. It does not close any of the numerical/model-form blockers above and does not constitute a Streamlit runtime or controlled preview smoke test.
 - **Application test status remains NOT READY.**
+
+
+## Roller recurrence denominator conditioning diagnostic — 2026-12-15
+
+- Added `engineering_validation/roller_denominator_diagnostic.py` and focused tests.
+- For the inherited denominator (D=1-\mu\sin((\phi_1-\phi_2)/2)), the helper reports (D) and the algebraic reciprocal amplification (1/D), preserving the supplied angle order.
+- It rejects non-finite inputs, negative friction coefficients, and non-positive/non-finite denominators. Positive small denominators are reported without inventing an arbitrary acceptance threshold.
+- Tests cover zero-friction and zero-angle limits, finite amplification, reversed angle order, invalid inputs, and a positive near-singular denominator.
+- This is a conditioning/observability diagnostic only. It does not validate the finite-friction law, contact mechanics, direction-of-travel sign convention, or the recurrence's physical derivation; it is not wired into the production solver.
+- Latest branch head: `6467aaf45297cdc8036e7621a53c295037890c77`. CI for this new head is pending.
+- **Application test status remains NOT READY.**
