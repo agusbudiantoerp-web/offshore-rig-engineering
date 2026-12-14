@@ -165,3 +165,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 
 - With notebook gravity `fe_g = -mp*g*e3`, the global `e3` axis is upward. For positive penetration, inherited `sigma()` returns `-k0*e3` (downward). This may be pipe-on-seabed traction rather than seabed reaction on pipe; body/action-reaction convention is unresolved, and the term remains omitted from active residuals. Do not flip or activate it without the weak-form derivation.
 - Nonlinear internal-force terms `fun2_1`/`fun2_2` use one-point Gauss quadrature while several other terms use two points. Accuracy is not established; quadrature-order convergence is required. No order changed.
+
+
+### PDE rigid-body kinematic identity checks — 2026-12-14
+
+- Added `tests/test_pde_kinematic_identities.py` to extract and test only the reviewed notebook's `Ret_e_t`, `Πe`, and `dΠ` helper definitions.
+- Regression checks verify proper-rotation orthogonality/determinant and compare `dΠ` with the centered finite-difference directional derivative of `Πe`. These checks are algebraic consistency checks, not independent validation of the Euler convention or governing structural model.
+- No notebook execution, static/dynamic solver run, or engineering-formula change was made.
