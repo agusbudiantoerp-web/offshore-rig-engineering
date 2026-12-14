@@ -42,6 +42,8 @@ class QuackingDolphinAppSourceTests(unittest.TestCase):
             "Shear stress",
             "finite-friction roller recurrence",
             "does not validate the friction law",
+            "no explicit sliding-direction selector",
+            "deployment versus recovery",
             "Never infer PASS, SAFE, FIT FOR PURPOSE",
         )
         for disclosure in required_disclosures:
