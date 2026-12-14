@@ -37,6 +37,33 @@ class StaticPipelayWeightHandcheckTests(unittest.TestCase):
                 concrete_density_kg_m3=2250, seawater_density_kg_m3=1025,
             )
 
+    def test_integer_too_large_for_float_is_rejected_cleanly(self):
+        with self.assertRaisesRegex(ValueError, "representable numbers"):
+            calculate_pipe_weight_handcheck(
+                steel_od_mm=10**1000, wall_thickness_mm=1,
+                fbe_thickness_mm=0, concrete_thickness_mm=0,
+                steel_density_kg_m3=7850, fbe_density_kg_m3=1300,
+                concrete_density_kg_m3=2250, seawater_density_kg_m3=1025,
+            )
+
+    def test_finite_inputs_with_overflowing_derived_area_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "numeric range"):
+            calculate_pipe_weight_handcheck(
+                steel_od_mm=1.0e200, wall_thickness_mm=1.0e199,
+                fbe_thickness_mm=0, concrete_thickness_mm=0,
+                steel_density_kg_m3=7850, fbe_density_kg_m3=1300,
+                concrete_density_kg_m3=2250, seawater_density_kg_m3=1025,
+            )
+
+    def test_finite_inputs_with_overflowing_derived_mass_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "numeric range"):
+            calculate_pipe_weight_handcheck(
+                steel_od_mm=323.9, wall_thickness_mm=14.2,
+                fbe_thickness_mm=0, concrete_thickness_mm=0,
+                steel_density_kg_m3=1.0e308, fbe_density_kg_m3=1300,
+                concrete_density_kg_m3=2250, seawater_density_kg_m3=1025,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
