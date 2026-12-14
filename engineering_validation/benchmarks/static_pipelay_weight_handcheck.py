@@ -76,9 +76,13 @@ def calculate_pipe_weight_handcheck(
         fbe_od_mm = steel_od_mm + 2.0 * fbe_thickness_mm
         hyd_od_mm = fbe_od_mm + 2.0 * concrete_thickness_mm
 
-        steel_area = pi_value / 4.0 * (steel_od_mm**2 - steel_id_mm**2)
-        fbe_area = pi_value / 4.0 * (fbe_od_mm**2 - steel_od_mm**2)
-        concrete_area = pi_value / 4.0 * (hyd_od_mm**2 - fbe_od_mm**2)
+        # Factored annulus identities avoid subtracting nearly equal squared
+        # diameters for thin walls/coatings: pi*t*(D-t) and pi*t*(D+t).
+        steel_area = pi_value * wall_thickness_mm * (steel_od_mm - wall_thickness_mm)
+        fbe_area = pi_value * fbe_thickness_mm * (steel_od_mm + fbe_thickness_mm)
+        concrete_area = (
+            pi_value * concrete_thickness_mm * (fbe_od_mm + concrete_thickness_mm)
+        )
 
         # mm² -> m², multiplied by kg/m³ -> kg/m.
         steel_mass = steel_area / 1.0e6 * steel_density_kg_m3
