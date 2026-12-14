@@ -108,16 +108,19 @@ def validate_static_pipelay_inputs(data: StaticPipelayInputs) -> list[str]:
         issues.append("Lay-off geometry makes the tension equation denominator zero or near-zero.")
 
     # Check the buoyancy state required by the legacy RTD = H/Wsub expression.
-    steel_area_mm2 = math.pi / 4.0 * (data.ODs**2 - (data.ODs - 2.0 * data.ts)**2)
-    fbe_area_mm2 = math.pi / 4.0 * ((data.ODs + 2.0 * data.tFBE)**2 - data.ODs**2)
+    # Match the legacy solver's Pi=3.14 for guardrail boundary parity.
+    # This avoids tiny pre-flight/solver discrepancies at near-neutral buoyancy.
+    legacy_pi = 3.14
+    steel_area_mm2 = legacy_pi / 4.0 * (data.ODs**2 - (data.ODs - 2.0 * data.ts)**2)
+    fbe_area_mm2 = legacy_pi / 4.0 * ((data.ODs + 2.0 * data.tFBE)**2 - data.ODs**2)
     conc_od = data.ODs + 2.0 * data.tFBE + 2.0 * data.tconc
-    conc_area_mm2 = math.pi / 4.0 * (conc_od**2 - (data.ODs + 2.0 * data.tFBE)**2)
+    conc_area_mm2 = legacy_pi / 4.0 * (conc_od**2 - (data.ODs + 2.0 * data.tFBE)**2)
     mass_per_m = (
         steel_area_mm2 / 1e6 * data.rho_s
         + fbe_area_mm2 / 1e6 * data.rhoFBE
         + conc_area_mm2 / 1e6 * data.rho_conc
     )
-    displaced_mass_per_m = math.pi / 4.0 * (conc_od / 1000.0)**2 * data.rho_sea
+    displaced_mass_per_m = legacy_pi / 4.0 * (conc_od / 1000.0)**2 * data.rho_sea
     submerged_mass_per_m = mass_per_m - displaced_mass_per_m
     if submerged_mass_per_m <= 0:
         issues.append("Pipe is neutrally buoyant or buoyant; legacy solver requires positive submerged weight.")
