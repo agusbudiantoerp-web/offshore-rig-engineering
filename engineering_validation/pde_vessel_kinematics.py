@@ -10,7 +10,20 @@ from __future__ import annotations
 import numpy as np
 
 
+def _finite_vector(values, name: str, size: int) -> np.ndarray:
+    """Normalize a fixed-size finite numeric vector or fail closed."""
+    try:
+        result = np.asarray(values, dtype=float)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must contain finite numeric values") from exc
+    if result.shape != (size,) or not np.isfinite(result).all():
+        raise ValueError(f"{name} must be a finite length-{size} vector")
+    return result
+
+
 def rotation_matrix(phi: float, theta: float, psi: float) -> np.ndarray:
+    angles = _finite_vector([phi, theta, psi], "Euler angles", 3)
+    phi, theta, psi = angles
     cphi, sphi = np.cos(phi), np.sin(phi)
     ctheta, stheta = np.cos(theta), np.sin(theta)
     cpsi, spsi = np.cos(psi), np.sin(psi)
@@ -21,6 +34,7 @@ def rotation_matrix(phi: float, theta: float, psi: float) -> np.ndarray:
 
 
 def euler_rate_to_spatial_omega(phi: float, theta: float) -> np.ndarray:
+    phi, theta = _finite_vector([phi, theta], "Euler angles", 2)
     return np.array([
         [np.cos(theta), 0.0, np.cos(phi) * np.sin(theta)],
         [0.0, 1.0, -np.sin(phi)],
@@ -29,6 +43,9 @@ def euler_rate_to_spatial_omega(phi: float, theta: float) -> np.ndarray:
 
 
 def euler_rate_map_derivative(phi: float, theta: float, dphi: float, dtheta: float) -> np.ndarray:
+    phi, theta, dphi, dtheta = _finite_vector(
+        [phi, theta, dphi, dtheta], "Euler angles and rates", 4
+    )
     return np.array([
         [-np.sin(theta) * dtheta, 0.0,
          -np.sin(phi) * dphi * np.sin(theta) + np.cos(phi) * np.cos(theta) * dtheta],
@@ -39,18 +56,16 @@ def euler_rate_map_derivative(phi: float, theta: float, dphi: float, dtheta: flo
 
 
 def skew(vector: np.ndarray) -> np.ndarray:
-    x, y, z = np.asarray(vector, dtype=float)
+    x, y, z = _finite_vector(vector, "vector", 3)
     return np.array([[0.0, -z, y], [z, 0.0, -x], [-y, x, 0.0]])
 
 
 def rotation_kinematic_residual(phi: float, theta: float, psi: float,
                                 euler_rates: np.ndarray) -> float:
     """Residual of Rdot R.T = skew(Phi*qdot), using centered differences."""
-    rates = np.asarray(euler_rates, dtype=float)
-    if rates.shape != (3,) or not np.isfinite(rates).all():
-        raise ValueError("euler_rates must be a finite length-3 vector")
-    if not np.isfinite([phi, theta, psi]).all():
-        raise ValueError("Euler angles must be finite")
+    rates = _finite_vector(euler_rates, "euler_rates", 3)
+    angles = _finite_vector([phi, theta, psi], "Euler angles", 3)
+    phi, theta, psi = angles
     eps = 1e-6
     plus = rotation_matrix(phi + eps*rates[0], theta + eps*rates[1], psi + eps*rates[2])
     minus = rotation_matrix(phi - eps*rates[0], theta - eps*rates[1], psi - eps*rates[2])
@@ -62,9 +77,8 @@ def rotation_kinematic_residual(phi: float, theta: float, psi: float,
 
 def euler_map_derivative_residual(phi: float, theta: float,
                                   euler_rates: np.ndarray) -> float:
-    rates = np.asarray(euler_rates, dtype=float)
-    if rates.shape != (3,) or not np.isfinite(rates).all():
-        raise ValueError("euler_rates must be a finite length-3 vector")
+    rates = _finite_vector(euler_rates, "euler_rates", 3)
+    phi, theta = _finite_vector([phi, theta], "Euler angles", 2)
     eps = 1e-6
     plus = euler_rate_to_spatial_omega(phi + eps*rates[0], theta + eps*rates[1])
     minus = euler_rate_to_spatial_omega(phi - eps*rates[0], theta - eps*rates[1])
