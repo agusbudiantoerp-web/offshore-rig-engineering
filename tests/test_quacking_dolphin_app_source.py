@@ -31,6 +31,11 @@ class QuackingDolphinAppSourceTests(unittest.TestCase):
         self.assertIn("qualified", self.source.lower())
         self.assertIn("preliminary", self.source.lower())
 
+    def test_app_uses_validated_assistant_response_extractor(self):
+        self.assertIn("extract_assistant_text", self.source)
+        self.assertIn('result.get("messages")', self.source)
+        self.assertNotIn('result["messages"][-1]', self.source)
+
     def test_agent_errors_do_not_echo_raw_exception_details_to_users(self):
         self.assertIn("Check the deployment logs", self.source)
         self.assertNotIn("Technical detail:", self.source)
