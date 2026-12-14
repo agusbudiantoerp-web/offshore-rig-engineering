@@ -39,7 +39,10 @@ class ReviewedGeneticAlgorithmTests(unittest.TestCase):
         source = LEGACY.read_text(encoding="utf-8")
         self.assertIn("Ttens_tonnef = Ttens/1000", source)
         self.assertIn("# [kN]", source)
-        self.assertIn("Ttens / 1000 * 0.1019716213", CHAT_TOOL.read_text(encoding="utf-8"))
+        tool_source = CHAT_TOOL.read_text(encoding="utf-8")
+        self.assertIn("run_validated_static_pipelay(preflight_inputs)", tool_source)
+        self.assertIn('"top_tension_unit": "tonnef"', tool_source)
+        self.assertIn('"top_tension_kN": result["top_tension_kN"]', tool_source)
 
     def test_reviewed_ga_rejects_all_infeasible_hall_of_fame_candidate(self):
         source = REVIEWED.read_text(encoding="utf-8")
