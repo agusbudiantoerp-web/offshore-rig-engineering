@@ -51,3 +51,6 @@ A subsequent cell contained the hard assertion `xi21_ > 0` and inferred clockwis
 ## Reviewed GA orchestration helper
 
 Static inspection found that the inherited elitism helper dereferenced `halloffame.items` before checking for a missing hall-of-fame argument, and silently accepted a fitness-map result count mismatch through `zip`. The isolated reviewed helper now validates its required inputs and checks evaluation cardinality before proceeding. The reviewed GA uses this helper; the inherited `elitism.py` remains unchanged. The GA was not executed.
+
+
+The reviewed GA also makes DEAP `creator` registration idempotent and rejects incompatible existing creator classes. This avoids silently overwriting process-global class definitions on repeated module execution. The original optimizer remains unchanged.
