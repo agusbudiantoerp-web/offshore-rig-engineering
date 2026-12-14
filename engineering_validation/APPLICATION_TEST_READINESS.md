@@ -16,8 +16,8 @@ This gate prevents the Streamlit interface from being treated as ready merely be
 
 ## Numerical/engineering blockers
 
-- PDE seabed contact force is still excluded from static and dynamic residual assembly. The governing source includes contact resistance and a contact potential; the correct discrete boundary-vs-distributed contribution must be derived.
-- PDE static vessel restoring is computed but commented out. Whether the static vessel pose is fixed or free must be established.
+- The reviewed PDE now explicitly enforces the fixed lower-end dynamic clamp. Distributed seabed contact along any finite laid pipe length is still not modeled; this must be dispositioned against the intended suspended-span-only scope or derived and validated as a distributed weak-form contribution.
+- PDE static analysis is a pipe-preload solve under a prescribed upper-boundary surge wrench, not a coupled static vessel hydrostatic equilibrium. Confirm this is the intended scope and label reports accordingly; do not claim coupled vessel equilibrium.
 - Static PDE equilibrium has no physically scaled residual acceptance tolerance. Raw force/moment residual norms cannot be compared using an arbitrary single threshold.
 - Static pipelay finite-friction recurrence remains unverified; only the frictionless limit has an independent benchmark.
 - Static pipelay stress interaction algebra is checked, but omitted shear, external-pressure transfer, coating interaction and installation allowables remain unresolved.
