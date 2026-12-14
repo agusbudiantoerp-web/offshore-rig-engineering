@@ -153,3 +153,9 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Static initial geometry is the catenary profile; the converged static state `root_.x` is then reused as the dynamic initial state with zero velocities.
 - Dynamic vessel `eta` is measured from `root_.x`, so it is zero at the initial dynamic instant. With `t=0`, zero velocity, zero environmental force, and seabed reaction omitted from both residuals, the dynamic acceleration RHS is algebraically the negative of the static residual under the same force transformations.
 - Clarified this conditional identity in the reviewed notebook and source-level regression test. It is not numerical validation and does not close the seabed-contact or residual-tolerance issues.
+
+
+### Monopod matrix provenance cross-check — 2026-12-14
+
+- Extended `monopod_eigen_audit.py` with reconstruction of inherited `M` and `K` from primitive notebook inputs and added regression coverage for all matrix entries.
+- This checks parameter-to-matrix transcription plus the characteristic equation; it does not endorse the soil-fit equations, mass idealization, generalized coordinates, or non-symmetric cross terms.
