@@ -59,7 +59,9 @@ def mss_m2c_reference(M, nu):
 class PdeVesselMatrixAuditTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.vessel, cls.coriolis_matrix = load_vessel_coefficients()
+        cls.vessel, coriolis_matrix = load_vessel_coefficients()
+        # Prevent Python's function descriptor from binding the test instance as `self`.
+        cls.coriolis_matrix = staticmethod(coriolis_matrix)
 
     def test_vessel_mass_damping_and_restoring_coefficients_have_expected_matrix_structure(self):
         for name, matrix in (
