@@ -1,0 +1,35 @@
+import ast
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REVIEWED = ROOT / "engineering_validation" / "reviewed_solvers" / "pipelay_profile_ga_reviewed.py"
+LEGACY = ROOT / "ocean_intella" / "pipelay_profile_optimization" / "static_pipelay.py"
+CHAT_TOOL = ROOT / "ocean_intella" / "quacking_dolphin" / "logic.py"
+
+
+class ReviewedGeneticAlgorithmTests(unittest.TestCase):
+    def test_reviewed_ga_uses_validated_tonne_force_adapter(self):
+        source = REVIEWED.read_text(encoding="utf-8")
+        ast.parse(source, filename=str(REVIEWED))
+        self.assertIn("run_validated_static_pipelay(data)", source)
+        self.assertIn('result["top_tension_tonnef"]', source)
+        self.assertIn("numpy.isfinite", source)
+        self.assertIn("1.0e12", source)
+        self.assertNotIn("from static_pipelay import static_pipe_lay", source)
+        self.assertNotIn("static_pipe_lay(", source)
+
+    def test_legacy_solver_unit_label_conflict_is_documented_by_source(self):
+        source = LEGACY.read_text(encoding="utf-8")
+        self.assertIn("Ttens_tonnef = Ttens/1000", source)
+        self.assertIn("# [kN]", source)
+        self.assertIn("top_tension_tonnef", CHAT_TOOL.read_text(encoding="utf-8"))
+
+    def test_reviewed_ga_rejects_all_infeasible_hall_of_fame_candidate(self):
+        source = REVIEWED.read_text(encoding="utf-8")
+        self.assertIn("if best.fitness.values[0] >= 1.0e12:", source)
+        self.assertIn("no feasible candidate", source)
+
+
+if __name__ == "__main__":
+    unittest.main()
