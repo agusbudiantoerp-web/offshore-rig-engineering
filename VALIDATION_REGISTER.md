@@ -296,8 +296,8 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Added an isolated normalized-residual/root-finding helper and regression tests. This does not prove that the empirical coefficients are intended as unknown-frequency functions or validate the matrix/coordinate physics. It is not wired into the notebook; inherited modal outputs remain unchanged.
 
 
-## PDE seabed penalty vector direction — candidate sign concern — 2026-12-15
+## PDE seabed penalty vector direction — source-coordinate reconciliation — 2026-12-15
 
-- Source-level coordinate evidence: initial catenary `z0=a(cosh(x/a)-1)` starts at `z=0` at touchdown and increases toward the vessel; gravity is `[0,0,-m_p g]`; the active penalty region is `z<d0/2`; the defined reaction vector is `-k0 e3`.
-- Under the apparent positive-up coordinate convention, the candidate contact vector points in the same direction as gravity rather than opposing it. This is not yet a confirmed sign defect because the weak-form boundary traction and residual sign convention remain unresolved.
-- The `f7` contact term is excluded from both static and dynamic residuals, so this vector currently has no effect on computed states. No sign was flipped and no contact force was activated.
+- Compared the reviewed notebook with Jensen et al. (2010), DOI 10.1016/j.oceaneng.2009.12.009, Section 2.6 and Fig. 1. The source uses a downward `e3) axis and defines `k=u·e3+d0/2), `r_e=k_s(k)e3).
+- The notebook uses positive z upward, so `e3_source=-e3_notebook). Its `k=-z+d0/2) and `sigma=-k0 e3_notebook) are coordinate-equivalent to the source penetration and resistance vector. The earlier apparent vector-direction mismatch is therefore **not a demonstrated sign defect**.
+- The dynamic residual's outer negative sign is consistent with the source's subtraction of `r_e), provided the remaining weak-form mapping is correct. The confirmed issue remains that `f7) is excluded from both static and dynamic residual assembly. No sign was flipped and no contact term was activated.
