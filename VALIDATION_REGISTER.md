@@ -308,3 +308,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Recovered the governing reference used for the model form: Jensen et al. (2010), DOI 10.1016/j.oceaneng.2009.12.009. Eq. (31), Eq. (38), and energy Eqs. (70)/(74) define the seabed resistance, piecewise spring law and corresponding contact potential.
 - The notebook's scalar penalty coefficients match the source structure. The vertical coordinate is reversed relative to the paper's figure; after `e3_source=-e3_notebook), the notebook's penetration and resistance vector are coordinate-equivalent. No sign correction is warranted from the apparent vector direction alone.
 - The notebook still computes `f7` only at the lower boundary and excludes it from static and dynamic residual sums. The contact potential is therefore absent from the implemented discrete force/energy path. This is a model-form gap relative to the cited full contact model if that is the intended model; the correct discrete weak-form contribution and contact domain remain to be derived. No force term was activated.
+
+
+## PDE vessel static restoring boundary — source comparison — 2026-12-15
+
+- Jensen et al. (2010), DOI 10.1016/j.oceaneng.2009.12.009, includes vessel hydrostatic restoring in its low-speed equation of motion (Eq. 41) and derives heave/roll/pitch restoring components in Section 2.7.2 (Eqs. 57–63).
+- The reviewed notebook computes `g_eta=T.G@eta` in the static vessel boundary but comments it out of `F_body`; the dynamic boundary includes incremental `g_eta`.
+- This is a confirmed source-code difference and a potential static model-form omission if the static vessel pose is free. It may be intentional if the static stage prescribes/fixes the vessel pose. The upper-boundary static constraint and restoring reference must be established before changing the residual. No term was enabled.
