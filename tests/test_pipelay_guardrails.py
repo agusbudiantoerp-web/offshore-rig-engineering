@@ -87,5 +87,18 @@ class PipelayGuardrailTests(unittest.TestCase):
             run_validated_static_pipelay(VALID, solver=lambda *args: (float("inf"), 0.4, 0.7))
 
 
+    def test_extreme_finite_geometry_is_rejected_as_numeric_domain_error(self):
+        bad = StaticPipelayInputs(**{**VALID.__dict__, "ODs": 1.0e308, "ts": 1.0e307})
+        issues = validate_static_pipelay_inputs(bad)
+        self.assertTrue(issues)
+        self.assertTrue(any("numeric range" in issue or "numeric" in issue for issue in issues))
+
+    def test_integer_too_large_for_float_is_rejected_cleanly(self):
+        bad = StaticPipelayInputs(**{**VALID.__dict__, "ODs": 10**1000})
+        issues = validate_static_pipelay_inputs(bad)
+        self.assertTrue(issues)
+        self.assertTrue(any("finite number" in issue for issue in issues))
+
+
 if __name__ == "__main__":
     unittest.main()
