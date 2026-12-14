@@ -299,3 +299,22 @@ term against the notebook's `MRB`, `MA`, and `nu` ordering.
 No Coriolis coefficient, equation, solver trajectory, or reported
 engineering result was changed. The regression test records the defect
 signal only; it does not validate a replacement model.
+
+
+## 24. PDE vessel Coriolis — source-backed correction in the reviewed copy
+
+The earlier sparse operator finding is now resolved in the **isolated reviewed notebook copy only**. Source recovery found the official Cybergalactic MSS implementation at `LIBRARY/modeling/m2c.m` (blob `ecee098a37e5d0365fc30baa9be150b804c1b015`). Its documented 6-DOF input ordering is `[u,v,w,p,q,r]`; it explicitly gives `CRB=m2c(MRB,nu)` and `CA=m2c(MA,nu)`. The semisubmersible parameter generator `CRAFT/SHIP/models/semisubModels/rig.m` supplies the corresponding `MRB` and `MA` matrices (blob `5c733f02e1e1074158495bb5f4095b7c57f00c16`).
+
+The reviewed notebook's `coriolis_matrix(M,nu)` was changed from the sparse norm-scaled template to a direct Python transcription of MSS `m2c`:
+- symmetrize the supplied inertia matrix as in the source;
+- partition it into `M11`, `M12`, and `M22`;
+- compute linear and angular momenta `p1=M11 nu1+M12 nu2` and `p2=M12.T nu1+M22 nu2`;
+- assemble the block matrix from the skew-symmetric cross-product matrices of `p1` and `p2`.
+
+The reviewed copy continues to call the function separately with `MRB` and `MA`, as the MSS documentation prescribes. Regression coverage now independently transcribes the source algorithm and checks both mass contributions against it, verifies skew-symmetry and zero quadratic power for each, rejects invalid shapes/non-finite inputs, and guards against reintroduction of the sparse template.
+
+**Scope and change control:** this is a source-backed correction to the reviewed copy, and it will change the vessel Coriolis force and therefore can change subsequent vessel response if/when the notebook is run. The inherited original notebook and original source remain untouched. No notebook was executed and no response was recomputed. Before any design use, confirm that the notebook's vessel coefficient arrays are from the same MSS rig model revision and that the documented body velocity ordering/reference point is maintained throughout the vessel boundary equation. This is not a full solver validation or engineering sign-off.
+
+Source references:
+- MSS `m2c.m`: https://github.com/cybergalactic/MSS/blob/ecee098a37e5d0365fc30baa9be150b804c1b015/LIBRARY/modeling/m2c.m
+- MSS semisubmersible `rig.m`: https://github.com/cybergalactic/MSS/blob/5c733f02e1e1074158495bb5f4095b7c57f00c16/CRAFT/SHIP/models/semisubModels/rig.m
