@@ -144,3 +144,17 @@ A closer source trace narrows the earlier finding:
 - At the vessel node, static code calculates `g_eta = T.G @ eta`, but the static `F_body` expression comments it out. Dynamic code includes `g_eta` in `F_body`. The static and dynamic boundary models therefore differ in restoring-force inclusion.
 
 The reviewed notebook warning now records this exact load path, and source-level regression tests lock the finding so a future edit cannot silently obscure it. These tests are **not** a decision to activate contact or restoring. Whether the omitted terms are deliberate simplifications, prescribed boundary conditions, or defects must be settled from the cited Jensen/Fossen formulations, the coordinate/reference-state definitions, and the contact sign convention. No force term or engineering output was changed.
+
+
+## 11. Monopod — quantify frozen-frequency soil-fit sensitivity
+
+The inherited sliding and rocking fit factors were compared at the two frequencies explicitly displayed in the notebook (1.24 and 2.73 rad/s), without rebuilding the stiffness matrix:
+
+| Fit | Factor at 1.24 rad/s | Factor at 2.73 rad/s | Relative change |
+|---|---:|---:|---:|
+| Sliding, `1-0.0318*omega` | 0.960568 | 0.913186 | -4.9327% |
+| Rocking, `1-0.137*omega` | 0.830120 | 0.625990 | -24.5904% |
+
+This demonstrates that the inherited coefficients are not frequency-invariant over the displayed pair, especially the rocking fit. It does not prove the fixed 1.24 rad/s evaluation is wrong: that depends on the source's intended approximation and the meaning of the displayed frequencies. It does establish that a frozen-coefficient eigenpair must not be described as a self-consistent frequency-dependent eigenpair without further derivation.
+
+Added `engineering_validation/monopod_frequency_sensitivity.py`, regression tests, and a diagnostic cell in the reviewed notebook. The diagnostic does not alter `K`, roots, mode shapes, or engineering results. The notebook remains unexecuted.
