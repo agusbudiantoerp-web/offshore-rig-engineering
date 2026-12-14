@@ -189,3 +189,12 @@ The monopod eigen audit was extended to reconstruct the inherited `M` and `K` di
 The inherited seabed function defines positive penetration as `k = d0/2 - z` and returns `sigma = -k0 e3`. The notebook's gravity vector is also `fe_g = -mp g e3`, so the global `e3` direction is upward under the notebook's own gravity convention. Consequently, `sigma` points downward for positive penetration. If `sigma` is intended to be the seabed reaction acting **on the pipe**, its direction would ordinarily oppose penetration and point upward; if it is instead the pipe-on-seabed traction, its opposite must be used in the pipe equilibrium. The current notebook does not resolve which body the traction represents, and `f7` is omitted from both active residuals. This is therefore a high-priority action/reaction sign question, not a safe one-line sign fix. Do not activate the term until the weak-form boundary traction and body convention are confirmed.
 
 The element internal-force integrals in `static_solution` and `dynamic_func` use one-point Gauss integration (`n=1`) for `fun2_1` and `fun2_2`, while several mass, inertia, damping, gravity, and drag terms use two points (`n=2`). One-point integration may be exact for a restricted linearized integrand but is not generally exact for the notebook's nonlinear orientation/constitutive expressions. This is not proof of an error; it identifies quadrature-order sensitivity as a required convergence check before interpreting PDE solver outputs. No quadrature order was changed.
+
+
+## 15. PDE pipelay — rigid-body kinematic identities
+
+The reviewed notebook's pure kinematic helpers were isolated for algebraic regression checks (without executing notebook cells or the solver):
+- `Ret_e_t(φ,θ,ψ)` is checked as a proper rotation matrix (`R.T @ R = I` and `det(R)=+1`) over representative angle triples.
+- `dΠ(φ,θ,ψ,φ̇,θ̇,ψ̇)` is checked against the centered finite-difference directional time derivative of `Πe` for representative states and rates.
+
+These tests pass for the inherited formulas and establish internal algebraic consistency of these helper functions only. They do not independently establish that the selected Euler sequence, the physical interpretation/frame of `Πe`, or its use in the pipe/vessel equations matches the cited governing formulation. No kinematic formula or engineering result was changed. The tests execute only the three extracted pure helper definitions; no notebook cell, static solve, or dynamic solve is run.
