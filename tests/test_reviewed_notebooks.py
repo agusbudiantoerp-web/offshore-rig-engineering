@@ -241,6 +241,29 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
             for cell in notebook["cells"] if cell.get("cell_type") == "markdown"
         ))
 
+
+    def test_pde_pipe_mass_parameter_is_shared_by_inertia_and_gravity(self):
+        _, notebook = notebook_code(REVIEWED / "pde_pipe_v33c_reviewed.ipynb")
+        code_cells = [
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        ]
+        inputs = next(source for source in code_cells if "mp = 125.90" in source)
+        gravity = next(source for source in code_cells if "fe_g = np.array" in source)
+        translational_mass = next(source for source in code_cells if "def fun1(" in source)
+        inertia_1 = next(source for source in code_cells if "I1=(1/2)*mp" in source)
+        inertia_2 = next(source for source in code_cells if "I2 = (1/12)*mp" in source)
+        self.assertIn("submerged pipe weight", inputs)
+        self.assertIn("[0,0, -mp*9.81]", gravity)
+        self.assertIn("A=mp*1/2*(1-x_int)*1/2*(1+x_int)*np.identity(3)", translational_mass)
+        self.assertIn("I1=(1/2)*mp", inertia_1)
+        self.assertIn("I2 = (1/12)*mp", inertia_2)
+        self.assertIn("I3 = I2", inertia_2)
+        self.assertTrue(all(
+            cell.get("execution_count") is None and not cell.get("outputs")
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        ))
+
     def test_pde_static_vessel_boundary_is_labeled_as_prescribed_surge_wrench(self):
         _, notebook = notebook_code(REVIEWED / "pde_pipe_v33c_reviewed.ipynb")
         static = next(
