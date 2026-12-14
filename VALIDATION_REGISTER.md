@@ -80,3 +80,11 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Radiation least-squares fits require successful finite convergence. The prior min/max ratio passivity indicator is replaced with an explicit sampled-frequency non-negativity screen; this is not a continuous-frequency passivity proof.
 - Latest CI evidence for the test commit: **34 regression tests passed** ([run 49274147987](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49274147987)).
 - The notebook remains unexecuted. Vessel hydrodynamic coefficients, state-space fit quality, passivity between sampled frequencies, release load path, and stability conclusions require independent engineering review.
+
+
+## Repository notebook coverage checkpoint — 2026-12-14
+
+- Static source inventory identified **13 inherited offshore-engineering notebooks**. Each now has a separate reviewed copy under `engineering_validation/reviewed_notebooks/`; no inherited notebook was overwritten.
+- Both tandem-lift variants now have solver-completion/finiteness checks and sampled-frequency radiation passivity screening; the two-vessel variant also retains load-share/rope/COG preflight.
+- Latest regression evidence: **34 tests passed** ([run 49274388838](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49274388838)). The later documentation-only update has its own CI run pending/completed separately.
+- This checkpoint closes the first-pass static inventory of notebooks and solver entry points. It does not close physical derivation, benchmark, convergence, model-form, class or design validation gates.
