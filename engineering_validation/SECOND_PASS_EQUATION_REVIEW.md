@@ -95,3 +95,11 @@ The reviewed fixed-leg notebook derives wave number from the linear dispersion r
 The difference is consistent with the displayed input precision (the wave-number relative difference is about 0.23%). It is not evidence of a physical-model defect. The reviewed copy now calls `check_linear_wave_input_consistency` and reports whether the supplied values fall within a configurable 0.5% rounding tolerance. It does **not** replace the supplied `k` or `omega`, so the historical model inputs and downstream hydrodynamic expressions are not silently changed. Larger discrepancies fail closed with a review-required error.
 
 Regression tests cover the rounded case, a material mismatch, and invalid/non-finite inputs. This is an input-consistency diagnostic, not validation of the wave theory, hydrodynamic loading, or structural response.
+
+## 6. Static pipelay roller recurrence — independently integrated zero-friction limit
+
+A bounded independent check has now been added for the `mu=0` limit only. For a circular arc of radius (R), constant vertical line load (w), and the source's stated angle ordering, the frictionless tangential equilibrium is integrated as (dT/d\phi=-Rw\sin\phi). The benchmark evaluates that integral by independently implemented Gauss–Legendre quadrature, rather than copying the source recurrence.
+
+The regression test extracts the nested legacy `T2` function from the unchanged solver and compares its zero-friction output against the quadrature benchmark over multiple angle intervals, including a reversed interval. This confirms the source recurrence's zero-friction limit under the stated sign convention and test cases.
+
+**Scope limitation:** this does not validate the finite-friction term, the denominator (1-\mu\sin((\phi_1-\phi_2)/2)), roller normal reaction, sliding direction/sign convention for nonzero friction, local selection of air/submerged line weight, or the full pipelay solver. Those remain open; no source engineering equation was changed.
