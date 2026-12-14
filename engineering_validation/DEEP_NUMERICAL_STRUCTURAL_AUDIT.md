@@ -20,6 +20,8 @@ This pass reviews the static pipelay numerical path and the offshore structural 
 - `experiments/A&R/pipelay_initiation_AR_2d.ipynb`
 - `ocean_intella/OTEC_pipe/otec_v3d3_61m_corrected.ipynb`
 - `ocean_intella/PDE_pipe/pde_pipe_v33c.ipynb`
+- `ocean_intella/robotic_pipe/robotic_pipe_v8a_S_lay.ipynb`
+- `ocean_intella/robotic_pipe/robotic_pipe_v8b_S_lay_with_stinger.ipynb`
 
 Original solver and notebooks are preserved unchanged. Corrected copies are stored under `engineering_validation/reviewed_notebooks/`. Notebook outputs and execution counts are cleared in the reviewed copies to prevent stale output from being mistaken for results.
 
@@ -113,3 +115,9 @@ Two more important model-form issues were found and intentionally left unresolve
 - The static vessel boundary force vector comments out `g_eta`, while the dynamic boundary equation includes the restoring term `g_eta = T.G @ eta`. Static equilibrium and dynamic initial-state force balance are not demonstrably consistent.
 
 The reviewed copy records these warnings explicitly. The original notebook remains unchanged. The seabed-contact and restoring terms require confirmation from the governing derivation and independent equilibrium checks before any decision to enable or disable them. No PDE model output has been executed or validated.
+
+
+### Robotic S-lay 2-D / with-stinger dynamic solvers — reviewed copies
+The inherited notebooks call `solve_ivp` without checking its success flag, final-time coverage, or finiteness before downstream post-processing. Their returned adaptive time grid is non-uniform, but a later acceleration reconstruction divides velocity differences by a single scalar `dt = max_t / number_of_samples`. This is inconsistent with the actual adaptive intervals and also uses the wrong sample-count denominator.
+
+The reviewed copies now check `fsolve` convergence/finiteness, check dynamic integration success/final-time/finiteness, and divide each velocity difference by its matching `np.diff(t_)` interval. The stinger version also checks every intermediate static continuation solve. Original robotic S-lay notebooks remain unchanged; reviewed copies have not been executed. The multibody equations, hydrodynamic loads, generalized-coordinate transformations, stinger contact law, mass-matrix conditioning, and mesh/time-step convergence remain open for independent derivation and benchmark.
