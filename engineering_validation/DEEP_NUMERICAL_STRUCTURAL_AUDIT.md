@@ -192,3 +192,9 @@ An isolated hand-check module now calculates pipe/coating cross-sectional areas,
 - Air weight: 2,369.07005705 N/m; submerged weight: 944.00073265 N/m.
 
 These values are covered by automated tests. This is a bounded independent benchmark of the section-weight/buoyancy subproblem only. It does not benchmark touchdown geometry, roller friction/tension recurrence, bending stress, combined stress, or the complete static pipelay result. The solver remains unexecuted as a full engineering calculation in this audit pass.
+
+### Fixed-leg platform — wave-dispersion root convergence
+
+The reviewed fixed-leg notebook evaluated the same wavelength equation twice with `fsolve(..., 100)`, ignored solver convergence metadata, and did not check the dispersion residual. The equation is equivalent to the linear finite-depth dispersion relation `omega² = g k tanh(k d)`. For positive finite period, depth and gravity, its right-hand side is strictly increasing for positive `k`, so there is one positive root.
+
+An isolated `engineering_validation/wave_dispersion.py` now brackets that positive root and solves it with Brent's method, validates physical inputs and checks the residual. The reviewed notebook uses this helper and computes wavelength from `2π/k`. Regression tests cover the finite-depth equation, deep-water limiting behavior, and invalid inputs. This is a numerical root-finding/convergence improvement; the dispersion equation and physical parameters are unchanged. The original fixed-leg notebook remains untouched and neither original nor reviewed notebook has been executed.
