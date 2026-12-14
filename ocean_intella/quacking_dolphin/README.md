@@ -12,7 +12,8 @@ From the repository root:
 
 ```powershell
 python -m pip install -r ocean_intella/quacking_dolphin/requirements.txt
-$env:OPENAI_API_KEY = "your-key"
+Copy-Item .streamlit\\secrets.toml.example .streamlit\\secrets.toml  # then edit the key locally
+# Or set $env:OPENAI_API_KEY instead
 streamlit run ocean_intella/quacking_dolphin/app.py
 ```
 
@@ -25,8 +26,8 @@ commit credentials.
 - Set the app entry point to `ocean_intella/quacking_dolphin/app.py`.
 - Set the dependency file to `ocean_intella/quacking_dolphin/requirements.txt`.
 - Add `OPENAI_API_KEY` in the app's Secrets settings. The example format is in
-  `.streamlit/secrets.toml.example`; do not upload the example placeholder as a
-  real credential.
+  `.streamlit/secrets.toml.example`; for local use, copy it to
+  `.streamlit/secrets.toml` and edit the key. That local file is git-ignored.
 - The app labels results as preliminary. Qualified engineering review remains
   mandatory before any design or offshore use.
 
