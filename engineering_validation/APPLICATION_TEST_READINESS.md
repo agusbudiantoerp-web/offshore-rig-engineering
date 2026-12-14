@@ -194,3 +194,12 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - The open model-form and acceptance blockers above remain unresolved. No preview smoke test has been run.
 - PR #1 remains draft/open/unmerged; `main` remains untouched.
 - **Application test status remains NOT READY FOR USER APPLICATION TESTING.**
+
+## Catenary diagnostic numerical-stability guard — 2026-12-15
+
+- Hardened the isolated flexible-catenary diagnostic against cancellation in `sec(theta)-1`, unstable `tan(theta)` intermediates near a vertical tangent, malformed numeric inputs, and non-finite output.
+- Uses the equivalent stable identities `1-cos(theta)=2 sin²(theta/2)` and `asinh(tan(theta))=log((1+sin(theta))/cos(theta))`; the physical catenary equations and inherited solver remain unchanged.
+- Added regression cases for small-angle precision, near-vertical finite results, under-resolved angles, overflow, and malformed input.
+- This is diagnostic numerical hardening only, not validation of the pipelay solver or its physical assumptions. No notebook, solver, GA optimization, or Streamlit runtime was executed.
+- Changes are isolated on `audit/engineering-hardening`; PR #1 remains draft/unmerged and `main` is untouched.
+- **Application test status remains NOT READY FOR USER APPLICATION TESTING** pending the model-form/acceptance blockers and final-head CI plus controlled preview smoke test.
