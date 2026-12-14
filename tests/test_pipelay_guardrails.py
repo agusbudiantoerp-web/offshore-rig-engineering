@@ -46,6 +46,13 @@ class PipelayGuardrailTests(unittest.TestCase):
         bad = StaticPipelayInputs(**{**VALID.__dict__, "CL": 300})
         self.assertTrue(any("stinger diameter" in x for x in validate_static_pipelay_inputs(bad)))
 
+    def test_non_positive_finite_friction_denominator_is_rejected(self):
+        # High friction makes at least one actual roller-arc denominator
+        # non-positive for this otherwise valid geometry. This tests the
+        # numerical singularity guard only; it does not validate the friction law.
+        bad = StaticPipelayInputs(**{**VALID.__dict__, "mu_roller": 10.0})
+        self.assertTrue(any("denominator" in x for x in validate_static_pipelay_inputs(bad)))
+
     def test_legacy_kN_is_not_mislabeled_as_tonne_force(self):
         result = normalize_legacy_tension_kN(1000)
         self.assertAlmostEqual(result["top_tension_kN"], 1000)
