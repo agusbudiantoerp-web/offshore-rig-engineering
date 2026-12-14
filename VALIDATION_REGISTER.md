@@ -255,3 +255,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - At the transition (k=d0/20), both branches give (k0=0.25\|f_e\|); both first derivatives equal (10\|f_e\|/d0). This verifies algebraic smoothness of the scalar law, not physical calibration.
 - Confirmed source-level residual omission: f7 is computed only at the lower boundary node and is commented out of both static and dynamic residual assembly. It therefore currently contributes no seabed reaction to either solve.
 - No contact term was enabled. The weak-form sign, contact boundary condition, datum/elevation and intended nodal/distributed treatment remain unresolved.
+
+
+## PDE static equilibrium residual acceptance — 2026-12-15
+
+- Confirmed the reviewed notebook checks LM `root.success` and finite values, then prints the residual norm, but does not enforce a residual acceptance criterion. LM success can represent least-squares termination without a zero residual.
+- Raw residual norm mixes translational force and rotational moment units; no arbitrary tolerance was introduced.
+- Added isolated metrics helper and tests. Without caller-supplied characteristic scales and an explicit tolerance, its status remains REVIEW_REQUIRED. No solver settings or equations changed.
