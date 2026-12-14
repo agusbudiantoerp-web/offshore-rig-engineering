@@ -61,3 +61,13 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Latest reviewed-copy coverage includes fixed-leg, jack-up, monopod, davit, tandem two-vessel, Malahy nonlinear pipelay 2-D/3-D, A&R, OTEC, and PDE pipe.
 - The PDE seabed-contact `f7` term and static/dynamic `g_eta` mismatch are explicitly unresolved; they were not modified.
 - This suite verifies source invariants, notebook Python syntax, and preflight/control behavior. It does not execute notebooks, run numerical solver cases, verify physical equations, or establish design acceptance.
+
+
+## Robotic S-lay audit extension — 2026-12-14
+
+- Reviewed copies added for both `robotic_pipe_v8a_S_lay.ipynb` and `robotic_pipe_v8b_S_lay_with_stinger.ipynb`.
+- Static equilibrium `fsolve` results and dynamic `solve_ivp` runs now require success, finite state and complete final-time coverage in the reviewed copies.
+- Post-processing now uses actual adaptive intervals `np.diff(t_)` for velocity-difference acceleration reconstruction instead of a single estimated scalar time step.
+- Stinger continuation helper checks each intermediate static solve.
+- Latest CI run: **33 regression tests passed**, including AST parsing of reviewed notebook code cells ([run 49273858797](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49273858797)).
+- No robotic S-lay notebook was executed; dynamic response, hydrodynamic assumptions, stinger contact, mesh/time-step convergence and engineering outputs remain unvalidated.
