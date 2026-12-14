@@ -132,3 +132,15 @@ Using the notebook's displayed parameter values gives approximately:
 The entries have compatible generalized-force units for the stated translational/rotational coordinates. For a conservative system derived from a scalar potential in consistently defined generalized coordinates, a symmetric tangent stiffness is normally expected. However, the notebook does not document the full coordinate transformation, derivation, or whether the reduced soil model introduces a non-conservative/non-reciprocal coupling. The 0.60% difference may reflect rounded empirical inputs, a transcription error, or a model feature; code evidence alone cannot decide which.
 
 Added `engineering_validation/monopod_matrix_diagnostic.py` and regression tests to report this mismatch and reject non-finite matrix entries. The helper deliberately imposes **no pass/fail symmetry tolerance** and does not modify `K`, coefficients, roots, or reported frequencies. Resolve the discrepancy against the cited source derivation before treating the matrix as a physically valid conservative eigenproblem.
+
+
+## 10. PDE pipelay — exact location and effect of omitted contact/restoring terms
+
+A closer source trace narrows the earlier finding:
+
+- In both `static_solution` and `dynamic_func`, the seabed penalty vector is evaluated only for `j == 0` by calling `fun7_2(...)`. For `j == N-1` and every interior node, `f7` is appended as a zero vector.
+- `sigma(x,y,z)` computes a one-sided vertical penalty reaction from the penetration-like quantity `k = -z + d0/2`. Its sign and activation convention still require confirmation against the seabed coordinate definition and governing contact formulation.
+- Even the lower-boundary `f7` vector is excluded from the static residual and dynamic acceleration residual by commented assembly terms. Consequently, no seabed-contact reaction enters either currently assembled residual. This is stronger than merely saying that contact is missing at interior nodes: the only nonzero candidate contact contribution is also omitted.
+- At the vessel node, static code calculates `g_eta = T.G @ eta`, but the static `F_body` expression comments it out. Dynamic code includes `g_eta` in `F_body`. The static and dynamic boundary models therefore differ in restoring-force inclusion.
+
+The reviewed notebook warning now records this exact load path, and source-level regression tests lock the finding so a future edit cannot silently obscure it. These tests are **not** a decision to activate contact or restoring. Whether the omitted terms are deliberate simplifications, prescribed boundary conditions, or defects must be settled from the cited Jensen/Fossen formulations, the coordinate/reference-state definitions, and the contact sign convention. No force term or engineering output was changed.
