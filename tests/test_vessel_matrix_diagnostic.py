@@ -13,7 +13,7 @@ NOTEBOOK = Path(__file__).resolve().parents[1] / "engineering_validation" / "rev
 
 def _matrix_assignment(notebook_path, attribute):
     payload = json.loads(notebook_path.read_text(encoding="utf-8"))
-    source = "\\n".join(
+    source = "\n".join(
         "".join(cell.get("source", [])) if isinstance(cell.get("source", []), list) else str(cell.get("source", ""))
         for cell in payload.get("cells", []) if cell.get("cell_type") == "code"
     )
