@@ -149,3 +149,7 @@ The same pass removed a hard assertion `xi21_ > 0` and the associated “hence c
 The inherited `eaSimpleWithElitism` helper calculates `halloffame.items` before checking whether `halloffame` is `None`. A caller omitting this required argument therefore receives an incidental `AttributeError` instead of the documented `ValueError`, and the check occurs only after the initial invalid-individual evaluation. It also zips evaluated individuals and fitness results without verifying that the map operation returned one result per individual.
 
 An isolated `reviewed_solvers/elitism_reviewed.py` now validates the required hall-of-fame object, population size, elite capacity, generation count and crossover/mutation probabilities before evaluation; it also verifies evaluation-result cardinality. The reviewed GA copy now uses this helper. The inherited helper remains unchanged. No GA optimization was run; this is an optimizer orchestration/software contract, not evidence of an engineering optimum.
+
+
+### Reviewed GA — idempotent DEAP class registration
+The inherited optimizer calls `creator.create` for `FitnessMin` and `Individual` unconditionally at module import. Repeated module execution/reload can overwrite process-global DEAP creator classes while existing objects may still reference the previous classes. The reviewed GA copy now registers these classes only when absent and rejects incompatible pre-existing definitions rather than silently replacing them. The inherited GA remains unchanged. No optimizer run was executed.
