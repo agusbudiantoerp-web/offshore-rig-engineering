@@ -87,3 +87,11 @@ No force-balance term has been toggled.
 - No notebook, GA optimization or application was executed.
 - No numerical result, offshore design, class compliance, or operational fitness is validated by these static reviews.
 - These models remain research/preliminary only until independent equation derivation, benchmark, convergence and qualified engineering review are completed.
+
+## 5. Fixed-leg wave input consistency — rounding diagnostic
+
+The reviewed fixed-leg notebook derives wave number from the linear dispersion relation using period 15.4 s, depth 61 m and gravity 9.81 m/s². This gives approximately 0.02014643658 rad/m and angular frequency 2π/T ≈ 0.40799904592 rad/s. The inherited notebook also carries rounded values k = 0.0201 rad/m and omega = 0.408 rad/s.
+
+The difference is consistent with the displayed input precision (the wave-number relative difference is about 0.23%). It is not evidence of a physical-model defect. The reviewed copy now calls `check_linear_wave_input_consistency` and reports whether the supplied values fall within a configurable 0.5% rounding tolerance. It does **not** replace the supplied `k` or `omega`, so the historical model inputs and downstream hydrodynamic expressions are not silently changed. Larger discrepancies fail closed with a review-required error.
+
+Regression tests cover the rounded case, a material mismatch, and invalid/non-finite inputs. This is an input-consistency diagnostic, not validation of the wave theory, hydrodynamic loading, or structural response.
