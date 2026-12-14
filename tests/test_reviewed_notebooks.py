@@ -212,5 +212,19 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
         self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
         self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
 
+    def test_pde_seabed_sign_audit_is_grounded_in_coordinate_and_gravity_sources(self):
+        _, notebook = notebook_code(REVIEWED / "pde_pipe_v33c_reviewed.ipynb")
+        code_cells = [
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        ]
+        gravity = next(source for source in code_cells if "fe_g = np.array" in source)
+        contact = next(source for source in code_cells if "def sigma(" in source)
+        catenary = next(source for source in code_cells if "def catenary_z(" in source)
+        self.assertIn("[0,0, -mp*9.81]", gravity)
+        self.assertIn("result = - k0 * e3", contact)
+        self.assertIn("return a * (np.cosh(x / a) - 1.0)", catenary)
+        self.assertIn("z0 = catenary_z(x0, w, Tx)", catenary)
+
 if __name__ == "__main__":
     unittest.main()
