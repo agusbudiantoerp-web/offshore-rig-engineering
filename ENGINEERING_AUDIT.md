@@ -82,3 +82,7 @@ The repository tree contains 13 inherited offshore-engineering notebooks. A sepa
 
 
 | OI-027 | Medium | Inherited DEAP GA module | Unconditional module-level `creator.create` calls can overwrite process-global class registrations on reload. | Reviewed GA registers classes idempotently and rejects incompatible existing definitions. Original GA unchanged; optimization not executed. |
+
+
+| OI-028 | Medium | Quacking Dolphin tool input schema | Most numeric fields are typed as integers although the solver/GA accept fractional dimensions and material inputs. | Added isolated Pydantic v2 reviewed schema using finite real-valued fields and existing geometric preflight. Not wired into production tool; original schema unchanged. |
+| OI-029 | High | Static pipelay GA stress filter | Inherited lower touchdown ratio cutoff 0.3 has no cited design basis and can exclude lower-stress candidates; source does not distinguish search preference from code allowable. | Reviewed copy preserves numerical behavior but labels 0.3/0.6/0.9 as legacy search filters, not design acceptance criteria. Requires project code/design-basis confirmation. |
