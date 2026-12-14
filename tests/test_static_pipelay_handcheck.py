@@ -58,7 +58,7 @@ class StaticPipelayWeightHandcheckTests(unittest.TestCase):
     def test_finite_inputs_with_overflowing_derived_mass_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "numeric range"):
             calculate_pipe_weight_handcheck(
-                steel_od_mm=323.9, wall_thickness_mm=14.2,
+                steel_od_mm=1.0e5, wall_thickness_mm=1.0e4,
                 fbe_thickness_mm=0, concrete_thickness_mm=0,
                 steel_density_kg_m3=1.0e308, fbe_density_kg_m3=1300,
                 concrete_density_kg_m3=2250, seawater_density_kg_m3=1025,
