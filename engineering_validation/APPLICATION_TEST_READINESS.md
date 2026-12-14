@@ -289,3 +289,10 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - Neither the legacy solver signature nor the live tool schema has an explicit sliding/travel-direction input. The legacy source comment describes the tensioner requirement as recovery of pipe onboard, but the live tool description is generic offshore pipelay. This may represent a single assumed operating direction; the code alone does not establish that the same friction signs are valid for deployment and recovery.
 - Required evidence: a source-backed free-body derivation for each contact segment, stated tangent/normal and roller-reaction conventions, explicit sliding direction, and an independently benchmarked reverse-direction case. Do not implement reverse operation by blindly negating `mu`.
 - No inherited solver equation, result, or UI input was changed. The finite-friction law remains unverified. **Application test status remains NOT READY.**
+
+
+## PDE pipe mass partition — source-level finding (2026-12-15)
+
+The reviewed notebook uses the same mp = 125.90 kg/m in the pipe translational inertia block, in rotary inertia I1/I2/I3, and in the gravity line load mp*g. The source does not show a derivation of this constant from steel/coating/content mass and displaced water. The vessel's T.MA matrix is vessel added mass; it is not a separately identified pipe added-mass term.
+
+The prior bare-pipe buoyancy consistency check is not sufficient to certify the mass basis. Structural inertia, static buoyancy, and hydrodynamic added mass must be separately documented and derived from the source mass-property schedule. This remains a blocker; no solver value or equation was changed.
