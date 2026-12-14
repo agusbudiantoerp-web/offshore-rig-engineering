@@ -45,5 +45,16 @@ class ReviewedGeneticAlgorithmTests(unittest.TestCase):
 
 
 
+    def test_reviewed_elitism_rejects_missing_hall_of_fame_before_toolbox_use(self):
+        from engineering_validation.reviewed_solvers.elitism_reviewed import eaSimpleWithElitism
+
+        class UnusedToolbox:
+            def __getattr__(self, name):
+                raise AssertionError("toolbox must not be accessed before precondition validation")
+
+        with self.assertRaisesRegex(ValueError, "halloffame parameter"):
+            eaSimpleWithElitism([], UnusedToolbox(), 0.9, 0.5, 10, halloffame=None)
+
+
 if __name__ == "__main__":
     unittest.main()
