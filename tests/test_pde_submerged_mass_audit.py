@@ -41,7 +41,7 @@ class PdeSubmergedMassAuditTests(unittest.TestCase):
             audit_submerged_pipe_mass_consistency(**dict(self.inputs, water_density_kg_m3=float("inf")))
 
     def test_nonpositive_reference_submerged_mass_is_rejected(self):
-        inputs = dict(self.inputs, inner_diameter_m=0.1)
+        inputs = dict(self.inputs, inner_diameter_m=0.75)
         with self.assertRaises(ValueError):
             audit_submerged_pipe_mass_consistency(**inputs)
 
