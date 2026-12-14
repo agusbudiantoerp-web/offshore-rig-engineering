@@ -88,3 +88,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Both tandem-lift variants now have solver-completion/finiteness checks and sampled-frequency radiation passivity screening; the two-vessel variant also retains load-share/rope/COG preflight.
 - Latest regression evidence: **34 tests passed** ([run 49274388838](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49274388838)). The later documentation-only update has its own CI run pending/completed separately.
 - This checkpoint closes the first-pass static inventory of notebooks and solver entry points. It does not close physical derivation, benchmark, convergence, model-form, class or design validation gates.
+
+
+## Static pipelay GA unit audit extension — 2026-12-14
+
+- Confirmed force-unit mismatch: inherited static solver returns kN (`N/1000`) while its variable name and GA reporting claim tonne-force. The separate chat/tool implementation performs the missing kN-to-tonnef conversion.
+- Reviewed GA copy uses the validated static adapter and explicit tonne-force conversion. It rejects non-finite results and invalid stress ratios, applies an infeasibility penalty, and refuses to report a best candidate when no feasible candidate exists.
+- Added regression tests for the unit contract, finite-fitness handling, and reviewed GA source syntax. No GA optimization run or notebook execution was performed.
