@@ -206,6 +206,9 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
         self.assertIn("only at the lower boundary node", warning)
         self.assertIn("no seabed-contact reaction", warning)
         self.assertIn("Static equilibrium and dynamic boundary force balance", warning)
+        self.assertIn("dynamic vessel `eta` is zero at the initial dynamic state", warning)
+        self.assertIn("negative of the static equilibrium residual", warning)
+        self.assertIn("Do not describe the static/dynamic `eta` reference shift alone as a defect", warning)
         self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
         self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
 
