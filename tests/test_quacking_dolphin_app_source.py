@@ -31,6 +31,10 @@ class QuackingDolphinAppSourceTests(unittest.TestCase):
         self.assertIn("qualified", self.source.lower())
         self.assertIn("preliminary", self.source.lower())
 
+    def test_agent_errors_do_not_echo_raw_exception_details_to_users(self):
+        self.assertIn("Check the deployment logs", self.source)
+        self.assertNotIn("Technical detail:", self.source)
+
 
 if __name__ == "__main__":
     unittest.main()
