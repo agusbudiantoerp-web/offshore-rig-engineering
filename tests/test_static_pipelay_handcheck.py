@@ -28,6 +28,24 @@ class StaticPipelayWeightHandcheckTests(unittest.TestCase):
         self.assertAlmostEqual(result.air_weight_N_per_m, 2369.07005705, places=6)
         self.assertAlmostEqual(result.submerged_weight_N_per_m, 944.00073265, places=6)
 
+    def test_thin_wall_and_coatings_avoid_squared_diameter_cancellation(self):
+        result = calculate_pipe_weight_handcheck(
+            steel_od_mm=1000.0,
+            wall_thickness_mm=1.0e-8,
+            fbe_thickness_mm=1.0e-8,
+            concrete_thickness_mm=1.0e-8,
+            steel_density_kg_m3=7850.0,
+            fbe_density_kg_m3=1300.0,
+            concrete_density_kg_m3=2250.0,
+            seawater_density_kg_m3=1025.0,
+        )
+        self.assertGreater(result.steel_area_mm2, 0.0)
+        self.assertGreater(result.fbe_area_mm2, 0.0)
+        self.assertGreater(result.concrete_area_mm2, 0.0)
+        self.assertAlmostEqual(result.steel_area_mm2, 3.14e-5, places=15)
+        self.assertAlmostEqual(result.fbe_area_mm2, 3.14e-5, places=15)
+        self.assertAlmostEqual(result.concrete_area_mm2, 3.14e-5, places=15)
+
     def test_invalid_geometry_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "geometry is invalid"):
             calculate_pipe_weight_handcheck(
