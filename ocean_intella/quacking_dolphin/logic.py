@@ -9,8 +9,18 @@ import os
 try:
     from config import OPENAI_API_KEY
 except ImportError:
+    OPENAI_API_KEY = None
+
+if not OPENAI_API_KEY:
     OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
-    if not OPENAI_API_KEY:
+if not OPENAI_API_KEY:
+    try:
+        import streamlit as st
+        OPENAI_API_KEY = st.secrets.get("OPENAI_API_KEY")
+    except Exception:
+        OPENAI_API_KEY = None
+
+if not OPENAI_API_KEY:
         try:
             import streamlit as st
             OPENAI_API_KEY = st.secrets.get("OPENAI_API_KEY")
