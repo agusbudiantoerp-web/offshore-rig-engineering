@@ -31,7 +31,7 @@ class PdeVesselKinematicsTests(unittest.TestCase):
 
     def test_reviewed_notebook_uses_same_rotation_and_rate_map(self):
         payload = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-        source = "\\n".join(
+        source = "\n".join(
             "".join(c.get("source", [])) if isinstance(c.get("source", []), list) else str(c.get("source", ""))
             for c in payload.get("cells", []) if c.get("cell_type") == "code"
         )
