@@ -59,6 +59,17 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
 
 
 
+
+    def test_pde_reviewed_copy_requires_static_and_dynamic_solver_completion(self):
+        code, notebook = notebook_code(REVIEWED / "pde_pipe_v33c_reviewed.ipynb")
+        self.assertIn("if not root_.success", code)
+        self.assertIn("if not us_.success", code)
+        self.assertIn("did not reach the requested final time", code)
+        self.assertIn("# + f7", code)
+        self.assertIn("# g_eta", code)
+        self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
+        self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
+
     def test_otec_reviewed_copy_uses_exact_final_step_and_preserves_top_boundary_term(self):
         code, notebook = notebook_code(REVIEWED / "otec_cold_water_pipe_reviewed.ipynb")
         self.assertIn("t = np.r_[t, T]", code)
