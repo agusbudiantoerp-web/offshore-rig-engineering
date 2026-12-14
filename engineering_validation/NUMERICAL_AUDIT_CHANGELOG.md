@@ -1,0 +1,41 @@
+# Numerical Audit — Change Addendum
+
+**Date:** 2026-12-14  
+**Branch:** `audit/engineering-hardening`
+
+## Additional static pipelay domain defect closed
+
+The legacy solver computes the lay-off horizontal tension as:
+
+`H = TLO - Wsub * (d - hLO)`
+
+and subsequently divides by submerged weight to obtain `RTD = H/Wsub`, then uses `Es/RTD` in the bending-stress calculation. The earlier pre-flight guardrails verified positive submerged weight and a non-singular trigonometric denominator, but did not explicitly reject non-positive `H`. That left a zero/negative lay-off radius path insufficiently guarded.
+
+The guardrail now:
+- requires positive water depth;
+- calculates the same lay-off height and tension terms used by the legacy solver;
+- rejects non-finite or non-positive horizontal tension before the legacy solver is called.
+
+Regression tests cover zero water depth and a positive but too-shallow depth that produces non-positive lay-off horizontal tension. The original solver equations are unchanged.
+
+## Reviewed notebook copies
+
+Two isolated copies are maintained:
+- `reviewed_notebooks/fixed_leg_platform_reviewed.ipynb`
+- `reviewed_notebooks/three_legged_jackup_rig_reviewed.ipynb`
+
+The original inherited notebooks remain unchanged. Reviewed copies have cleared execution outputs and are explicitly marked not executed. Static tests assert the targeted source corrections and clean notebook execution state.
+
+## CI correction history
+
+The first reviewed-notebook CI run caught a missed text replacement in the fixed-leg point-load time argument. The reviewed copy was corrected to use `t_`, and the test now checks that exact source expression. The follow-up workflow is the acceptance evidence; earlier failed workflow attempts are retained in GitHub Actions history and are not treated as passing evidence.
+
+## Remaining gates
+
+No notebook execution, independent numerical benchmark, convergence study, hydrodynamic model validation, class review, or design acceptance is claimed. Those remain open in `DEEP_NUMERICAL_STRUCTURAL_AUDIT.md`.
+
+## Jack-up spectrum unit-basis clarification
+
+The reviewed jack-up copy now makes the empirical parameterization explicit as `Hs_m = 15` and `B = 3.11/Hs_m**2`. The coefficient 3.11 is retained with its metre-based significant-height convention; converting Hs to feet while retaining 3.11 would be an incorrect change. The response spectrum's dimensional output remains in the notebook's imperial system through `g` in ft/s². The separate Morison inertia-density correction (`rho_g/g`) remains applied.
+
+This clarification was made after checking the significant-height parameterization; no numerical outputs are asserted because the reviewed notebook has not been executed.
