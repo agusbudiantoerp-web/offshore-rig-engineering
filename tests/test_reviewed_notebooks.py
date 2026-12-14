@@ -23,6 +23,11 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
             for index, cell in enumerate(notebook.get("cells", [])):
                 if cell.get("cell_type") == "code":
                     source = "".join(cell.get("source", []))
+                    # Ignore IPython line magics; they are notebook directives, not Python syntax.
+                    source = "\\n".join(
+                        line for line in source.splitlines()
+                        if not line.lstrip().startswith(("%", "!"))
+                    )
                     with self.subTest(notebook=path.name, cell=index):
                         ast.parse(source, filename=f"{path.name}:cell-{index}")
 
