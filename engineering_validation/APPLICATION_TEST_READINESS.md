@@ -129,3 +129,15 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - The new commit's CI run has not yet been observed. Do not treat the failed predecessor run as a pass, and do not report this branch head as green until a successful workflow run is verified.
 - No canonical solver equation, engineering result, or notebook was changed or executed.
 - **Application test status remains NOT READY.**
+
+
+## Pipelay stress numeric-range regression — verified follow-up
+
+- Hardened the isolated plane-stress diagnostic to check the multiplication boundary before forming the equivalent-stress result, and to preflight same-sign axial-plus-bending surface stress before addition.
+- The diagnostic continues to accept representable large finite results (including a result of `1e308`) and rejects cases whose combined/equivalent stress cannot be represented as a finite float.
+- Added explicit regression assertions for the combined-surface-stress overflow path and equivalent-stress multiplier overflow path.
+- Latest code/test branch head at this checkpoint: `6f9a45068b4e4bfa5affd9b9cbc4922b52b042e9`.
+- GitHub Actions run [49410529728](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49410529728) completed successfully; the `unit-tests` job and all steps passed. The log confirms **169 tests passed**.
+- This closes the numeric-range regression issue only. It does not validate inherited pressure assumptions, omitted stress components, design allowables, finite-friction recurrence, or the full pipelay solver.
+- No canonical solver equation, engineering result, or notebook was changed or executed.
+- **Application test status remains NOT READY.**
