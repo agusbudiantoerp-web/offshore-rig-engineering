@@ -141,3 +141,11 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - This closes the numeric-range regression issue only. It does not validate inherited pressure assumptions, omitted stress components, design allowables, finite-friction recurrence, or the full pipelay solver.
 - No canonical solver equation, engineering result, or notebook was changed or executed.
 - **Application test status remains NOT READY.**
+
+
+## Branch-head CI re-verification — 2026-12-15
+
+- Verified the current documentation branch head `bf8eb73562baac1e225e6a9206094e2888896b64` directly against GitHub Actions push run [49411412980](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49411412980).
+- The exact-head `unit-tests` job completed successfully; its log confirms **169 tests passed** (`Ran 169 tests`, `OK`). This resolves the earlier uncertainty about whether the documentation-only head had a CI run.
+- The result is static/unit-test evidence only. It does not close any of the numerical/model-form blockers above and does not constitute a Streamlit runtime or controlled preview smoke test.
+- **Application test status remains NOT READY.**
