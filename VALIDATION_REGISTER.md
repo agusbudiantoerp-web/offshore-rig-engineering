@@ -247,3 +247,11 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Regression tests independently transcribe MSS `m2c`, compare both MRB and MA contributions, verify skew-symmetry and zero quadratic power, reject invalid inputs, and guard the reviewed notebook against the old sparse operator.
 - This correction changes the Coriolis force and can change vessel response when the reviewed notebook is eventually executed. It is isolated to the reviewed copy and has not been numerically run. Confirm the exact coefficient-source revision, body-frame velocity order and reference point before design use.
 - CI for the new source-backed correction is pending; do not reuse the earlier 104-test result as validation of this change.
+
+
+## PDE seabed penalty law — 2026-12-15
+
+- Added an isolated helper reproducing the notebook's piecewise scalar penalty law and tests for C1 continuity at the branch join, nonnegative monotone magnitude, and invalid input rejection.
+- At the transition (k=d0/20), both branches give (k0=0.25\|f_e\|); both first derivatives equal (10\|f_e\|/d0). This verifies algebraic smoothness of the scalar law, not physical calibration.
+- Confirmed source-level residual omission: f7 is computed only at the lower boundary node and is commented out of both static and dynamic residual assembly. It therefore currently contributes no seabed reaction to either solve.
+- No contact term was enabled. The weak-form sign, contact boundary condition, datum/elevation and intended nodal/distributed treatment remain unresolved.
