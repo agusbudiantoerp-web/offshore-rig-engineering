@@ -32,3 +32,9 @@ commit credentials.
 
 The chat UI and deployment configuration have received static source checks only.
 The Streamlit app and numerical solver have not been executed as part of this audit.
+
+The live tool schema preserves fractional numeric engineering inputs (for example,
+pipe diameters and wall thicknesses with decimal precision), rejects non-finite
+values, and calls the shared static-pipelay pre-flight guard before evaluating
+the inherited equations. This input gate does not validate or certify those
+equations and does not change their numerical formulation.
