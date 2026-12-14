@@ -39,3 +39,10 @@ No notebook execution, independent numerical benchmark, convergence study, hydro
 The reviewed jack-up copy now makes the empirical parameterization explicit as `Hs_m = 15` and `B = 3.11/Hs_m**2`. The coefficient 3.11 is retained with its metre-based significant-height convention; converting Hs to feet while retaining 3.11 would be an incorrect change. The response spectrum's dimensional output remains in the notebook's imperial system through `g` in ft/s². The separate Morison inertia-density correction (`rho_g/g`) remains applied.
 
 This clarification was made after checking the significant-height parameterization; no numerical outputs are asserted because the reviewed notebook has not been executed.
+
+
+## Monopod reviewed-copy execution-path cleanup
+
+A cell-level review found stale `solutions[0]` / `solutions[1]` references after the eigenvalue-root refactor. They would raise `NameError` at execution despite passing AST syntax checks. The reviewed copy replaces these with comments and adds regression coverage.
+
+A subsequent cell contained the hard assertion `xi21_ > 0` and inferred clockwise rotation. Because directional interpretation requires an explicit generalized-coordinate/sign convention, that assertion and inference were removed; mode-shape ratios remain available without a direction claim. The original notebook is unchanged and the reviewed copy remains unexecuted.
