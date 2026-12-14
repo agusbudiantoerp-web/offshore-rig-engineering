@@ -172,3 +172,14 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - This closes the regression/CI checkpoint for the denominator diagnostic only. It does not establish the physical validity of the finite-friction recurrence, contact mechanics, or sliding-direction convention.
 - No inherited production solver equations or original notebooks were changed or executed. No GA optimization, numerical simulation, Streamlit runtime, or manual preview test was performed.
 - **Application test status remains NOT READY.** Engineering model-form and acceptance blockers listed above remain open; final controlled preview smoke testing has not been performed.
+
+
+## Vessel Euler-kinematics diagnostic input hardening (2026-12-15)
+
+- The isolated `engineering_validation/pde_vessel_kinematics.py` diagnostics now reject non-finite Euler angles/rates and malformed vector lengths consistently across rotation construction, Euler-rate mapping, its analytic derivative, the skew operator, and finite-difference residual functions.
+- Added regression coverage for NaN, infinity, and malformed vector inputs. This closes a diagnostic robustness gap where invalid values could otherwise propagate as NaN results rather than raise a clear validation error.
+- No reviewed notebook equations, rotation conventions, solver state, physical coefficients, or engineering outputs were changed. The reviewed notebook remains unexecuted.
+- Branch head containing this change: `6b4f23589a170b9b96e0705cebbaefd498cda325`.
+- GitHub Actions run [49412947310](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49412947310) executed **178 tests**, with the test command reporting `OK`. Workflow cleanup was still completing when this note was prepared; the run's final overall conclusion must be checked separately.
+- This diagnostic hardening does not establish external hydrodynamic frame/reference-point correctness, coefficient provenance, or engineering suitability.
+- **Application test status remains NOT READY.** Model-form and acceptance items elsewhere in this register remain open; no Streamlit preview smoke test has been performed.
