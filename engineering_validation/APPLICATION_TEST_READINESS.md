@@ -103,5 +103,18 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - Updated the Quacking Dolphin system prompt to preserve tool units (tonnef and kN as separate values), describe stress ratios as model-reported only, and disclose the zero-shear plane-stress assumption and unverified finite-friction recurrence.
 - The prompt explicitly prohibits unsupported PASS/SAFE/FIT FOR PURPOSE or operational-approval language based only on a finite solver result.
 - Added source regression assertions for each required disclosure. No solver equation, numerical output, inherited notebook, or engineering acceptance criterion was changed.
-- This update is application communication hardening only; it does not close the numerical/model-form blockers. CI for the new code/test head is pending.
+- This update is application communication hardening only; it does not close the numerical/model-form blockers.
+- Latest verified code/test checkpoint before the component diagnostic: **163 tests passed** in [GitHub Actions run 49408466164](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49408466164).
+- The documentation and UI disclosure work did not execute Streamlit, call the LLM/API, run notebooks, or execute an engineering solver.
+- **Application test status remains NOT READY.**
+
+
+## Equilibrium residual diagnostic — component-level observability
+
+- Extended `engineering_validation/equilibrium_residual_diagnostic.py` to return the normalized residual component vector and the zero-based index of the largest absolute normalized component when characteristic scales are explicitly supplied.
+- The helper rejects normalized overflow rather than returning misleading infinite metrics.
+- It still defaults to `REVIEW_REQUIRED`; no characteristic scales or acceptance tolerance are invented, and the helper is not wired into the inherited PDE solve.
+- Regression tests cover component ordering, governing-index selection, missing-scale behavior, explicit tolerance behavior, and overflow rejection.
+- This is diagnostic observability only. It does not set the physical force/moment scales, decide residual acceptance, or close the PDE equilibrium blocker.
+- CI for the new helper/test commits is pending.
 - **Application test status remains NOT READY.**
