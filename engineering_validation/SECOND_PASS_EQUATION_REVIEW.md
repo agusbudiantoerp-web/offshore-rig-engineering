@@ -103,3 +103,10 @@ A bounded independent check has now been added for the `mu=0` limit only. For a 
 The regression test extracts the nested legacy `T2` function from the unchanged solver and compares its zero-friction output against the quadrature benchmark over multiple angle intervals, including a reversed interval. This confirms the source recurrence's zero-friction limit under the stated sign convention and test cases.
 
 **Scope limitation:** this does not validate the finite-friction term, the denominator (1-\mu\sin((\phi_1-\phi_2)/2)), roller normal reaction, sliding direction/sign convention for nonzero friction, local selection of air/submerged line weight, or the full pipelay solver. Those remain open; no source engineering equation was changed.
+
+
+## 7. Static pipelay finite-friction denominator — numerical preflight only
+
+The existing input preflight evaluates the actual three roller-arc angle pairs generated from the supplied stinger/over-bend geometry and checks the inherited denominator `1 - mu_roller * sin((phi1 - phi2)/2)` for non-positive or near-zero values. A regression case now exercises a finite-friction input that drives at least one denominator outside the admissible numerical range, and verifies rejection before the legacy solver is called.
+
+This is a defensible numerical guard against division by zero, sign reversal, and extreme amplification in the implemented expression. It does **not** prove that the denominator itself is the correct contact-mechanics law, establish the friction sign convention, or validate any non-zero-friction tension result. No friction equation, friction coefficient, or engineering output was changed. The finite-friction model remains open pending an independent free-body derivation and benchmark with documented sliding direction and roller normal reaction.
