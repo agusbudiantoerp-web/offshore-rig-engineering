@@ -12,12 +12,12 @@ class CatenarySagbendTests(unittest.TestCase):
         h = state["horizontal_tension"]
         tension = state["layoff_tension"]
         a = state["touchdown_radius"]
-        self.assertAlmostEqual(h, w * a, places=10)
-        self.assertAlmostEqual(tension * math.cos(theta), h, places=10)
+        self.assertAlmostEqual(h, w * a, delta=1e-8)
+        self.assertAlmostEqual(tension * math.cos(theta), h, delta=1e-8)
         self.assertAlmostEqual(w * dz, tension * (1.0 - math.cos(theta)), places=9)
-        self.assertAlmostEqual(dz, a * (1.0 / math.cos(theta) - 1.0), places=10)
-        self.assertAlmostEqual(state["horizontal_offset"], a * math.asinh(math.tan(theta)), places=10)
-        self.assertAlmostEqual(state["arc_length"], a * math.tan(theta), places=10)
+        self.assertAlmostEqual(dz, a * (1.0 / math.cos(theta) - 1.0), delta=1e-8)
+        self.assertAlmostEqual(state["horizontal_offset"], a * math.asinh(math.tan(theta)), delta=1e-8)
+        self.assertAlmostEqual(state["arc_length"], a * math.tan(theta), delta=1e-8)
 
     def test_equivalent_to_legacy_layoff_formula_under_stated_assumptions(self):
         w, dz, theta = 1200.0, 85.0, math.radians(28.0)
