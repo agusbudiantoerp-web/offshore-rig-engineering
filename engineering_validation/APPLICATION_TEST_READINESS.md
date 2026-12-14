@@ -254,7 +254,7 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - The reviewed notebook sets `mp=125.90 kg/m`, labels it “submerged pipe weight”, uses `mp*g` for gravity loading, and uses `mp` in distributed inertia terms. The dimensions indicate mass per unit length; the comment should not be read as a force.
 - An isolated reference diagnostic compares this value with bare steel annular mass minus external displaced-water mass. For OD 0.762 m, ID 0.696 m, steel density assumed 7850 kg/m³, and notebook water density 1025 kg/m³, the reference is 125.84411210 kg/m versus the notebook 125.90 kg/m (about 0.0444% difference).
 - This is numerical consistency evidence only. Upstream construction of `mp` is not present in the reviewed notebook excerpt; coatings, contents, marine growth, added mass, and the actual modeled pipe configuration remain to be reconciled. The diagnostic is isolated and not wired into the solver.
-- Added seven focused tests; latest CI for the resulting branch head is pending.
+- Added seven focused tests. Exact latest recorded branch-head validation before this documentation reconciliation: commit `0b48f4fa81eb4a217d8af15ffa3ae2143001d4b9`, GitHub Actions run [49417809993](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49417809993), **196 tests passed**. This CI evidence is for the code/test head; any subsequent documentation-only commit must still receive exact-head CI verification.
 - This does not close the PDE mass provenance, distributed seabed-contact, vessel static preload, or equilibrium-residual acceptance blockers. **Application test status remains NOT READY.**
 
 
