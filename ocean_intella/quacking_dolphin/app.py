@@ -6,6 +6,7 @@ import streamlit as st
 from langgraph.prebuilt import create_react_agent
 
 from logic import MODEL, get_static_pipelay_res
+from engineering_validation.chat_response import extract_assistant_text
 
 
 st.set_page_config(page_title="Quacking Dolphin | Ocean Intella", page_icon="🐬")
@@ -48,10 +49,9 @@ if prompt:
     with st.chat_message("assistant"):
         try:
             result = agent.invoke({"messages": st.session_state.messages})
-            final_message = result["messages"][-1]
-            response = getattr(final_message, "content", None)
-            if not isinstance(response, str):
-                response = str(final_message)
+            response = extract_assistant_text(
+                result.get("messages") if isinstance(result, dict) else None
+            )
             st.markdown(response)
             st.session_state.messages.append(
                 {"role": "assistant", "content": response}
