@@ -296,3 +296,11 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 The reviewed notebook uses the same mp = 125.90 kg/m in the pipe translational inertia block, in rotary inertia I1/I2/I3, and in the gravity line load mp*g. The source does not show a derivation of this constant from steel/coating/content mass and displaced water. The vessel's T.MA matrix is vessel added mass; it is not a separately identified pipe added-mass term.
 
 The prior bare-pipe buoyancy consistency check is not sufficient to certify the mass basis. Structural inertia, static buoyancy, and hydrodynamic added mass must be separately documented and derived from the source mass-property schedule. This remains a blocker; no solver value or equation was changed.
+
+
+### PDE pipe drag coordinate-frame blocker (2026-12-15)
+
+- The reviewed PDE notebook stores pipe position/velocity in global components and uses `R @ e1` as the global pipe tangent, but evaluates anisotropic axial/transverse drag directly from global `dx,dy,dz` before rotating the resulting vector with `R`.
+- This is not frame-objective for a generally inclined pipe unless the drag components are already local (which the source kinematics do not support). The correct frame sequence is relative global velocity -> pipe-local velocity via `R.T` -> anisotropic local drag -> global force via `R`.
+- Added an isolated frame-consistent diagnostic helper and tests, including common-rotation covariance. It is not connected to the solver and does not choose drag coefficients or validate the complete Morison model.
+- No inherited notebook or solver equation was changed or executed. Current frame convention, current-vector basis, drag coefficient provenance/sign, and pipe added mass still require source-backed confirmation. **Application remains NOT READY for manual testing.**
