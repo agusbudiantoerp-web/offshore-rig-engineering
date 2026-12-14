@@ -347,3 +347,11 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - The change assumes the three inherited current components are expressed in the spatial frame. Confirm their upstream provenance before nonzero-current production use. No notebook execution or solver simulation was performed.
 - Regression tests cover aligned and rotated-pipe axial drag, combined transverse drag, rotation covariance, input/overflow rejection, and reviewed-notebook wiring. Latest full CI count is not yet established for this new head.
 - Separate blockers remain: pipe mass/added-mass partition, seabed contact omission/domain, static vessel restoring scope, equilibrium residual acceptance, and remaining model-specific validation.
+
+
+## PDE seabed-contact weak-form omission — source-backed finding — 2026-12-15
+
+- Jensen et al. (2010), DOI 10.1016/j.oceaneng.2009.12.009, Eqs. (38), (96) and (97), places the seabed spring force in the distributed Galerkin spatial integral over the pipe domain.
+- In the reviewed notebook, `fun7_1`/`fun7_2` exist, but only `fun7_2` is evaluated at node 0; interior entries are zero. Both static and dynamic residuals comment out the `+ f7` contribution. Contact is therefore excluded from both assembled residuals.
+- This is a confirmed implementation difference from the source weak form. Its engineering significance depends on whether the modeled configuration includes a finite contact interval. The source/domain/contact interpolation/sign/reference state must be resolved before any contact term is enabled.
+- Added `tests/test_pde_seabed_contact_assembly_source.py` to guard the current finding. It deliberately does not assert that exclusion is acceptable or alter solver behavior. No notebook execution or simulation was performed.
