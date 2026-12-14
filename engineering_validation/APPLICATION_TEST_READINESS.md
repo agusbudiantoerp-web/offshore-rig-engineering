@@ -273,3 +273,11 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - Latest code/test checkpoint: `5f7c2e3808581312046fe82118882d7ac469da1d`.
 - GitHub Actions run [49418141608](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49418141608) completed successfully: **197 tests passed**.
 - This verifies the isolated diagnostic and guardrail suite only. It does not resolve the PDE structural-mass/buoyancy partition, distributed seabed-contact weak form, static vessel preload scope, or approved mixed-unit equilibrium residual criteria. No notebook or solver was executed. **Application remains NOT READY for manual testing.**
+
+
+## PDE submerged-mass tolerance-boundary regression — 2026-12-15
+
+- Added a further regression for the inclusive acceptance boundary: when the configured relative tolerance equals the diagnostic's computed relative difference, the status must be MATCH.
+- This supplements the roundoff-aware tight-tolerance test; it does not change the physical reference model or its default one-percent comparison.
+- Latest code/test commit: `13b96f491e6473a6a5c837c3fa20e4be353700f2`. CI for this exact commit is pending; the preceding code/test checkpoint `5f7c2e3808581312046fe82118882d7ac469da1d` passed 197 tests in run [49418141608](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49418141608).
+- Structural mass/buoyancy partition, distributed seabed-contact assembly, static vessel preload scope, and approved mixed-unit residual criteria remain unresolved. Application remains NOT READY for manual testing.
