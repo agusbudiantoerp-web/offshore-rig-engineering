@@ -62,3 +62,6 @@ All reviewed notebooks are separate copies under `engineering_validation/reviewe
 
 | OI-021 | High | Robotic S-lay 2-D / stinger notebooks | Static `fsolve` and dynamic `solve_ivp` results were consumed without success/finiteness/final-time checks. | Reviewed copies add mandatory checks; stinger continuation checks each intermediate solve. Not executed. |
 | OI-022 | High | Robotic S-lay 2-D / stinger notebooks | Adaptive `solve_ivp` output uses non-uniform times, but post-processing estimated one scalar `dt=max_t/n_samples` for all velocity differences. | Reviewed copies use interval-specific `np.diff(t_)` for acceleration reconstruction. Original notebooks unchanged. |
+
+
+| OI-023 | High | Single-vessel tandem-lift notebook | Coupled/post-release integration and radiation-fit results were consumed without mandatory convergence/finiteness checks; the passivity diagnostic used a min/max ratio that does not establish non-negative damping. | Reviewed copy checks solver success/final time/finiteness, requires finite successful radiation fits, and reports sampled-frequency non-negativity separately. Not executed; continuous-frequency passivity remains unproven. |
