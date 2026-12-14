@@ -56,7 +56,7 @@ The inherited calculation source files are intentionally unchanged in this audit
 
 ## Current automated evidence
 
-Latest CI run: [32 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49273228643). The suite includes Python AST parsing of every reviewed notebook code cell and source/guardrail tests. It does not execute notebooks or validate engineering outputs.
+Previous baseline CI: [37 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49275009134). A follow-up run is pending for the monopod notebook regression tests added in this audit pass. The suite does not execute notebooks or validate engineering outputs.
 
 All reviewed notebooks are separate copies under `engineering_validation/reviewed_notebooks/`. Inherited notebooks and solver source files remain unchanged. PR remains draft/unmerged.
 
@@ -73,3 +73,6 @@ The repository tree contains 13 inherited offshore-engineering notebooks. A sepa
 
 
 | OI-024 | High | Static pipelay / GA | Static solver divides force in newtons by 1,000 (kN) but names the result `Ttens_tonnef`; GA treats that kN value as tonne-force. Its NaN-only fallback also fails to reject infinite tension or non-finite stress ratios. | Isolated reviewed GA routes through validated adapter, converts kN to tonne-force, rejects non-finite/infeasible results, and refuses an all-infeasible best candidate. Original files unchanged; GA not executed. |
+
+
+| OI-025 | High | Reviewed monopod notebook | Stale `solutions[0]` / `solutions[1]` references would raise `NameError`; an unsupported sign assertion inferred clockwise rotation without an explicit coordinate convention. | Reviewed copy removes stale references and direction assertion; adds static regression tests. Original notebook unchanged; reviewed copy remains unexecuted. |
