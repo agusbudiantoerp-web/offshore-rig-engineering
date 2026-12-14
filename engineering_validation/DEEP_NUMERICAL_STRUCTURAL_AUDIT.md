@@ -18,6 +18,7 @@ This pass reviews the static pipelay numerical path and the offshore structural 
 - `experiments/davit_lift/davit_lift_v2.ipynb`
 - `experiments/tandem_lift/tandem_lift_loss_of_load_two_vessels.ipynb`
 - `experiments/A&R/pipelay_initiation_AR_2d.ipynb`
+- `ocean_intella/OTEC_pipe/otec_v3d3_61m_corrected.ipynb`
 
 Original solver and notebooks are preserved unchanged. Corrected copies are stored under `engineering_validation/reviewed_notebooks/`. Notebook outputs and execution counts are cleared in the reviewed copies to prevent stale output from being mistaken for results.
 
@@ -97,3 +98,7 @@ These are software robustness controls. The finite-element equations, element fo
 
 ### Pipelay initiation and abandonment/recovery (A&R) — reviewed copy
 Static review of the A&R line model found a continuation-control defect: after a failed Newton step halves the continuation increment, a later successful step multiplies it by 1.5 without clamping the result to `dp_max`. When the previous increment is between `2/3 dp_max` and `dp_max`, this can exceed the configured maximum step. The reviewed copy now caps growth at `dp_max` and rejects non-positive/non-finite continuation limits. It also adds input contracts for node mesh, element connectivity, stress-free lengths, section properties, support geometry, contact parameters, wire length and pipe pay-out scale. Original A&R notebook remains unchanged; the reviewed copy has not been executed. Contact search coverage, line/pipe constitutive equations, support reactions, and stage equilibrium remain to be checked against independent calculations.
+
+
+### OTEC cold-water pipe dynamics — reviewed copy
+The inherited transient routine computes `n = round(T/dt)` and advances by a constant `dt`. For a user-selected final time not divisible by `dt`, the simulated horizon can finish before or after the requested time. The reviewed copy constructs a final shortened interval and recomputes Newmark coefficients for that interval, validates the spatial interval count and positive finite time/pipe/fluid inputs, and rejects non-finite displacement updates. It also retains the prescribed top-node contribution in the initial acceleration balance. Original OTEC notebook remains unchanged and the reviewed copy has not been executed. The spectrum discretization, random-phase convergence, hydrodynamic coefficients, boundary conditions, spatial/time-step convergence and physical stability interpretation remain unverified.
