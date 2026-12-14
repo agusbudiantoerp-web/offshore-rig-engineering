@@ -44,5 +44,38 @@ class CatenarySagbendTests(unittest.TestCase):
         self.assertIn("RTD=H/Wsub", compact_source)
 
 
+    def test_small_angle_uses_stable_one_minus_cosine_identity(self):
+        w, dz, theta = 1000.0, 100.0, 1.0e-8
+        state = catenary_sagbend_state(w, dz, theta)
+        expected_radius = dz * math.cos(theta) / (
+            2.0 * math.sin(theta / 2.0) ** 2
+        )
+        self.assertTrue(math.isfinite(state["touchdown_radius"]))
+        self.assertAlmostEqual(
+            state["touchdown_radius"] / expected_radius, 1.0, places=14
+        )
+        self.assertAlmostEqual(
+            state["layoff_tension"] * math.cos(theta),
+            state["horizontal_tension"], delta=1e-5
+        )
+
+    def test_near_vertical_tangent_remains_finite(self):
+        theta = math.pi / 2.0 - 1.0e-8
+        state = catenary_sagbend_state(944.0, 110.0, theta)
+        self.assertTrue(all(math.isfinite(value) for value in state.values()))
+        expected_offset = state["touchdown_radius"] * (
+            math.log1p(math.sin(theta)) - math.log(math.cos(theta))
+        )
+        self.assertAlmostEqual(state["horizontal_offset"], expected_offset, places=12)
+
+    def test_unresolvable_or_overflowing_numeric_domain_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "numerically resolvable"):
+            catenary_sagbend_state(1.0, 1.0, 1.0e-200)
+        with self.assertRaisesRegex(ValueError, "finite floating-point"):
+            catenary_sagbend_state(1.0e308, 1.0e308, 0.7)
+        with self.assertRaisesRegex(ValueError, "real numbers"):
+            catenary_sagbend_state("bad", 1.0, 0.7)
+
+
 if __name__ == "__main__":
     unittest.main()
