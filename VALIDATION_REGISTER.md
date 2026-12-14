@@ -220,3 +220,12 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Verified by independent finite differences that the notebook's `Πe qdot` is spatial angular velocity for `R=Ry(theta)Rx(phi)Rz(psi)`; `R.T @ Πe qdot` is the corresponding body angular velocity used in `body_frame_nu` and the vessel Jacobian.
 - The notebook's `dΠ` matches the analytic directional derivative of `Πe`. Rotation matrix is orthogonal with determinant +1 for representative nonsingular and general angle samples.
 - Added `engineering_validation/pde_vessel_kinematics.py` and regression tests. This supports internal algebraic consistency, not external frame/reference-point provenance. No solver equations changed.
+
+
+## PDE vessel generalized mass mapping — 2026-12-15
+
+- Independently derived the generalized velocity Jacobian used by the reviewed notebook: `J = block_diag(R.T, R.T @ Πe)`. Under the notebook's `R = Ry(theta) @ Rx(phi) @ Rz(psi)` convention, `det(J)=cos(phi)`; the Euler-coordinate map is singular at `phi=±π/2` modulo π.
+- Verified the congruence transform `M_q=J.T @ M_body @ J` preserves kinetic energy exactly at the algebraic level: `qdot.T @ M_q @ qdot = (J @ qdot).T @ M_body @ (J @ qdot)`. For symmetric positive-definite body mass and nonsingular J, the generalized mass remains symmetric positive-definite.
+- Added isolated diagnostic helper `engineering_validation/pde_vessel_generalized_mass.py`, regression tests in `tests/test_pde_vessel_generalized_mass.py`, and derivation note `engineering_validation/PDE_VESSEL_GENERALIZED_MASS_AUDIT.md`.
+- The helper is not wired into the inherited solver. No Euler threshold, coordinate representation, solver equation, or engineering result was changed. Whether actual operating roll angles approach the singularity remains unverified because notebooks are not being executed at this stage.
+- This closes an algebraic identity check only; coefficient provenance, reference frame, physical model validity, and design validation remain open.
