@@ -404,19 +404,14 @@ Added `engineering_validation/monopod_frequency_dependent.py` and tests. The hel
 **Critical limitation:** this calculation assumes the empirical coefficients are functions of the unknown modal frequency and that the notebook's matrix assembly remains the intended physical formulation. The source calibration, generalized-coordinate definitions, matrix symmetry/coupling and soil impedance derivation are still unverified. Therefore these roots are conditional mathematical results, not corrected natural frequencies or design values. The inherited results remain unchanged.
 
 
-## 30. PDE seabed penalty direction — coordinate evidence and unresolved residual sign
+## 30. PDE seabed penalty direction — reconciled with the source coordinate convention
 
-The reviewed PDE notebook provides additional coordinate evidence:
-- The prescribed initial catenary is `z0 = a(cosh(x/a)-1)`, with `x) increasing from the touchdown end and `z0=0` at that end; `z0` increases positively toward the vessel.
-- The distributed gravity vector is `fe_g = [0, 0, -m_p g]`.
-- The seabed penalty activates for `k=-z+d0/2 > 0`, i.e. when the pipe centerline is within one radius above the `z=0` seabed datum, and its vector is currently `sigma=-k0 e3`.
+A source-backed coordinate reconciliation resolves the apparent direction concern recorded during the first pass:
 
-Taken together, these code facts are consistent with positive z being upward and gravity acting in negative z. Under that coordinate interpretation, a physical seabed reaction acting on a penetrating pipe would normally oppose gravity (positive z), whereas the defined `sigma` points in negative z. This is a **candidate contact-vector sign inconsistency**, not yet a safe code correction: the residual's internal/external force sign convention and the intended weak-form boundary traction have not been recovered. The candidate `f7` term is also excluded from both residuals, so the current solver does not apply this vector at all.
+- The reviewed notebook's initial catenary has `z=0` at touchdown and positive `z) toward the vessel; its gravity vector is `fe_g=[0,0,-m_p g]`. Thus the notebook uses positive z upward.
+- The source formulation by Jensen et al. (2010), *A nonlinear PDE formulation for offshore vessel pipeline installation*, defines the inertial frame with `e3` directed downward in Fig. 1 and gives the seabed penetration as `k=u^T e3+d0/2`, with the resistance vector `r_e=k_s(k)e3` (Section 2.6, Eq. 38). DOI: https://doi.org/10.1016/j.oceaneng.2009.12.009
+- Under the coordinate transformation `e3_source_down = -e3_notebook_up`, the notebook's scalar `k=-z+d0/2` matches the source penetration definition, and its `sigma=-k0 e3_notebook_up` is exactly `r_e=+k0 e3_source_down`.
 
-Required to close:
-- source derivation of the PDE weak form and boundary traction orientation at the touchdown end;
-- confirmation that `z=0` is the seabed datum and positive z is upward throughout the model;
-- action/reaction sign check between pipe and seabed;
-- only then, an independently derived contact benchmark and residual-level verification.
+The vector is therefore **not evidence of a sign error**; the apparent mismatch came from comparing formulas written in opposite vertical-axis conventions. The source PDE places `-r_e` in the external-force resultant. The notebook's dynamic acceleration assembly has an outer negative sign and adds the candidate `f7` inside the parenthesized force sum, which is algebraically consistent with subtracting this resistance vector if the rest of the weak-form mapping is as transcribed.
 
-No sign was flipped and no contact term was activated.
+The remaining confirmed implementation issue is that `f7` is currently commented out of both static and dynamic residual assembly. Whether that omission is intentional still requires a complete weak-form and boundary-condition audit. No sign was flipped and no contact term was activated.
