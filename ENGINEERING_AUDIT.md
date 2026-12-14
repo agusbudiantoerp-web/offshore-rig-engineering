@@ -56,7 +56,7 @@ The inherited calculation source files are intentionally unchanged in this audit
 
 ## Current automated evidence
 
-Latest GitHub Actions: [40 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49276438480). This includes monopod notebook static checks and reviewed GA elitism precondition tests. The suite does not execute notebooks or validate engineering outputs.
+Latest completed CI: [40 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49276438480). A follow-up run is pending for the additional DEAP idempotent-registration assertion. The suite does not execute notebooks or validate engineering outputs.
 
 All reviewed notebooks are separate copies under `engineering_validation/reviewed_notebooks/`. Inherited notebooks and solver source files remain unchanged. PR remains draft/unmerged.
 
@@ -79,3 +79,6 @@ The repository tree contains 13 inherited offshore-engineering notebooks. A sepa
 
 
 | OI-026 | Medium | Inherited DEAP elitism helper | Missing `halloffame` is dereferenced before its required-argument check; fitness-map cardinality mismatch is silently truncated by `zip`. | Isolated reviewed helper validates required inputs and evaluation-result cardinality; reviewed GA uses it. Inherited helper unchanged; optimizer not executed. |
+
+
+| OI-027 | Medium | Inherited DEAP GA module | Unconditional module-level `creator.create` calls can overwrite process-global class registrations on reload. | Reviewed GA registers classes idempotently and rejects incompatible existing definitions. Original GA unchanged; optimization not executed. |
