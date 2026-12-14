@@ -64,22 +64,45 @@ def validate_static_pipelay_inputs(
     if not -1 <= theta_wl_arg <= 1:
         raise ValueError("waterline/stinger geometry gives an invalid arccos argument")
     theta_lo = theta_mp + theta_s
-    if abs(1 - math.cos(theta_lo)) < 1e-12:
+    one_minus_cos = 1 - math.cos(theta_lo)
+    if abs(one_minus_cos) < 1e-12:
         raise ValueError("over-bend lift-off angle makes the tension equation singular")
+    h_lo = RS * one_minus_cos - (el_os - ELWL)
 
-    # The legacy equations divide by submerged weight and touchdown radius.
-    Di = ODs - 2 * ts
-    Dac = ODs + 2 * tFBE
-    Dcoat = Dac + 2 * tconc
-    area_s = math.pi / 4 * (ODs * ODs - Di * Di)
+    # Check the touchdown horizontal-force/catenary terms before evaluating the solver.
+    di = ODs - 2 * ts
+    dac = ODs + 2 * tFBE
+    dcoat = dac + 2 * tconc
+    area_s = math.pi / 4 * (ODs * ODs - di * di)
     mass_dry = (
         area_s * rho_s
-        + math.pi / 4 * (Dac * Dac - ODs * ODs) * rhoFBE
-        + math.pi / 4 * (Dcoat * Dcoat - Dac * Dac) * rho_conc
+        + math.pi / 4 * (dac * dac - ODs * ODs) * rhoFBE
+        + math.pi / 4 * (dcoat * dcoat - dac * dac) * rho_conc
     ) / 1e6
-    mass_sea = (math.pi / 4 * Dcoat * Dcoat * rho_sea) / 1e6
-    if mass_dry - mass_sea <= 0:
+    mass_sea = (math.pi / 4 * dcoat * dcoat * rho_sea) / 1e6
+    w_sub = (mass_dry - mass_sea) * 9.81
+    if w_sub <= 0:
         raise ValueError("selected pipe/coating geometry has non-positive submerged weight")
+    t_lo = w_sub * (d - h_lo) / one_minus_cos
+    horizontal_at_td = t_lo - w_sub * (d - h_lo)
+    if not math.isfinite(horizontal_at_td) or horizontal_at_td <= 0:
+        raise ValueError("touchdown horizontal force/radius is non-positive or non-finite")
+    theta_wl = math.acos(theta_wl_arg)
+    theta_pt_rad = math.radians(thetaPT)
+    transitions = (
+        (theta_lo, theta_wl, RS),
+        (theta_wl, theta_mp, RS),
+        (theta_mp, theta_pt_rad, RB),
+    )
+    for phi1, phi2, _radius in transitions:
+        denominator = 1 - mu_roller * math.sin((phi1 - phi2) / 2)
+        if abs(denominator) < 1e-12:
+            raise ValueError("roller-friction tension transition is singular")
+
+    # Submerged weight is checked above; this final assertion protects the
+    # geometry path if the implementation is later refactored.
+    if not math.isfinite(w_sub) or w_sub <= 0:
+        raise ValueError("submerged weight must be finite and positive")
     return True
 
 
