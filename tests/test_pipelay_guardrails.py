@@ -47,6 +47,30 @@ class PipelayGuardrailTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             normalize_legacy_tension_kN(float("nan"))
 
+    def test_adapter_calls_solver_only_after_validation(self):
+        from engineering_validation.static_pipelay_adapter import run_validated_static_pipelay
+        seen = {}
+        def fake_solver(*args):
+            seen["args"] = args
+            return 9806.65, 0.42, 0.71
+        result = run_validated_static_pipelay(VALID, solver=fake_solver)
+        self.assertEqual(len(seen["args"]), 21)
+        self.assertAlmostEqual(result["top_tension_tonnef"], 1000.0)
+        self.assertEqual(result["assessment_status"], "PRELIMINARY_ONLY_NOT_FOR_DESIGN_OR_OPERATIONS")
+
+    def test_adapter_rejects_invalid_inputs_before_solver(self):
+        from engineering_validation.static_pipelay_adapter import run_validated_static_pipelay
+        called = []
+        bad = StaticPipelayInputs(**{**VALID.__dict__, "ts": 0})
+        with self.assertRaises(ValidationError):
+            run_validated_static_pipelay(bad, solver=lambda *args: called.append(True))
+        self.assertEqual(called, [])
+
+    def test_adapter_rejects_non_finite_solver_results(self):
+        from engineering_validation.static_pipelay_adapter import run_validated_static_pipelay
+        with self.assertRaises(ValidationError):
+            run_validated_static_pipelay(VALID, solver=lambda *args: (float("inf"), 0.4, 0.7))
+
 
 if __name__ == "__main__":
     unittest.main()
