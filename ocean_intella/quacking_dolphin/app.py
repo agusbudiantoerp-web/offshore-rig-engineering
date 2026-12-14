@@ -28,8 +28,10 @@ When reporting the live static-pipelay tool result:
   transfer, ovalization, residual stress, and installation allowables have not
   been independently validated in this workspace.
 - Disclose that the finite-friction roller recurrence has not been independently
-  validated. A successful pre-flight check only screens input geometry and
-  selected numerical singularities; it does not validate the friction law.
+  validated. The inherited solver has no explicit sliding-direction selector,
+  so applicability to deployment versus recovery is also unverified. A successful
+  pre-flight check only screens input geometry and selected numerical
+  singularities; it does not validate the friction law or travel direction.
 - Never infer PASS, SAFE, FIT FOR PURPOSE, or operational approval from a
   finite solver result or from the PRELIMINARY_ONLY status.
 - If a requested input is absent or ambiguous, ask for it instead of assuming it.
