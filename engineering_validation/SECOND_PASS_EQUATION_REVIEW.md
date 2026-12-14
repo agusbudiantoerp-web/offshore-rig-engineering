@@ -442,3 +442,10 @@ The code path differs between static and dynamic stages:
 This is a confirmed source-code difference and a potential model-form omission if the static solve is intended to allow the vessel boundary to move under the same hydrostatic restoring model. It is not automatically a defect if the static stage intentionally prescribes/fixes the vessel pose and only the dynamic stage permits perturbations about the solved state.
 
 Before changing the static residual, establish whether the upper boundary's static pose is prescribed or free, define the restoring reference/equilibrium pose, and map the source vessel restoring force into the notebook's generalized coordinates. Then verify static force balance and zero initial dynamic acceleration with consistent reference states. No `g_eta` term was enabled.
+
+
+## 33. PDE seabed contact potential — energy consistency of the scalar spring law
+
+Following the contact potential in Jensen et al. (2010), Eq. (70), added `seabed_penalty_potential(k,d0,||f_g||)=∫_0^k k_s(x)dx` to the isolated diagnostic module. Its analytical derivative is the existing penalty magnitude `k_s(k)` in both branches and at the C1 transition. Regression tests compare a central finite-difference derivative to the force magnitude, and check nonnegative monotone potential plus invalid-input rejection.
+
+This verifies that the isolated scalar spring law admits the expected conservative potential. It does **not** prove that the notebook assembles the contact term in its residual or energy balance: `f7` remains omitted, and the correct discrete contact domain/weak-form contribution remains open. The potential helper is not wired into the solver; no result changed.
