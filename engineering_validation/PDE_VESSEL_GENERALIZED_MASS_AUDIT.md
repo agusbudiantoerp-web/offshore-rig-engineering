@@ -44,3 +44,12 @@ The isolated module `engineering_validation/pde_vessel_generalized_mass.py` impl
 ## Limitations
 
 These tests establish algebraic identities, not hydrodynamic coefficient provenance, reference-point correctness, physical equation correctness, time-integration stability, or offshore design suitability.
+
+
+## Input-domain hardening for the independent Euler-kinematics diagnostics
+
+A focused review found that the independent kinematics helpers checked finite Euler rates in the residual functions, but did not consistently reject non-finite Euler angles or malformed vectors in the lower-level public functions. Such inputs could propagate NaN values and produce a NaN diagnostic instead of a clear validation error.
+
+The diagnostic module now centralizes fixed-size finite-vector validation and applies it to rotation construction, Euler-rate mapping, the analytic rate-map derivative, the skew operator, and both finite-difference residual functions. Regression coverage includes NaN/infinite values and malformed vector lengths.
+
+This is diagnostic-input hardening only. It does not alter the reviewed notebook's rotation convention, rate map, vessel equations, solver state, or any engineering result. The notebook remains unexecuted; the physical frame convention and external hydrodynamic coefficient mapping remain separate open verification items.
