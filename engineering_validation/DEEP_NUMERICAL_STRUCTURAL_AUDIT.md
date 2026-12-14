@@ -16,6 +16,7 @@ This pass reviews the static pipelay numerical path and the offshore structural 
 - `experiments/nonlinear_pipelay/malahy_pipelay_v3.ipynb`
 - `experiments/nonlinear_pipelay/malahy_pipelay_3D_v2.ipynb`
 - `experiments/davit_lift/davit_lift_v2.ipynb`
+- `experiments/tandem_lift/tandem_lift_loss_of_load.ipynb`
 - `experiments/tandem_lift/tandem_lift_loss_of_load_two_vessels.ipynb`
 - `experiments/A&R/pipelay_initiation_AR_2d.ipynb`
 - `ocean_intella/OTEC_pipe/otec_v3d3_61m_corrected.ipynb`
@@ -121,3 +122,7 @@ The reviewed copy records these warnings explicitly. The original notebook remai
 The inherited notebooks call `solve_ivp` without checking its success flag, final-time coverage, or finiteness before downstream post-processing. Their returned adaptive time grid is non-uniform, but a later acceleration reconstruction divides velocity differences by a single scalar `dt = max_t / number_of_samples`. This is inconsistent with the actual adaptive intervals and also uses the wrong sample-count denominator.
 
 The reviewed copies now check `fsolve` convergence/finiteness, check dynamic integration success/final-time/finiteness, and divide each velocity difference by its matching `np.diff(t_)` interval. The stinger version also checks every intermediate static continuation solve. Original robotic S-lay notebooks remain unchanged; reviewed copies have not been executed. The multibody equations, hydrodynamic loads, generalized-coordinate transformations, stinger contact law, mass-matrix conditioning, and mesh/time-step convergence remain open for independent derivation and benchmark.
+
+
+### Single-vessel tandem-lift loss-of-load model — reviewed copy
+The inherited single-vessel lifting model did not enforce success/finiteness/final-time checks on the coupled and post-release `solve_ivp` phases before consuming dense-output solutions. The reviewed copy adds those checks and validates integration tolerances. The state-space radiation fit also selected a best `least_squares` result without requiring successful finite convergence; the reviewed copy now rejects an all-failed/non-finite fit. Finally, the inherited passivity printout used `min(Bhat)/max(Bhat)`, a ratio that does not prove non-negativity (both extrema can be negative while the ratio is positive). The reviewed copy reports minimum/maximum damping and a separate non-negativity screen over the sampled frequency grid; this is only a screening diagnostic, not a proof of continuous-frequency passivity. Original notebook remains unchanged; reviewed copy has not been executed.
