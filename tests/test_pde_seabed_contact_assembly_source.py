@@ -48,14 +48,14 @@ class PdeSeabedContactAssemblySourceTests(unittest.TestCase):
         self.assertIn("f7.append(res_f7)", self.static)
         self.assertRegex(
             self.static,
-            r"f_sum\\s*=\\s*\\(f2\\s*-\\s*f5\\s*# \\+ f7",
+            r"f_sum\s*=\s*\(f2\s*-\s*f5\s*# \+ f7",
         )
 
     def test_dynamic_residual_excludes_contact_force(self):
         self.assertIn("f7.append(res_f7)", self.dynamic)
         self.assertRegex(
             self.dynamic,
-            r"f_sum\\s*=\\s*-\\(f2 \\+ f3 \\+ f4 - f5 \\+ f6\\s*# \\+ f7",
+            r"f_sum\s*=\s*-\(f2 \+ f3 \+ f4 - f5 \+ f6\s*# \+ f7",
         )
 
     def test_contact_vector_is_only_evaluated_at_lower_node(self):
