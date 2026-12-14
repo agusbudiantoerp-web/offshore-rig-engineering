@@ -1,7 +1,6 @@
 import langchain_openai
 from pydantic import BaseModel, ConfigDict, Field
 from langchain_core.tools import tool
-from typing import Union, Dict
 import os
 
 # Keep local config.py support, but also allow secure deployment configuration
@@ -25,8 +24,6 @@ if not OPENAI_API_KEY:
         "OPENAI_API_KEY is not configured. Set it in the deployment secrets "
         "or as an environment variable; do not commit API keys to Git."
     )
-from langchain_core.messages import HumanMessage
-import numpy as np
 import sys
 from pathlib import Path
 
@@ -34,10 +31,8 @@ _REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPOSITORY_ROOT))
 
-from engineering_validation.pipelay_guardrails import (
-    StaticPipelayInputs,
-    validate_static_pipelay_inputs,
-)
+from engineering_validation.pipelay_guardrails import StaticPipelayInputs
+from engineering_validation.static_pipelay_adapter import run_validated_static_pipelay
 
 
 class DialogModel:
@@ -117,105 +112,14 @@ def get_static_pipelay_res(ODs, ts, Es, SMYS, rho_s, tFBE, rhoFBE, tconc, rho_co
         LFL=LFL, RB=RB, ELPT=ELPT, LPT=LPT, ELWL=ELWL, LMP=LMP,
         RS=RS, CL=CL,
     )
-    input_issues = validate_static_pipelay_inputs(preflight_inputs)
-    if input_issues:
-        raise ValueError("Static pipelay pre-flight rejected the inputs: " + " ".join(input_issues))
-
-    Pi = 3.14
-    As = Pi / 4 * (ODs ** 2 - (ODs - 2 * ts) ** 2)
-    # Is =Pi/64 * (ODs**4 - (ODs - 2*ts)**4)
-    AFBE = Pi / 4 * ((ODs + 2 * tFBE) ** 2 - ODs ** 2)
-    Aconc = Pi / 4 * ((ODs + 2 * tFBE + 2 * tconc) ** 2 - (ODs + 2 * tFBE) ** 2)
-    Dhyd = ODs + 2 * tFBE + 2 * tconc
-    Ms = As * rho_s / 10 ** 6
-    g = 9.81
-    Ws = Ms * g
-    MFBE = AFBE * rhoFBE / 10 ** 6
-    WFBE = MFBE * g
-    Mconc = Aconc * rho_conc / 10 ** 6
-    Wconc = Mconc * g
-    Vsea = Pi / 4 * Dhyd ** 2
-    # Msea = Vsea*rho_sea/10**6
-    Wsea = Vsea * rho_sea * g / 10 ** 6
-    Wair = Wconc + WFBE + Ws
-    Wsub = Wconc + WFBE + Ws - Wsea
-    xob = RB * np.sin(np.deg2rad(thetaPT))
-    ELob = ELPT + RB - np.sqrt(RB ** 2 - xob ** 2)
-    ELMP = ELob - RB + np.sqrt(RB ** 2 - (LPT + xob - LMP) ** 2)
-    thetaMP = np.arcsin((LPT + xob - LMP) / RB)
-    thetaMP = np.rad2deg(thetaMP)
-    xos = RS * np.sin(np.deg2rad(thetaMP))
-    ELos = ELMP + RS - np.sqrt(RS ** 2 - xos ** 2)
-    thetaS = 2 * np.arcsin(CL / (2 * RS))
-    thetaS = np.rad2deg(thetaS)
-    thetaWL = np.arccos(1 - (ELos - ELWL) / RS)
-    thetaWL = np.rad2deg(thetaWL)
-
-    thetaLO = thetaMP + thetaS
-    #     print(thetaLO)
-    hLO = RS * (1 - np.cos(np.deg2rad(thetaLO))) - (ELos - ELWL)
-    TLO = Wsub * (d - hLO) / (1 - np.cos(np.deg2rad(thetaLO)))
-    H = TLO - Wsub * (d - hLO)
-    # Ls = H/Wsub *np.tan(np.deg2rad(thetaLO))
-    # LTD = H/Wsub *math.asinh(np.tan(np.deg2rad(thetaLO)))
-    # RC = H/Wsub *math.cosh( Wsub*LTD/H)**2
-    RTD = H / Wsub
-
-    def T2(T1, phi1, phi2, mu, w, R):
-        num = 2 * T1 + R * w * (mu * (np.sin(np.deg2rad(phi1)) - np.sin(np.deg2rad(phi2))) - np.cos(np.deg2rad(phi1)) +
-                                np.cos(np.deg2rad(phi2))) - T1
-
-        den = 1 - mu * np.sin(np.deg2rad((phi1 - phi2) / 2))
-
-        return num / den
-
-    TWL = T2(TLO, thetaLO, thetaWL, mu_roller, Wsub, RS)
-    TMP = T2(TWL, thetaWL, thetaMP, mu_roller, Wair, RS)
-    TPT = T2(TMP, thetaMP, thetaPT, mu_roller, Wair, RB)
-    Ttens = LFL * Wair * (np.sin(np.deg2rad(thetaPT)) + mu_roller * np.cos(np.deg2rad(thetaPT))) + TPT
-    # print(Ttens/1000*0.1019716213)
-    Fa = H
-    sigmaTDa = Fa / As
-    sigmaTDe = -(rho_sea * d * g) * Dhyd ** 2 / (4 * ODs * ts)
-    sigmaTDb = Es / RTD * ODs / 2
-    sigmaTDh = -(rho_sea * d * g) * ODs / (2 * ts)
-    sigmaTDlt = sigmaTDa + sigmaTDb + sigmaTDe / 1000000
-    sigmaTDlb = sigmaTDa - sigmaTDb + sigmaTDe / 1000000
-    sigmaTD = max(np.sqrt(sigmaTDlt ** 2 + (sigmaTDh / 1000000) ** 2 - (sigmaTDh / 1000000) * sigmaTDlt),
-                  np.sqrt(sigmaTDlb ** 2 + (sigmaTDh / 1000000) ** 2 - (sigmaTDh / 1000000) * sigmaTDlb))
-    # print(sigmaTD/SMYS)
-    sigmaLOa = TLO / As
-    sigmaLOe = -(rho_sea * hLO * g) * Dhyd ** 2 / (4 * ODs * ts)
-    sigmaLOb = Es / RS * ODs / 2
-    sigmaLOh = -(rho_sea * hLO * g) * ODs / (2 * ts)
-    sigmaLOlt = sigmaLOa - sigmaLOb + sigmaLOe / 1000000
-    sigmaLOlb = sigmaLOa + sigmaLOb + sigmaLOe / 1000000
-    sigmaLO = max(np.sqrt(sigmaLOlt ** 2 + (sigmaLOh / 1000000) ** 2 - (sigmaLOh / 1000000) * sigmaLOlt),
-                  np.sqrt(sigmaLOlb ** 2 + (sigmaLOh / 1000000) ** 2 - (sigmaLOh / 1000000) * sigmaLOlb))
-    sigmaWLa = TWL / As
-    sigmaWLb = Es / RS * ODs / 2
-    sigmaWL = sigmaWLa + sigmaWLb
-    # print(sigmaWL/SMYS)
-    sigmaMPa = TMP / As
-    sigmaMPb = Es / min(RS, RB) * ODs / 2
-    sigmaMP = sigmaMPa + sigmaMPb
-    # print(sigmaMP/SMYS)
-    sigmaPTa = TPT / As
-    sigmaPTb = Es / RB * ODs / 2
-    sigmaPT = sigmaPTa + sigmaPTb
-    # print(sigmaPT/SMYS)
-    # Total tensioner requirements to recover pipe onboard
-    Ttens_tonnef = Ttens / 1000 * 0.1019716213  # [tonnef]
-
-    # Steel stress at touchdown, aim for < 60%
-    TTS_ratio = sigmaTD / SMYS
-
-    # Maximum steel stress at barge, aim for < 90%
-    TopS_ratio = max(sigmaLO, sigmaWL, sigmaMP, sigmaPT) / SMYS
-
-    return {"top_tension":Ttens_tonnef,
-            "touchdown_stress_ratio":TTS_ratio,
-            "steel_barge_ratio": TopS_ratio}
-
+    result = run_validated_static_pipelay(preflight_inputs)
+    return {
+        "top_tension": result["top_tension_tonnef"],
+        "top_tension_unit": "tonnef",
+        "top_tension_kN": result["top_tension_kN"],
+        "touchdown_stress_ratio": result["touchdown_stress_ratio"],
+        "steel_barge_ratio": result["barge_steel_stress_ratio"],
+        "assessment_status": result["assessment_status"],
+    }
 
 MODEL = DialogModel("gpt-4o-mini", OPENAI_API_KEY)
