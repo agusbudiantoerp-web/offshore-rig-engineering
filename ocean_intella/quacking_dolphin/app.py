@@ -56,6 +56,6 @@ if prompt:
             st.session_state.messages.append(
                 {"role": "assistant", "content": response}
             )
-        except Exception as exc:
+        except Exception:
             st.error("The analysis agent could not complete this request.")
-            st.caption(f"Technical detail: {type(exc).__name__}: {exc}")
+            st.caption("Check the deployment logs and API-key configuration, then retry.")
