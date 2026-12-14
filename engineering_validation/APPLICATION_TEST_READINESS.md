@@ -264,3 +264,12 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - The independent bare-pipe calculation suggests 125.90 kg/m may be net steel mass minus displaced water mass. If so, that is not automatically the structural inertial mass. If `mp` instead means structural mass, the gravity path appears to omit buoyancy unless another explicit term accounts for it.
 - The model must document separate structural mass, displaced-water buoyancy, and hydrodynamic added mass (plus coating/content contributions where applicable). Do not substitute values or activate terms until the original pipe-property basis and governing formulation are traced.
 - This additional mass/load-path issue keeps the PDE model open; no solver equation or notebook was modified or executed. **Application test status remains NOT READY.**
+
+
+## PDE submerged-mass audit test precision correction — 2026-12-15
+
+- The first strict-tolerance regression used an exact zero-difference assertion for a decimal reference value. Binary floating-point representation produced a tiny nonzero relative difference, so the assertion was too strict; the production diagnostic correctly returned REVIEW_REQUIRED at zero tolerance.
+- The test now uses a 1e-12 relative tolerance and checks that the residual difference is below 1e-15, explicitly allowing representation roundoff without relaxing the one-percent physical comparison test.
+- Latest code/test checkpoint: `5f7c2e3808581312046fe82118882d7ac469da1d`.
+- GitHub Actions run [49418141608](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49418141608) completed successfully: **197 tests passed**.
+- This verifies the isolated diagnostic and guardrail suite only. It does not resolve the PDE structural-mass/buoyancy partition, distributed seabed-contact weak form, static vessel preload scope, or approved mixed-unit equilibrium residual criteria. No notebook or solver was executed. **Application remains NOT READY for manual testing.**
