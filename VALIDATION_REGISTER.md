@@ -315,3 +315,9 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Jensen et al. (2010), DOI 10.1016/j.oceaneng.2009.12.009, includes vessel hydrostatic restoring in its low-speed equation of motion (Eq. 41) and derives heave/roll/pitch restoring components in Section 2.7.2 (Eqs. 57–63).
 - The reviewed notebook computes `g_eta=T.G@eta` in the static vessel boundary but comments it out of `F_body`; the dynamic boundary includes incremental `g_eta`.
 - This is a confirmed source-code difference and a potential static model-form omission if the static vessel pose is free. It may be intentional if the static stage prescribes/fixes the vessel pose. The upper-boundary static constraint and restoring reference must be established before changing the residual. No term was enabled.
+
+
+## PDE seabed contact potential identity — 2026-12-15
+
+- Added the source-model contact potential `U(k)=∫_0^k k_s(x)dx` to the isolated diagnostic helper and verified numerically that `dU/dk=k_s(k)` in both branches and at the C1 transition.
+- Added monotonicity, nonnegativity and invalid-input tests. This validates the scalar spring's conservative potential, not the notebook's residual assembly; `f7` remains excluded and no contact term is wired into the solver.
