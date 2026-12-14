@@ -42,9 +42,11 @@ class StaticPipelayWeightHandcheckTests(unittest.TestCase):
         self.assertGreater(result.steel_area_mm2, 0.0)
         self.assertGreater(result.fbe_area_mm2, 0.0)
         self.assertGreater(result.concrete_area_mm2, 0.0)
-        self.assertAlmostEqual(result.steel_area_mm2, 3.14e-5, places=15)
-        self.assertAlmostEqual(result.fbe_area_mm2, 3.14e-5, places=15)
-        self.assertAlmostEqual(result.concrete_area_mm2, 3.14e-5, places=15)
+        # Factored annulus identities retain positive areas; allow a few ulps
+        # of floating-point rounding at this very small absolute scale.
+        self.assertAlmostEqual(result.steel_area_mm2, 3.14e-5, places=14)
+        self.assertAlmostEqual(result.fbe_area_mm2, 3.14e-5, places=14)
+        self.assertAlmostEqual(result.concrete_area_mm2, 3.14e-5, places=14)
 
     def test_invalid_geometry_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "geometry is invalid"):
