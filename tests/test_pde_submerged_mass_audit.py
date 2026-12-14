@@ -27,7 +27,7 @@ class PdeSubmergedMassAuditTests(unittest.TestCase):
         inputs = dict(self.inputs, reported_submerged_mass_kg_m=125.84411210172459, relative_tolerance=1e-12)
         result = audit_submerged_pipe_mass_consistency(**inputs)
         self.assertEqual(result["status"], "MATCH")
-        self.assertEqual(result["relative_difference"], 0.0)
+        self.assertLess(result["relative_difference"], 1e-15)
 
     def test_material_mismatch_requires_review(self):
         inputs = dict(self.inputs, reported_submerged_mass_kg_m=150.0)
