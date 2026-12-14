@@ -19,14 +19,14 @@ The first code review identified material risks in the legacy static pipelay pat
 | OI-002 | High | `static_pipelay.py` | Output variable `Ttens_tonnef` is calculated as `Ttens / 1000`. Since the force path is in N, this is kN, not tonne-force. | New adapter utility labels the legacy result kN and converts to tonne-force using standard gravity. Do not change legacy function silently. |
 | OI-003 | High | `static_pipelay.py` | Formula uses `RTD = H/Wsub`; zero/negative submerged weight can cause division by zero or invalid physical state. | Guardrail calculates submerged mass per unit length and rejects non-positive values. Model assumptions still require engineering review. |
 | OI-004 | High | `static_pipelay.py` | No general finite-value, positivity, wall-thickness, chord, or friction-denominator checks. | Input validation module and unit tests added. |
-| OI-005 | Medium | `pipelay_profile_ga_optimization.py` | Optimizer handles NaN only for tension; infinite values and NaN stress ratios can pass through comparison logic. | Add finite checks and explicit infeasible-individual handling before using optimizer for engineering decisions. |
+| OI-005 | Medium | `pipelay_profile_ga_optimization.py` | Inherited optimizer handles NaN tension only; infinite values and non-finite stress ratios can pass through comparison logic. | An isolated finite-result/fitness contract is added, but it is not wired into the inherited GA entry point. Optimizer remains unqualified. |
 | OI-006 | Medium | `pipelay_profile_ga_optimization.py` | DEAP creator classes are created at import time; repeated imports/reloads in notebooks can raise duplicate creator warnings/errors. | Move class registration behind idempotent setup or use unique guarded registration. |
 | OI-007 | High | `pipelay_profile_ga_optimization.py` | Objective minimizes tension with hard-coded pipe/environment values and fixed stress thresholds; no documented design code, load-case envelope, uncertainty, or independent constraint validation. | Treat as exploratory optimization only; externalize inputs and validate all constraints independently. |
 | OI-008 | High | `quacking_dolphin/logic.py` | LLM tool schema declares most engineering quantities as integers although physical inputs can be fractional. | Change to finite constrained floats in a reviewed API revision. |
 | OI-009 | High | `quacking_dolphin/app.py` | `prompt` is created only when chat input is present but agent invocation is outside that conditional block; first render can reference an undefined variable. | Fix UI control flow and add app smoke tests before deployment. |
-| OI-010 | Medium | `offshore_platforms/three_legged_jackup_rig.ipynb` | Example mixes US customary inputs (ft, lb, slugs) with wave height entered in metres; no explicit conversion is visible at the input boundary. | Normalize units and document the equation/system of units before reuse. |
-| OI-011 | High | `offshore_platforms/fixed_leg_platform.ipynb` | Notebook contains hard-coded modal frequencies and wave parameters alongside calculated values; some intermediate calculations use one variable while later expressions use another. | Rebuild as a deterministic module with traceable inputs, solver residual checks, and independent benchmark. |
-| OI-012 | High | Entire repository | No top-level dependency lock/requirements manifest or automated test suite was found in the repository tree at audit time. | Establish reproducible environment and CI before accepting numerical changes. |
+| OI-010 | Medium | `offshore_platforms/three_legged_jackup_rig.ipynb` | Empirical wave-height coefficient has a calibrated metre basis while the response model otherwise uses imperial units. | Reviewed copy explicitly names `Hs_m` and retains the metre-calibrated coefficient; full model unit audit remains open. |
+| OI-011 | High | `offshore_platforms/fixed_leg_platform.ipynb` | Point-load time-history and modal frequency derivation were inconsistent in the inherited notebook. | Reviewed copy uses current loop time and derives damped frequencies from calculated modes; modal load projection and physical model remain unverified. |
+| OI-012 | High | Entire repository | No top-level dependency lock/requirements manifest or automated test suite was found in the repository tree at audit time. | A development requirements file and CI regression suite now exist; this does not establish numerical validation or a fully pinned runtime environment. |
 
 ## Scope and engineering limitations
 
@@ -39,3 +39,23 @@ The first code review identified material risks in the legacy static pipelay pat
 ## Change control
 
 The inherited calculation source files are intentionally unchanged in this audit commit. New checks live in `engineering_validation/`; automated tests live in `tests/`. Findings are recorded here so the source author’s original work remains distinguishable from the audit layer.
+
+
+## Expanded numerical and notebook audit — 2026-12-14
+
+| ID | Severity | File / area | Finding | Treatment / disposition |
+|---|---|---|---|---|
+| OI-013 | High | Malahy 2-D/3-D pipelay notebooks | Integrator rounded `t_end/dt` and could return a truncated history after Newton failure without a completion flag. | Reviewed copies use a shortened final step, explicit completion/failure metadata, and pipe/mesh preflight. Not executed. |
+| OI-014 | Medium | A&R pipelay notebook | Continuation step growth can exceed `dp_max` after a successful recovery step. | Reviewed copy caps step growth and validates continuation/mesh/contact inputs. Not executed. |
+| OI-015 | Medium | OTEC cold-water pipe notebook | Time horizon rounded to a constant-step count; finite-window response screen was described as stability. | Reviewed copy reaches exact requested final time with a variable last step, adds domain checks, and labels the result as a finite-window screen rather than a stability proof. Not executed. |
+| OI-016 | High | PDE 3-D pipelay notebook | Static root and dynamic integration results were consumed without checking solver success, finite state, or requested final time. | Reviewed copy enforces solver completion/finiteness/final-time checks. Not executed. |
+| OI-017 | Critical / open | PDE 3-D pipelay notebook | Seabed contact term `f7` is assembled but commented out of static and dynamic residuals; static vessel restoring term `g_eta` is commented out while dynamic equation includes it. | Recorded as unresolved load-path/model-form issues. No force-balance change without derivation and independent equilibrium verification. |
+| OI-018 | High | Davit and tandem lifting notebooks | Inputs permit inconsistent davit arrays/load shares and singular two-vessel share/rope geometry to reach solver expressions. | Reviewed copies add static preflight for array, geometry, share and capacity domains. No lift result validated. |
+| OI-019 | High | Monopod notebook | Eigenvalue root variable was overwritten by modal equations; positive roots alone were asserted to prove stability despite frequency-dependent soil stiffness. | Reviewed copy separates roots/equations, adds symbolic residuals, and removes unsupported stability claim. Physical eigenproblem remains open. |
+| OI-020 | High | Static pipelay GA | Legacy tension output name implies tonne-force although value is kN; objective does not comprehensively reject non-finite results. | Isolated adapter labels kN and tests finite fitness handling; inherited GA remains unchanged and is not integrated with the adapter. |
+
+## Current automated evidence
+
+Latest CI run: [32 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49273228643). The suite includes Python AST parsing of every reviewed notebook code cell and source/guardrail tests. It does not execute notebooks or validate engineering outputs.
+
+All reviewed notebooks are separate copies under `engineering_validation/reviewed_notebooks/`. Inherited notebooks and solver source files remain unchanged. PR remains draft/unmerged.
