@@ -183,10 +183,17 @@ def main():
     CL = best[8]  # Chord length of the stinger between the Marriage Point and the
     # Lift-Off Point at the second from last roller , [m]
 
-    Ttens_tonnef, TTS_ratio, TopS_ratio = static_pipe_lay(ODs, ts, Es, SMYS, rho_s, tFBE, rhoFBE, tconc, rho_conc,
-                                                          d, rho_sea,
-                                                          mu_roller,
-                                                          thetaPT, LFL, RB, ELPT, LPT, ELWL, LMP, RS, CL)
+    if best.fitness.values[0] >= 1.0e12:
+        raise RuntimeError("Genetic Algorithm found no feasible candidate; do not report a best engineering configuration.")
+    checked = run_validated_static_pipelay(StaticPipelayInputs(
+        ODs=ODs, ts=ts, Es=Es, SMYS=SMYS, rho_s=rho_s, tFBE=tFBE,
+        rhoFBE=rhoFBE, tconc=tconc, rho_conc=rho_conc, d=d, rho_sea=rho_sea,
+        mu_roller=mu_roller, thetaPT=thetaPT, LFL=LFL, RB=RB, ELPT=ELPT,
+        LPT=LPT, ELWL=ELWL, LMP=LMP, RS=RS, CL=CL,
+    ))
+    Ttens_tonnef = checked["top_tension_tonnef"]
+    TTS_ratio = checked["touchdown_stress_ratio"]
+    TopS_ratio = checked["barge_steel_stress_ratio"]
 
     print("Ttens_tonnef: ", Ttens_tonnef, )
     print("TTS_ratio: ", TTS_ratio, " < 0.6")
