@@ -15,9 +15,14 @@ def equilibrium_residual_metrics(residual, characteristic_scales=None, acceptanc
     if not np.isfinite(values).all():
         raise ValueError("residual must contain only finite values")
 
+    residual_l2 = float(np.linalg.norm(values, ord=2))
+    residual_linf = float(np.linalg.norm(values, ord=np.inf))
+    if not np.isfinite(residual_l2) or not np.isfinite(residual_linf):
+        raise ValueError("raw residual norms exceed the supported numeric range")
+
     metrics = {
-        "residual_l2": float(np.linalg.norm(values, ord=2)),
-        "residual_linf": float(np.linalg.norm(values, ord=np.inf)),
+        "residual_l2": residual_l2,
+        "residual_linf": residual_linf,
         "normalized_components": None,
         "normalized_l2": None,
         "normalized_linf": None,
@@ -36,9 +41,13 @@ def equilibrium_residual_metrics(residual, characteristic_scales=None, acceptanc
     normalized = values / scales
     if not np.isfinite(normalized).all():
         raise ValueError("normalized residual components must remain finite")
+    normalized_l2 = float(np.linalg.norm(normalized, ord=2))
+    normalized_linf = float(np.linalg.norm(normalized, ord=np.inf))
+    if not np.isfinite(normalized_l2) or not np.isfinite(normalized_linf):
+        raise ValueError("normalized residual norms exceed the supported numeric range")
     metrics["normalized_components"] = [float(value) for value in normalized]
-    metrics["normalized_l2"] = float(np.linalg.norm(normalized, ord=2))
-    metrics["normalized_linf"] = float(np.linalg.norm(normalized, ord=np.inf))
+    metrics["normalized_l2"] = normalized_l2
+    metrics["normalized_linf"] = normalized_linf
     metrics["governing_component_index"] = int(np.argmax(np.abs(normalized)))
 
     if acceptance_tol is None:
