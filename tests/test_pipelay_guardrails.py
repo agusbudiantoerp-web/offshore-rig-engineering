@@ -26,6 +26,14 @@ class PipelayGuardrailTests(unittest.TestCase):
         bad = StaticPipelayInputs(**{**VALID.__dict__, "ts": 170})
         self.assertTrue(any("half of ODs" in x for x in validate_static_pipelay_inputs(bad)))
 
+    def test_non_positive_layoff_horizontal_tension_is_rejected(self):
+        bad = StaticPipelayInputs(**{**VALID.__dict__, "d": 0.1})
+        self.assertTrue(any("horizontal tension H" in x for x in validate_static_pipelay_inputs(bad)))
+
+    def test_water_depth_must_be_positive(self):
+        bad = StaticPipelayInputs(**{**VALID.__dict__, "d": 0})
+        self.assertTrue(any("d must be greater than zero" in x for x in validate_static_pipelay_inputs(bad)))
+
     def test_non_finite_input_is_rejected(self):
         bad = StaticPipelayInputs(**{**VALID.__dict__, "ODs": math.nan})
         self.assertTrue(any("finite" in x for x in validate_static_pipelay_inputs(bad)))
