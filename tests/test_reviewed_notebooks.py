@@ -1,0 +1,38 @@
+import json
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REVIEWED = ROOT / "engineering_validation" / "reviewed_notebooks"
+
+
+def notebook_code(path):
+    notebook = json.loads(path.read_text(encoding="utf-8"))
+    return "\n".join(
+        "".join(cell.get("source", []))
+        for cell in notebook.get("cells", [])
+        if cell.get("cell_type") == "code"
+    ), notebook
+
+
+class ReviewedNotebookPatchTests(unittest.TestCase):
+    def test_fixed_leg_reviewed_copy_uses_current_time_and_derived_modal_frequencies(self):
+        code, notebook = notebook_code(REVIEWED / "fixed_leg_platform_reviewed.ipynb")
+        self.assertIn("w*q_(-(d-l2), t_, Nc, Dc", code)
+        self.assertIn("omega_d1 = omega1_n * np.sqrt(1 - zeta1**2)", code)
+        self.assertIn("omega_d2 = omega2_n * np.sqrt(1 - zeta2**2)", code)
+        self.assertIn("X=x1.hstack(x2)", code)
+        self.assertNotIn("2.7026, 2.7060", code)
+        self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
+        self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
+
+    def test_jackup_reviewed_copy_uses_consistent_imperial_units(self):
+        code, notebook = notebook_code(REVIEWED / "three_legged_jackup_rig_reviewed.ipynb")
+        self.assertIn("15 * 3.280839895", code)
+        self.assertIn("(rho_g/g)*D**2", code)
+        self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
+        self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
+
+
+if __name__ == "__main__":
+    unittest.main()
