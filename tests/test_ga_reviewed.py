@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REVIEWED = ROOT / "engineering_validation" / "reviewed_solvers" / "pipelay_profile_ga_reviewed.py"
 LEGACY = ROOT / "ocean_intella" / "pipelay_profile_optimization" / "static_pipelay.py"
 CHAT_TOOL = ROOT / "ocean_intella" / "quacking_dolphin" / "logic.py"
+ELITISM_REVIEWED = ROOT / "engineering_validation" / "reviewed_solvers" / "elitism_reviewed.py"
 
 
 class ReviewedGeneticAlgorithmTests(unittest.TestCase):
@@ -18,6 +19,14 @@ class ReviewedGeneticAlgorithmTests(unittest.TestCase):
         self.assertIn("1.0e12", source)
         self.assertNotIn("from static_pipelay import static_pipe_lay", source)
         self.assertNotIn("static_pipe_lay(", source)
+        self.assertIn("elitism_reviewed as elitism", source)
+
+    def test_reviewed_elitism_validates_hall_of_fame_before_evaluation(self):
+        source = ELITISM_REVIEWED.read_text(encoding="utf-8")
+        ast.parse(source, filename=str(ELITISM_REVIEWED))
+        self.assertLess(source.index("if halloffame is None:"), source.index("invalid_ind = _evaluate_invalid"))
+        self.assertIn("different number of fitness results", source)
+        self.assertIn("halloffame maxsize must be positive and smaller", source)
 
     def test_legacy_solver_unit_label_conflict_is_documented_by_source(self):
         source = LEGACY.read_text(encoding="utf-8")
@@ -29,6 +38,17 @@ class ReviewedGeneticAlgorithmTests(unittest.TestCase):
         source = REVIEWED.read_text(encoding="utf-8")
         self.assertIn("if best.fitness.values[0] >= 1.0e12:", source)
         self.assertIn("no feasible candidate", source)
+
+
+    def test_reviewed_elitism_rejects_missing_hall_of_fame_before_toolbox_use(self):
+        from engineering_validation.reviewed_solvers.elitism_reviewed import eaSimpleWithElitism
+
+        class UnusedToolbox:
+            def __getattr__(self, name):
+                raise AssertionError("toolbox must not be accessed before precondition validation")
+
+        with self.assertRaisesRegex(ValueError, "halloffame parameter"):
+            eaSimpleWithElitism([], UnusedToolbox(), 0.9, 0.5, 10, halloffame=None)
 
 
 if __name__ == "__main__":
