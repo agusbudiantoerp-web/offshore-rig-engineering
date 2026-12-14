@@ -38,3 +38,5 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Static pipelay pre-flight buoyancy arithmetic aligned to legacy `Pi=3.14` to avoid pre-flight/solver boundary drift.
 - New regression tests added in `tests/test_deep_audit.py` for monopod review controls and legacy arithmetic parity.
 - No original Ocean Intella solver or notebook was modified.
+
+- Monopod static-review follow-up identified and corrected a variable-overwrite defect in the reviewed copy: the eigenvalue root list had been reused for the modal equation vector. The reviewed copy now keeps `eigenvalue_roots` and `mode_equations` separate and uses matching roots for mode ratios and residual expressions. Original notebook remains unchanged.
