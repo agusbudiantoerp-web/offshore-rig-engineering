@@ -160,3 +160,15 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - This is a conditioning/observability diagnostic only. It does not validate the finite-friction law, contact mechanics, direction-of-travel sign convention, or the recurrence's physical derivation; it is not wired into the production solver.
 - Latest branch head: `6467aaf45297cdc8036e7621a53c295037890c77`. CI for this new head is pending.
 - **Application test status remains NOT READY.**
+
+
+
+## Roller denominator diagnostic — corrected regression and exact-head CI verification (2026-12-15)
+
+- Added an isolated diagnostic for the inherited static-pipelay roller recurrence denominator and reciprocal amplification. The helper preserves angle ordering, rejects non-finite inputs, negative friction coefficients, and non-positive denominators, and reports positive near-singular cases without inventing a conditioning threshold.
+- The first near-singular regression input used a friction coefficient greater than one and therefore produced a negative denominator for the selected 90-degree half-angle. The helper correctly rejected it; the test setup was corrected to use a coefficient just below one, yielding a small positive denominator. No production solver equation was changed.
+- Exact branch-head commit: `fd9098728913be14ed5bb96b33b2af3e5340c3fb`.
+- GitHub Actions run [49412198156](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49412198156) completed successfully. The `unit-tests` job and all steps passed; its log confirms **177 tests passed** (`Ran 177 tests`, `OK`).
+- This closes the regression/CI checkpoint for the denominator diagnostic only. It does not establish the physical validity of the finite-friction recurrence, contact mechanics, or sliding-direction convention.
+- No inherited production solver equations or original notebooks were changed or executed. No GA optimization, numerical simulation, Streamlit runtime, or manual preview test was performed.
+- **Application test status remains NOT READY.** Engineering model-form and acceptance blockers listed above remain open; final controlled preview smoke testing has not been performed.
