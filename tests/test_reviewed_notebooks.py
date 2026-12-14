@@ -42,6 +42,14 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
         self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
 
 
+    def test_fixed_leg_reviewed_copy_uses_bracketed_dispersion_solver(self):
+        code, notebook = notebook_code(REVIEWED / "fixed_leg_platform_reviewed.ipynb")
+        self.assertIn("solve_wave_number(T, d, g)", code)
+        self.assertIn("_dispersion_residual", code)
+        self.assertNotIn("fsolve( wavelength, 100)", code)
+        self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
+        self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
+
     def test_davit_reviewed_copy_has_static_preflight_without_execution_outputs(self):
         code, notebook = notebook_code(REVIEWED / "davit_lift_v2_reviewed.ipynb")
         self.assertIn("Final davit load shares must sum to one.", code)
