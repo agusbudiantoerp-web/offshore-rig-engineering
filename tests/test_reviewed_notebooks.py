@@ -58,6 +58,17 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
                 self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
 
 
+
+    def test_otec_reviewed_copy_uses_exact_final_step_and_preserves_top_boundary_term(self):
+        code, notebook = notebook_code(REVIEWED / "otec_cold_water_pipe_reviewed.ipynb")
+        self.assertIn("t = np.r_[t, T]", code)
+        self.assertIn("dt_j = t[j+1]-t[j]", code)
+        self.assertIn("K[:, 0]*u0[0]", code)
+        self.assertIn("m < 3", code)
+        self.assertNotIn("n = int(round(T/dt))", code)
+        self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
+        self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
+
     def test_ar_reviewed_copy_caps_continuation_step_and_validates_mesh(self):
         code, notebook = notebook_code(REVIEWED / "pipelay_initiation_AR_2d_reviewed.ipynb")
         self.assertIn("direction*min(dp_max, abs(dp)*1.5)", code)
