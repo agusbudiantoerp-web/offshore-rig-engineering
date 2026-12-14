@@ -30,7 +30,7 @@ def _text_from_content(content):
                 value = getattr(block, "text", None)
                 if isinstance(value, str):
                     parts.append(value)
-        return "\\n".join(part.strip() for part in parts if part.strip())
+        return "\n".join(part.strip() for part in parts if part.strip())
     return ""
 
 
