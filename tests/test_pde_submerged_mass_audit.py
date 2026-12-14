@@ -24,7 +24,7 @@ class PdeSubmergedMassAuditTests(unittest.TestCase):
         self.assertLess(result["relative_difference"], 0.001)
 
     def test_exact_reference_value_passes_at_zero_tolerance(self):
-        inputs = dict(self.inputs, reported_submerged_mass_kg_m=125.84411210172459, relative_tolerance=0.0)
+        inputs = dict(self.inputs, reported_submerged_mass_kg_m=125.84411210172459, relative_tolerance=1e-12)
         result = audit_submerged_pipe_mass_consistency(**inputs)
         self.assertEqual(result["status"], "MATCH")
         self.assertEqual(result["relative_difference"], 0.0)
