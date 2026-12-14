@@ -318,3 +318,35 @@ The reviewed copy continues to call the function separately with `MRB` and `MA`,
 Source references:
 - MSS `m2c.m`: https://github.com/cybergalactic/MSS/blob/ecee098a37e5d0365fc30baa9be150b804c1b015/LIBRARY/modeling/m2c.m
 - MSS semisubmersible `rig.m`: https://github.com/cybergalactic/MSS/blob/5c733f02e1e1074158495bb5f4095b7c57f00c16/CRAFT/SHIP/models/semisubModels/rig.m
+
+
+## 25. PDE seabed penalty law — piecewise regularity and assembly audit
+
+The reviewed notebook defines `phi(x,y,z)=[x,y,z]`, `e3=[0,0,1]`, and
+`k=d0/2-z`. The scalar penalty magnitude is zero for `k<0`, quadratic
+for `0<=k<=d0/20`, and linear beyond that transition; the force vector
+is `sigma=-k0 e3`. Under the notebook's apparent seabed datum `z=0`,
+this activates when the pipe centreline lies below one pipe radius above
+the datum. This geometric interpretation still depends on confirming the
+vertical datum and seabed elevation used by the input geometry.
+
+An isolated diagnostic helper now reproduces the inherited scalar law
+without wiring it into either residual. Algebraically, the two branches
+meet at `k=d0/20` with `k0=0.25 ||fe_g||`; their first derivatives also
+match at `10 ||fe_g||/d0`. The law is therefore C1 at the branch join,
+nonnegative and monotone for nonnegative penetration when `d0>0` and
+`||fe_g||>=0`. Tests cover these properties and invalid parameters.
+
+The assembly issue remains independently confirmed: `f7` is evaluated
+only for node `j=0`, with the upper/interior entries set to zero, and is
+commented out of both static and dynamic `f_sum`. Thus this penalty
+reaction currently has no effect on either solved equilibrium or dynamic
+acceleration. The source reveals the intended force direction and a
+plausible geometric activation measure, but it does not by itself prove
+the weak-form sign, whether contact is intended as a boundary nodal force
+or distributed support, or the appropriate static/dynamic inclusion.
+
+**Disposition:** no contact term was enabled and no residual sign changed.
+The next required evidence is the governing variational statement/contact
+boundary condition, seabed datum/elevation, and a one-element virtual-work
+sign check. Only then can the contact contribution be assembled safely.
