@@ -18,8 +18,10 @@ def equilibrium_residual_metrics(residual, characteristic_scales=None, acceptanc
     metrics = {
         "residual_l2": float(np.linalg.norm(values, ord=2)),
         "residual_linf": float(np.linalg.norm(values, ord=np.inf)),
+        "normalized_components": None,
         "normalized_l2": None,
         "normalized_linf": None,
+        "governing_component_index": None,
         "acceptance_tol": None,
         "status": "REVIEW_REQUIRED",
     }
@@ -32,8 +34,12 @@ def equilibrium_residual_metrics(residual, characteristic_scales=None, acceptanc
     if scales.shape != values.shape or not np.isfinite(scales).all() or np.any(scales <= 0.0):
         raise ValueError("characteristic_scales must be finite, positive and match residual shape")
     normalized = values / scales
+    if not np.isfinite(normalized).all():
+        raise ValueError("normalized residual components must remain finite")
+    metrics["normalized_components"] = [float(value) for value in normalized]
     metrics["normalized_l2"] = float(np.linalg.norm(normalized, ord=2))
     metrics["normalized_linf"] = float(np.linalg.norm(normalized, ord=np.inf))
+    metrics["governing_component_index"] = int(np.argmax(np.abs(normalized)))
 
     if acceptance_tol is None:
         return metrics
