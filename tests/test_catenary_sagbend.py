@@ -38,7 +38,7 @@ class CatenarySagbendTests(unittest.TestCase):
     def test_legacy_solver_retains_the_catenary_formula_under_reviewed_assumptions(self):
         source_path = Path(__file__).parents[1] / "ocean_intella" / "pipelay_profile_optimization" / "static_pipelay.py"
         source = source_path.read_text(encoding="utf-8")
-        self.assertIn("TLO = Wsub * (d - hLO) / (1 - np.cos(np.deg2rad(thetaLO)))", source)
+        self.assertIn("TLO = Wsub*(d - hLO)/( 1 - np.cos(np.deg2rad(thetaLO)))", source)
         self.assertIn("H = TLO - Wsub * (d - hLO)", source)
         self.assertIn("RTD = H / Wsub", source)
 
