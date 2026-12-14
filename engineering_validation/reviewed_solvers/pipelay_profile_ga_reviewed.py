@@ -36,7 +36,13 @@ MAX_GENERATIONS = 50
 HALL_OF_FAME_SIZE = 5
 CROWDING_FACTOR = 20.0  # crowding factor for crossover and mutation
 
-PENALTY_VALUE = 10.0    # fixed penalty for violating a constraint
+PENALTY_VALUE = 10.0    # inherited legacy constant; reviewed infeasibility penalty is defined below
+
+# These are inherited GA search filters, not a verified design-code acceptance envelope.
+MIN_TOUCHDOWN_STRESS_RATIO = 0.3
+MAX_TOUCHDOWN_STRESS_RATIO = 0.6
+MAX_BARGE_STRESS_RATIO = 0.9
+INFEASIBLE_FITNESS = 1.0e12
 
 # set the random seed:
 RANDOM_SEED = 42
@@ -98,13 +104,15 @@ def piplayStatic(individual):
     try:
         result = run_validated_static_pipelay(data)
     except (ValidationError, ValueError, FloatingPointError, ArithmeticError):
-        return 1.0e12,
+        return INFEASIBLE_FITNESS,
     tension_tonnef = result["top_tension_tonnef"]
     tts_ratio = result["touchdown_stress_ratio"]
     barge_ratio = result["barge_steel_stress_ratio"]
     if not all(numpy.isfinite(x) for x in (tension_tonnef, tts_ratio, barge_ratio)):
         return 1.0e12,
-    if tts_ratio > 0.6 or tts_ratio < 0.3 or barge_ratio > 0.9:
+    if (tts_ratio > MAX_TOUCHDOWN_STRESS_RATIO
+            or tts_ratio < MIN_TOUCHDOWN_STRESS_RATIO
+            or barge_ratio > MAX_BARGE_STRESS_RATIO):
         return 1.0e12,
     return tension_tonnef,
 
@@ -189,7 +197,7 @@ def main():
     CL = best[8]  # Chord length of the stinger between the Marriage Point and the
     # Lift-Off Point at the second from last roller , [m]
 
-    if best.fitness.values[0] >= 1.0e12:
+    if best.fitness.values[0] >= INFEASIBLE_FITNESS:
         raise RuntimeError("Genetic Algorithm found no feasible candidate; do not report a best engineering configuration.")
     checked = run_validated_static_pipelay(StaticPipelayInputs(
         ODs=ODs, ts=ts, Es=Es, SMYS=SMYS, rho_s=rho_s, tFBE=tFBE,
