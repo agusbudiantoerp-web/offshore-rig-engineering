@@ -4,6 +4,7 @@ import unittest
 
 
 APP_PATH = Path(__file__).parents[1] / "ocean_intella" / "quacking_dolphin" / "app.py"
+LOGIC_PATH = Path(__file__).parents[1] / "ocean_intella" / "quacking_dolphin" / "logic.py"
 
 
 class QuackingDolphinAppSourceTests(unittest.TestCase):
@@ -11,6 +12,8 @@ class QuackingDolphinAppSourceTests(unittest.TestCase):
     def setUpClass(cls):
         cls.source = APP_PATH.read_text(encoding="utf-8")
         cls.tree = ast.parse(cls.source)
+        cls.logic_source = LOGIC_PATH.read_text(encoding="utf-8")
+        cls.logic_tree = ast.parse(cls.logic_source)
 
     def test_streamlit_app_source_parses(self):
         self.assertIsInstance(self.tree, ast.Module)
@@ -40,26 +43,32 @@ class QuackingDolphinAppSourceTests(unittest.TestCase):
         self.assertIn("Check the deployment logs", self.source)
         self.assertNotIn("Technical detail:", self.source)
 
+    def test_missing_api_key_does_not_abort_logic_module_import(self):
+        self.assertIn(
+            'MODEL = DialogModel("gpt-4o-mini", OPENAI_API_KEY) if OPENAI_API_KEY else None',
+            self.logic_source,
+        )
+        self.assertNotIn('raise RuntimeError(\n        "OPENAI_API_KEY is not configured.', self.logic_source)
+
+    def test_missing_api_key_displays_setup_guidance_and_disables_chat(self):
+        self.assertIn("if MODEL is None:", self.source)
+        self.assertIn("Tambahkan OPENAI_API_KEY pada Streamlit Secrets", self.source)
+        self.assertIn("prompt = None", self.source)
 
     def test_live_pipelay_tool_delegates_to_validated_legacy_adapter(self):
-        logic_path = Path(__file__).parents[1] / "ocean_intella" / "quacking_dolphin" / "logic.py"
-        logic_source = logic_path.read_text(encoding="utf-8")
-        logic_tree = ast.parse(logic_source)
         tool_function = next(
-            node for node in logic_tree.body
+            node for node in self.logic_tree.body
             if isinstance(node, ast.FunctionDef) and node.name == "get_static_pipelay_res"
         )
-        function_source = ast.get_source_segment(logic_source, tool_function)
+        function_source = ast.get_source_segment(self.logic_source, tool_function)
         self.assertIn("run_validated_static_pipelay(preflight_inputs)", function_source)
         self.assertNotIn("def T2(", function_source)
         self.assertNotIn("np.sqrt(", function_source)
 
     def test_live_pipelay_tool_labels_tension_units_and_preliminary_status(self):
-        logic_path = Path(__file__).parents[1] / "ocean_intella" / "quacking_dolphin" / "logic.py"
-        logic_source = logic_path.read_text(encoding="utf-8")
-        self.assertIn('"top_tension_unit": "tonnef"', logic_source)
-        self.assertIn('"top_tension_kN": result["top_tension_kN"]', logic_source)
-        self.assertIn('"assessment_status": result["assessment_status"]', logic_source)
+        self.assertIn('"top_tension_unit": "tonnef"', self.logic_source)
+        self.assertIn('"top_tension_kN": result["top_tension_kN"]', self.logic_source)
+        self.assertIn('"assessment_status": result["assessment_status"]', self.logic_source)
 
 
 if __name__ == "__main__":
