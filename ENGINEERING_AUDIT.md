@@ -56,7 +56,7 @@ The inherited calculation source files are intentionally unchanged in this audit
 
 ## Current automated evidence
 
-Latest completed CI baseline: [39 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49276054420). An expanded run is pending for the reviewed DEAP elitism helper and its regression checks. The suite does not execute notebooks or validate engineering outputs.
+Latest GitHub Actions: [40 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49276438480). This includes monopod notebook static checks and reviewed GA elitism precondition tests. The suite does not execute notebooks or validate engineering outputs.
 
 All reviewed notebooks are separate copies under `engineering_validation/reviewed_notebooks/`. Inherited notebooks and solver source files remain unchanged. PR remains draft/unmerged.
 
