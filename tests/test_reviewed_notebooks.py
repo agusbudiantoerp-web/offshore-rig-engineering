@@ -30,7 +30,7 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
     def test_davit_reviewed_copy_has_static_preflight_without_execution_outputs(self):
         code, notebook = notebook_code(REVIEWED / "davit_lift_v2_reviewed.ipynb")
         self.assertIn("Final davit load shares must sum to one.", code)
-        self.assertIn("clamp spacings must be positive", code)
+        self.assertIn("Clamp spacings must be positive", code)
         self.assertIn("touchdown restraint capacity must be finite and positive", code)
         self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
         self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
