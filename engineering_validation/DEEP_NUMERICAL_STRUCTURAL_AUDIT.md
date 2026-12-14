@@ -180,3 +180,15 @@ The source arithmetic was traced dimensionally without altering the governing ex
 This confirms the dimensional labels for the implemented arithmetic and the kN return value. It does **not** verify whether the tension recurrence, bending/pressure stress combination, roller friction sign, or stress acceptance equations are the correct physical/design formulations.
 
 The separate Quacking Dolphin `logic.py` implementation repeats essentially the same equations and applies a final kN-to-tonne-force factor. It is a useful implementation-parity cross-check, but it is not an independent numerical benchmark because it shares the same algebra and assumptions. An independent hand calculation or recognized reference model is still required.
+
+
+### Independent static-pipelay hand-check — pipe/coating mass and buoyancy
+An isolated hand-check module now calculates pipe/coating cross-sectional areas, mass per unit length, displaced-water mass, and air/submerged weight per unit length without calling the legacy solver or its adapter. For the GA's documented fractional reference section (323.9 mm steel OD, 14.2 mm wall, 0.5 mm FBE, 50 mm concrete; densities 7850/1300/2250/1025 kg/m³; legacy `Pi=3.14`, `g=9.81`), the independent reference values are:
+
+- Steel area: 13,808.9036 mm²; FBE area: 509.3080 mm²; concrete area: 58,859.3 mm².
+- Hydrodynamic diameter: 424.9 mm.
+- Steel/FBE/concrete mass: 108.39989326 / 0.66210040 / 132.43342500 kg/m.
+- Displaced seawater mass: 145.26700555 kg/m.
+- Air weight: 2,369.07005705 N/m; submerged weight: 944.00073265 N/m.
+
+These values are covered by automated tests. This is a bounded independent benchmark of the section-weight/buoyancy subproblem only. It does not benchmark touchdown geometry, roller friction/tension recurrence, bending stress, combined stress, or the complete static pipelay result. The solver remains unexecuted as a full engineering calculation in this audit pass.
