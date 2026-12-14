@@ -207,3 +207,9 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 
 - Exact `N1*N2` integration gives `h/6`. A conventional linear consistent mass element has diagonal `h/3` and inter-node `h/6`; the inherited `fun1` contributes only diagonal `h/6` per node, i.e. half the conventional element diagonal and no inter-node coupling for an isolated element.
 - Added `engineering_validation/pde_mass_assembly_audit.py` and source-level tests. This quantifies deviation from conventional consistent mass, but does not determine whether a reduced/lumped formulation was intended. No engineering equation changed pending weak-form derivation.
+
+
+### PDE internal-force quadrature clarification — 2026-12-14
+
+- The `fun2_1`/`fun2_2` integrands are affine in natural coordinate `xi` because only the explicit `(1±xi)` factor varies; `ne` and `me` are evaluated independently of `xi`. One-point Gauss-Legendre is exact for this implemented affine integrand.
+- Downgrade the specific one-point quadrature concern for these internal-force terms. Midpoint strain/curvature modeling and other nonlinear quadrature terms remain separate review items. No code changed.
