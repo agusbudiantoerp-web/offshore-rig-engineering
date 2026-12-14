@@ -287,3 +287,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Independently derived the flexible-catenary relationship under uniform positive submerged line weight and horizontal touchdown tangent: `a=H/w`, `T=H sec(theta)`, and `dz=a(sec(theta)-1)`.
 - This implies the inherited identities `T(1-cos(theta))=w dz`, `H=T-w dz=T cos(theta)`, and `R_TD=H/w`. Added an independent parameterization helper and tests comparing it to the live tool's unchanged lay-off expressions.
 - This closes an algebraic subproblem under stated assumptions only. Datum, angle convention, suspended-pipe boundary conditions and suitability of the flexible-catenary approximation remain open. Helper is diagnostic only; no solver formula or result changed.
+
+
+## Monopod frequency-dependent eigenfrequency — conditional diagnostic — 2026-12-15
+
+- Solved the literal matrix characteristic equation `det(K(omega)-omega²M)=0` with the notebook's empirical soil-fit functions evaluated at the unknown frequency, restricted to their common positive domain.
+- Conditional roots: approximately 1.239996 and 2.591554 rad/s. The inherited frozen-coefficient second mode is approximately 2.7307 rad/s (about 5.10% higher).
+- Added an isolated normalized-residual/root-finding helper and regression tests. This does not prove that the empirical coefficients are intended as unknown-frequency functions or validate the matrix/coordinate physics. It is not wired into the notebook; inherited modal outputs remain unchanged.
