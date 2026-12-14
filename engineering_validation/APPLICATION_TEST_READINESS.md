@@ -118,3 +118,14 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - This is diagnostic observability only. It does not set the physical force/moment scales, decide residual acceptance, or close the PDE equilibrium blocker.
 - CI for the new helper/test commits is pending.
 - **Application test status remains NOT READY.**
+
+
+## Pipelay stress diagnostic numeric-range follow-up — 2026-12-15
+
+- CI run [49409387562](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49409387562) exposed an incorrect overflow-test expectation: a von Mises result equal to `1e308` is still finite and representable, so it must not be rejected.
+- Corrected the regression case to use finite axial/hoop components whose equivalent stress exceeds the floating-point range; retained a positive test that confirms `1e308` is accepted when the resulting equivalent stress is representable.
+- Added deterministic property checks for positive homogeneity, simultaneous stress-sign reversal, shear-sign invariance, and bending-sign invariance.
+- Test correction commit: `cee2b1f78d7ae4e9bd1296ff963600d11458c619`.
+- The new commit's CI run has not yet been observed. Do not treat the failed predecessor run as a pass, and do not report this branch head as green until a successful workflow run is verified.
+- No canonical solver equation, engineering result, or notebook was changed or executed.
+- **Application test status remains NOT READY.**
