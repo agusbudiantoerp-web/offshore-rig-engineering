@@ -42,6 +42,16 @@ class EquilibriumResidualDiagnosticTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "FAIL")
 
+    def test_rejects_raw_residual_norm_overflow(self):
+        with self.assertRaisesRegex(ValueError, "raw residual norms"):
+            equilibrium_residual_metrics([1.0e308, 1.0e308])
+
+    def test_rejects_normalized_residual_norm_overflow(self):
+        with self.assertRaisesRegex(ValueError, "normalized residual norms"):
+            equilibrium_residual_metrics(
+                [1.0, 1.0], characteristic_scales=[1.0e-308, 1.0e-308]
+            )
+
     def test_rejects_invalid_scales_tolerances_and_nonfinite_residuals(self):
         with self.assertRaises(ValueError):
             equilibrium_residual_metrics([1.0], characteristic_scales=[0.0])
