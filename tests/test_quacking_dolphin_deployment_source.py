@@ -18,7 +18,7 @@ class QuackingDolphinDeploymentSourceTests(unittest.TestCase):
         self.assertIn('st.secrets.get("OPENAI_API_KEY")', source)
 
     def test_no_real_api_key_is_committed_in_example(self):
-        example = (APP_DIR / ".streamlit" / "secrets.toml.example").read_text(encoding="utf-8")
+        example = (ROOT / ".streamlit" / "secrets.toml.example").read_text(encoding="utf-8")
         self.assertIn("replace-with-your-openai-api-key", example)
         self.assertNotIn("sk-", example)
 
