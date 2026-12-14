@@ -517,3 +517,28 @@ The isolated flexible-catenary diagnostic previously evaluated `sec(theta)-1` di
 The helper now evaluates `1-cos(theta)=2 sin²(theta/2)`, uses `a=dz cos(theta)/(1-cos(theta))`, and evaluates `asinh(tan(theta))` through the equivalent logarithmic identity `log((1+sin(theta))/cos(theta))`. It rejects angles whose denominator is no longer numerically resolvable and rejects any non-finite output rather than returning inf/nan.
 
 Regression coverage includes a small-angle reference, a near-vertical tangent, under-resolved angle rejection, overflow rejection, and malformed input. This hardens the isolated diagnostic only; it does not change or execute the inherited pipelay solver, validate its angle/datum assumptions, or close the finite-friction/contact/stress model questions. **Application remains NOT READY for user testing.**
+
+
+### Finite-friction roller recurrence — algebraic decomposition and unresolved derivation
+
+The canonical solver defines its one-step update as
+
+\[
+T_2 =
+\frac{
+T_1 + Rw\left[\mu(\sin\phi_1-\sin\phi_2)
+                 +\cos\phi_2-\cos\phi_1\right]
+}{
+1-\mu\sin\left((\phi_1-\phi_2)/2\right)
+}.
+\]
+
+This is obtained by simplifying the source expression literally; it is not an independently derived contact law. The numerator separates into the incoming tension, a gravity/arc term, and a friction-dependent term. The denominator introduces an additional angle-order-dependent amplification. In the zero-friction limit, the update reduces to
+\[
+T_2=T_1+Rw(\cos\phi_2-\cos\phi_1),
+\]
+which is consistent with the separately checked frictionless arc-weight increment for the solver's angle convention.
+
+This algebraic limit is necessary but not sufficient evidence for finite-friction validity. The source available in the repository does not establish whether the rational denominator represents a particular integration/discretization of distributed Coulomb friction, how the normal reaction is defined, whether pipe self-weight is included in that normal reaction, or which sliding direction is assumed. Reversing the angle order changes both the friction numerator term and denominator; the recurrence is therefore not direction-symmetric. No replacement law, sign change, or numerical coefficient adjustment is justified without the underlying derivation and boundary/contact convention.
+
+**Disposition:** retain the inherited recurrence unchanged and label its finite-friction result unverified. The next evidence required is a source-backed free-body derivation for the curved roller/stinger segment, including tangent/normal sign convention, contact reaction, sliding direction, and the discretization step used to obtain the rational update. The existing denominator diagnostic is only a conditioning screen; it does not validate this derivation. No solver or notebook execution was performed.
