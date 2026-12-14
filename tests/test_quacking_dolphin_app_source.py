@@ -34,6 +34,20 @@ class QuackingDolphinAppSourceTests(unittest.TestCase):
         self.assertIn("qualified", self.source.lower())
         self.assertIn("preliminary", self.source.lower())
 
+    def test_system_prompt_discloses_static_pipelay_model_limitations(self):
+        required_disclosures = (
+            "tonne-force (tonnef)",
+            "not code acceptance checks",
+            "zero-shear plane-stress",
+            "Shear stress",
+            "finite-friction roller recurrence",
+            "does not validate the friction law",
+            "Never infer PASS, SAFE, FIT FOR PURPOSE",
+        )
+        for disclosure in required_disclosures:
+            with self.subTest(disclosure=disclosure):
+                self.assertIn(disclosure, self.source)
+
     def test_app_uses_validated_assistant_response_extractor(self):
         self.assertIn("extract_assistant_text", self.source)
         self.assertIn('result.get("messages")', self.source)
@@ -51,7 +65,7 @@ class QuackingDolphinAppSourceTests(unittest.TestCase):
         self.assertNotIn('raise RuntimeError(\n        "OPENAI_API_KEY is not configured.', self.logic_source)
 
     def test_whitespace_only_api_key_is_normalized_to_missing(self):
-        self.assertIn('OPENAI_API_KEY = OPENAI_API_KEY.strip() or None', self.logic_source)
+        self.assertIn("OPENAI_API_KEY = OPENAI_API_KEY.strip() or None", self.logic_source)
 
     def test_missing_api_key_displays_setup_guidance_and_disables_chat(self):
         self.assertIn("if MODEL is None:", self.source)
