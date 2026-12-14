@@ -1,0 +1,86 @@
+import math
+import unittest
+
+from engineering_validation.pde_pipe_mass_properties import decompose_pipe_mass_properties
+
+
+class PdePipeMassPropertiesTests(unittest.TestCase):
+    def base(self, **overrides):
+        args = {
+            "outer_diameter_m": 0.762,
+            "inner_diameter_m": 0.696,
+            "steel_density_kg_m3": 7850.0,
+            "water_density_kg_m3": 1025.0,
+        }
+        args.update(overrides)
+        return decompose_pipe_mass_properties(**args)
+
+    def test_bare_empty_pipe_separates_physical_mass_buoyancy_and_added_mass(self):
+        r = self.base()
+        self.assertAlmostEqual(r["steel_mass_kg_m"], 108.2815, places=3)
+        self.assertEqual(r["structural_mass_kg_m"], r["total_physical_mass_kg_m"])
+        self.assertAlmostEqual(r["displaced_water_mass_kg_m"], 467.4376494674417)
+        self.assertAlmostEqual(r["net_submerged_mass_kg_m"], r["steel_mass_kg_m"] - r["displaced_water_mass_kg_m"])
+        self.assertEqual(r["added_mass_axial_kg_m"], 0.0)
+        self.assertEqual(r["added_mass_transverse_kg_m"], 0.0)
+        self.assertEqual(r["added_mass_is_separate"], "true")
+
+    def test_coating_contents_and_growth_are_independent_mass_layers(self):
+        r = self.base(
+            coating_thickness_m=0.01, coating_density_kg_m3=2250.0,
+            contents_density_kg_m3=850.0, contents_fill_fraction=1.0,
+            marine_growth_thickness_m=0.005, marine_growth_density_kg_m3=1300.0,
+        )
+        self.assertGreater(r["coating_mass_kg_m"], 0.0)
+        self.assertGreater(r["contents_mass_kg_m"], 0.0)
+        self.assertGreater(r["marine_growth_mass_kg_m"], 0.0)
+        self.assertAlmostEqual(
+            r["total_physical_mass_kg_m"],
+            r["structural_mass_kg_m"] + r["marine_growth_mass_kg_m"],
+        )
+
+    def test_added_mass_is_explicit_and_not_in_physical_mass(self):
+        base = self.base()
+        added = self.base(added_mass_coefficient_axial=0.2, added_mass_coefficient_transverse=1.0)
+        self.assertEqual(base["total_physical_mass_kg_m"], added["total_physical_mass_kg_m"])
+        self.assertGreater(added["added_mass_axial_kg_m"], 0.0)
+        self.assertGreater(added["added_mass_transverse_kg_m"], added["added_mass_axial_kg_m"])
+
+    def test_concentric_inertia_is_positive_and_transverse_below_polar(self):
+        r = self.base()
+        self.assertGreater(r["polar_mass_moment_kg_m"], 0.0)
+        self.assertGreater(r["diametral_mass_moment_kg_m"], 0.0)
+        self.assertLess(r["diametral_mass_moment_kg_m"], r["polar_mass_moment_kg_m"])
+
+    def test_empty_pipe_has_no_contents_mass(self):
+        self.assertEqual(self.base()["contents_mass_kg_m"], 0.0)
+
+    def test_partial_contents_fill_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.base(contents_density_kg_m3=850.0, contents_fill_fraction=0.5)
+
+    def test_layer_density_required_for_nonzero_thickness(self):
+        with self.assertRaises(ValueError):
+            self.base(coating_thickness_m=0.01)
+
+    def test_invalid_geometry_and_negative_coefficients_are_rejected(self):
+        with self.assertRaises(ValueError):
+            self.base(inner_diameter_m=0.8)
+        with self.assertRaises(ValueError):
+            self.base(added_mass_coefficient_transverse=-0.1)
+
+    def test_nonfinite_inputs_and_derived_overflow_are_rejected(self):
+        with self.assertRaises(ValueError):
+            self.base(water_density_kg_m3=math.inf)
+        with self.assertRaises(ValueError):
+            self.base(outer_diameter_m=1e200, inner_diameter_m=1e199)
+
+    def test_gravity_weight_is_not_used_as_inertial_mass(self):
+        r1 = self.base(gravity_m_s2=9.81)
+        r2 = self.base(gravity_m_s2=1.0)
+        self.assertEqual(r1["total_physical_mass_kg_m"], r2["total_physical_mass_kg_m"])
+        self.assertNotEqual(r1["net_submerged_weight_n_m"], r2["net_submerged_weight_n_m"])
+
+
+if __name__ == "__main__":
+    unittest.main()
