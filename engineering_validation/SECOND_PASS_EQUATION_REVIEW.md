@@ -391,3 +391,14 @@ The lay-off/touchdown expressions in the live static-pipelay tool were re-derive
 An independently coded helper `engineering_validation/catenary_sagbend.py` computes the same state from the catenary parameterization, including horizontal offset and arc length. Tests compare its result against the inherited closed-form lay-off expressions and verify the catenary identities.
 
 **Scope:** this confirms algebraic equivalence of the lay-off/touchdown subproblem under the stated assumptions. It does not validate whether the notebook's `thetaLO`, vertical datum, effective submerged weight, pipe bending stiffness, touchdown boundary conditions, or actual suspended-pipe model satisfy those assumptions. The helper is diagnostic only and is not wired into the solver. No engineering output or formula changed.
+
+
+## 29. Monopod soil-fit frequency dependence — conditional nonlinear eigenfrequency diagnostic
+
+The inherited notebook evaluates both empirical soil-fit coefficients at a fixed 1.24 rad/s, then solves the generalized characteristic equation for two modal frequencies. A separate diagnostic was added to answer a narrower mathematical question: *if* the notebook's stated empirical fits are intended to be evaluated at the unknown modal circular frequency, what roots follow from the same displayed matrix formula?
+
+Using the literal notebook coefficients and matrix assembly, the scalar equation `det(K(omega)-omega^2 M)=0` was solved only over the common positive empirical-fit domain `0 <= omega < min(1/0.0318, 1/0.137) = 7.29927 rad/s`. The conditional roots are approximately **1.239996 rad/s** and **2.591554 rad/s**. The inherited frozen-coefficient result for the second mode is approximately 2.7307 rad/s; the conditional second root is about 5.10% lower.
+
+Added `engineering_validation/monopod_frequency_dependent.py` and tests. The helper normalizes the determinant residual by the squared Frobenius norm and uses bracketed scalar root finding. It is a diagnostic only and is not connected to the reviewed notebook or app.
+
+**Critical limitation:** this calculation assumes the empirical coefficients are functions of the unknown modal frequency and that the notebook's matrix assembly remains the intended physical formulation. The source calibration, generalized-coordinate definitions, matrix symmetry/coupling and soil impedance derivation are still unverified. Therefore these roots are conditional mathematical results, not corrected natural frequencies or design values. The inherited results remain unchanged.
