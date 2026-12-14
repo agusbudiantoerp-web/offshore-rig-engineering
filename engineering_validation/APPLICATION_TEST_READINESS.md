@@ -215,3 +215,12 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - Added an equation-review note that decomposes the inherited finite-friction roller recurrence into its incoming-tension, arc-weight, friction-numerator, and angle-order-dependent denominator terms. Its zero-friction limit agrees with the independently checked frictionless arc increment, but that limiting identity does not establish the finite-friction contact law. The free-body derivation, normal reaction, sliding direction, and discretization remain unresolved; no solver equation was changed.
 - The documentation update itself creates a newer branch head and therefore requires its own exact-head CI verification.
 - No inherited solver or notebook was executed; no Streamlit runtime or manual application test was performed. **Application test status remains NOT READY.**
+
+## Independent pipelay weight hand-check numeric-domain hardening — 2026-12-15
+
+- The standalone section/mass/buoyancy hand-check previously converted inputs to float without handling conversion overflow and did not reject non-finite derived geometry, area, mass or weight values.
+- It now rejects values that cannot be represented as finite floats and fails closed when finite inputs overflow during derived calculations.
+- Regression coverage includes an integer too large for float conversion, finite dimensions whose squared area overflows, and finite density whose derived mass overflows.
+- The ordinary documented reference case and its expected values remain unchanged.
+- This is benchmark-input/output robustness only. It does not extend the benchmark into roller tension, touchdown geometry, stress, or design acceptance, and it does not alter the inherited solver.
+- No notebook, numerical solver, GA, or Streamlit runtime was executed. Application status remains **NOT READY** pending the engineering/model-form dispositions listed above.
