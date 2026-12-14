@@ -19,6 +19,7 @@ This pass reviews the static pipelay numerical path and the offshore structural 
 - `experiments/tandem_lift/tandem_lift_loss_of_load_two_vessels.ipynb`
 - `experiments/A&R/pipelay_initiation_AR_2d.ipynb`
 - `ocean_intella/OTEC_pipe/otec_v3d3_61m_corrected.ipynb`
+- `ocean_intella/PDE_pipe/pde_pipe_v33c.ipynb`
 
 Original solver and notebooks are preserved unchanged. Corrected copies are stored under `engineering_validation/reviewed_notebooks/`. Notebook outputs and execution counts are cleared in the reviewed copies to prevent stale output from being mistaken for results.
 
@@ -102,3 +103,13 @@ Static review of the A&R line model found a continuation-control defect: after a
 
 ### OTEC cold-water pipe dynamics — reviewed copy
 The inherited transient routine computes `n = round(T/dt)` and advances by a constant `dt`. For a user-selected final time not divisible by `dt`, the simulated horizon can finish before or after the requested time. The reviewed copy constructs a final shortened interval and recomputes Newmark coefficients for that interval, validates the spatial interval count and positive finite time/pipe/fluid inputs, and rejects non-finite displacement updates. It also retains the prescribed top-node contribution in the initial acceleration balance. Original OTEC notebook remains unchanged and the reviewed copy has not been executed. The spectrum discretization, random-phase convergence, hydrodynamic coefficients, boundary conditions, spatial/time-step convergence and physical stability interpretation remain unverified.
+
+
+### PDE-based 3-D pipelay dynamics — reviewed copy
+The static nonlinear root solve and transient `solve_ivp` call originally had no mandatory post-solve success/finiteness/final-time checks before their state arrays were consumed. The reviewed copy now stops on unsuccessful or non-finite static roots, unsuccessful dynamic integration, incomplete final-time coverage, or non-finite dynamic states.
+
+Two more important model-form issues were found and intentionally left unresolved rather than changing force balance without derivation:
+- `f7`, assembled from the seabed-contact law `sigma`, is computed but commented out of both the static and dynamic residual vectors. The present model therefore excludes that contact contribution.
+- The static vessel boundary force vector comments out `g_eta`, while the dynamic boundary equation includes the restoring term `g_eta = T.G @ eta`. Static equilibrium and dynamic initial-state force balance are not demonstrably consistent.
+
+The reviewed copy records these warnings explicitly. The original notebook remains unchanged. The seabed-contact and restoring terms require confirmation from the governing derivation and independent equilibrium checks before any decision to enable or disable them. No PDE model output has been executed or validated.
