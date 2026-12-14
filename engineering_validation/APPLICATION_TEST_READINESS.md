@@ -81,3 +81,17 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - Intermediate runs on earlier commits exposed stale source guards that still expected the former duplicated tool equations and whitespace-specific solver text. Those guards were corrected to check the canonical solver and adapter contract; the latest run above is green.
 - This CI run covers unit tests and source guards only. It does not run the Streamlit application, invoke the LLM/API, execute engineering notebooks, or validate the finite-friction/contact/stress model assumptions.
 - **Application test status remains NOT READY.** Remaining engineering dispositions and a controlled preview smoke test are still required before user testing.
+
+
+## Latest configuration and branch-head checkpoint — 2026-12-15
+
+- Quacking Dolphin startup now tolerates an absent LLM API key: the Streamlit page can load and show configuration guidance instead of failing during module import.
+- A whitespace-only `OPENAI_API_KEY` is normalized to missing configuration, avoiding a false configured state followed by an authentication failure.
+- The chat input is disabled while the key is missing; no key is committed to the repository.
+- Live static pipelay execution continues through the validated adapter and canonical inherited solver. No solver equation or engineering output was modified.
+- Added regression coverage for the missing-key and whitespace-only-key states.
+- Latest code/test commit: `dc653d9598ea2c1df16df083963b5b729c4cee26`.
+- GitHub Actions push run [49408108106](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49408108106) completed successfully: **162 tests passed**.
+- The suite covers unit tests and source guards. It does not launch Streamlit, call the LLM/API, execute notebooks, or provide engineering verification/sign-off.
+- The branch remains separate from `main`; PR #1 remains draft and unmerged.
+- **Application test status remains NOT READY.** Outstanding numerical/model-form dispositions and a controlled preview smoke test are still required.
