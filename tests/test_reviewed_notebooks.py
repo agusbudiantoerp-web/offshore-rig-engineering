@@ -26,6 +26,23 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
         self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
         self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
 
+
+    def test_davit_reviewed_copy_has_static_preflight_without_execution_outputs(self):
+        code, notebook = notebook_code(REVIEWED / "davit_lift_v2_reviewed.ipynb")
+        self.assertIn("Final davit load shares must sum to one.", code)
+        self.assertIn("clamp spacings must be positive", code)
+        self.assertIn("touchdown restraint capacity must be finite and positive", code)
+        self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
+        self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
+
+    def test_two_vessel_reviewed_copy_rejects_singular_share_and_rope_angle(self):
+        code, notebook = notebook_code(REVIEWED / "tandem_lift_two_vessels_reviewed.ipynb")
+        self.assertIn("if not 0.0 < share < 1.0:", code)
+        self.assertIn("if abs(theta) >= np.pi/2:", code)
+        self.assertIn("must be a finite three-component vector", code)
+        self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
+        self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
+
     def test_jackup_reviewed_copy_uses_explicit_height_basis_and_mass_density(self):
         code, notebook = notebook_code(REVIEWED / "three_legged_jackup_rig_reviewed.ipynb")
         self.assertIn("Hs_m = 15", code)
