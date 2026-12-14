@@ -330,3 +330,8 @@ The prior bare-pipe buoyancy consistency check is not sufficient to certify the 
 - Added `compare_inherited_mass_parameter()` to report candidate relative errors and flag the specific risk of a net submerged scalar being reused as inertial mass. Its output remains `REVIEW_REQUIRED`; it does not choose a correction or feed the solver.
 - If the inherited value is indeed net submerged mass, using it as translational and rotary inertia would conflate gravity/buoyancy with material inertia. The notebook's explicit `I1`/`I2` formulas also derive rotary inertia from this same `mp`. Resolve against certified pipe dimensions, steel/coating/contents schedule, displaced volume, rotary mass moments, and any hydrodynamic added-mass model before modifying equations.
 - No solver values/equations changed; notebook remains unexecuted. **Application remains NOT READY for manual testing.**
+
+
+### PDE anisotropic drag reference correction — 2026-12-15
+
+The isolated local-frame drag reference helper was corrected after re-reading the inherited law: transverse drag is proportional to the *combined* transverse speed, not componentwise absolute velocity. A dedicated 3-4-5 test now guards this. The source-level frame mismatch remains: global velocity components are decomposed into axial/global-x and transverse/global-yz before the force is rotated as though it were pipe-local. The corrected helper is still diagnostic only and is not connected to the solver. No notebook or application was executed; **NOT READY** status is unchanged.
