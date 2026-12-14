@@ -34,7 +34,7 @@ Original solver and notebooks are preserved unchanged. Corrected copies are stor
 | NS-002 | High | `static_pipelay.py` | Returned force is `Ttens/1000`, which is kN when internal force is N; legacy variable name says tonne-force. | The adapter exposes the raw value as kN and also provides an explicit, separate kN-to-tonne-force conversion using standard gravity. The raw legacy return value is not silently altered. |
 | NS-003 | High | `static_pipelay.py` | Stress/tension equations have no independent equation-level benchmark; sign conventions and pressure/bending combinations are not independently established. | No formula rewrite. Independent hand calculation and code-basis review remain open. |
 | NS-004 | Medium | `pipelay_profile_ga_optimization.py` | GA maps NaN tension to a fixed value but does not comprehensively reject infinities or non-finite stress ratios; fixed penalty can allow infeasible candidates to be ranked ambiguously. | An isolated fitness contract now rejects non-finite/negative solver results and applies a finite penalty to infeasible stress ratios. It is not wired into the inherited GA entry point; the original objective remains unchanged and optimizer results remain unqualified. |
-| NS-005 | Medium | `pipelay_profile_ga_optimization.py` | DEAP creator classes are registered at module import and can conflict on repeated notebook reloads. | Record as software robustness issue; not changed in this pass to avoid unrelated solver refactoring. |
+| NS-005 | Medium | `pipelay_profile_ga_optimization.py` | DEAP creator classes are registered at module import and can conflict on repeated notebook reloads. | Isolated reviewed GA registers classes idempotently and rejects incompatible existing definitions; inherited source unchanged. |
 | OS-001 | High | `fixed_leg_platform.ipynb` | A deck point-load term used a fixed time value of 0.2 s inside a time-history loop, while the distributed wave load uses the current loop time. | Reviewed copy uses current time `t_`. Original retained. |
 | OS-002 | Medium | `fixed_leg_platform.ipynb` | Modal response uses hard-coded undamped/damped frequencies that do not exactly follow the calculated eigenfrequencies and damping ratios. | Reviewed copy derives `omega_d = omega_n*sqrt(1-zeta^2)` from calculated eigenfrequencies. Requires benchmark before accepting output. |
 | OS-003 | Low | `fixed_leg_platform.ipynb` | Modal matrix assembly duplicates first mode vector: `x1.hstack(x1,x2)`. | Reviewed copy uses `x1.hstack(x2)`. The variable is not used downstream in the current notebook, so no output effect is asserted. |
@@ -160,3 +160,23 @@ The inherited GA rejects candidates when touchdown stress ratio is below 0.3 as 
 
 ### Quacking Dolphin static-pipelay tool — integer-only input schema
 The inherited Pydantic `StaticAnInput` declares nearly all geometric/material fields as `int`, although the numerical solver and its own GA use fractional values (e.g. pipe OD 323.9 mm, wall 14.2 mm, coating 0.5 mm). This schema cannot faithfully represent the solver's documented continuous-valued input domain; depending on the installed Pydantic version it will reject fractional values or coerce them. The original tool schema is left unchanged in this audit branch. A reviewed replacement schema should use finite constrained real-valued fields and retain the original units/ranges, with explicit integration review before replacing the production tool.
+
+
+### Static pipelay — dimensional consistency pass (not equation validation)
+The source arithmetic was traced dimensionally without altering the governing expressions:
+
+| Quantity | Legacy calculation | Dimensional interpretation |
+|---|---|---|
+| Steel/coating cross-section | Area in mm² divided by (10^6) then multiplied by kg/m³ | m² × kg/m³ = kg/m (mass per unit pipe length) |
+| Weight per unit length | Mass per metre × 9.81 | N/m |
+| Displaced water weight | (pi D_{hyd}^2/4) (mm²) × (ho g/10^6) | N/m after mm²-to-m² conversion |
+| Roller tension increment | (R,[m]	imes w,[N/m]) | N; added to existing tension in N |
+| Firing-line tension | (L_{FL},[m]	imes W_{air},[N/m]+T_{PT},[N]) | N |
+| Returned tension | (T_{tens}/1000) | kN, not tonne-force |
+| Axial stress | (F,[N]/A,[mm^2]) | N/mm² = MPa |
+| Pressure-derived stress | (ho d g) in Pa, then divided by (10^6) | MPa |
+| Curvature stress | (E,[GPa]	imes D,[mm]/R,[m]) | Numerically MPa under the stated mixed-unit convention (the (10^9), (10^{-3}), and (10^6) factors cancel as shown). |
+
+This confirms the dimensional labels for the implemented arithmetic and the kN return value. It does **not** verify whether the tension recurrence, bending/pressure stress combination, roller friction sign, or stress acceptance equations are the correct physical/design formulations.
+
+The separate Quacking Dolphin `logic.py` implementation repeats essentially the same equations and applies a final kN-to-tonne-force factor. It is a useful implementation-parity cross-check, but it is not an independent numerical benchmark because it shares the same algebra and assumptions. An independent hand calculation or recognized reference model is still required.
