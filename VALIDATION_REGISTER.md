@@ -71,3 +71,12 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Stinger continuation helper checks each intermediate static solve.
 - Latest CI run: **33 regression tests passed**, including AST parsing of reviewed notebook code cells ([run 49273858797](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49273858797)).
 - No robotic S-lay notebook was executed; dynamic response, hydrodynamic assumptions, stinger contact, mesh/time-step convergence and engineering outputs remain unvalidated.
+
+
+## Single-vessel tandem-lift audit extension — 2026-12-14
+
+- Reviewed copy added for `tandem_lift_loss_of_load.ipynb`.
+- Coupled and post-release integrations now require success, finite states and complete requested time coverage; integration tolerances are validated.
+- Radiation least-squares fits require successful finite convergence. The prior min/max ratio passivity indicator is replaced with an explicit sampled-frequency non-negativity screen; this is not a continuous-frequency passivity proof.
+- Latest CI evidence for the test commit: **34 regression tests passed** ([run 49274147987](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49274147987)).
+- The notebook remains unexecuted. Vessel hydrodynamic coefficients, state-space fit quality, passivity between sampled frequencies, release load path, and stability conclusions require independent engineering review.
