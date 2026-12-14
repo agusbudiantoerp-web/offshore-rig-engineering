@@ -158,3 +158,10 @@ The inherited sliding and rocking fit factors were compared at the two frequenci
 This demonstrates that the inherited coefficients are not frequency-invariant over the displayed pair, especially the rocking fit. It does not prove the fixed 1.24 rad/s evaluation is wrong: that depends on the source's intended approximation and the meaning of the displayed frequencies. It does establish that a frozen-coefficient eigenpair must not be described as a self-consistent frequency-dependent eigenpair without further derivation.
 
 Added `engineering_validation/monopod_frequency_sensitivity.py`, regression tests, and a diagnostic cell in the reviewed notebook. The diagnostic does not alter `K`, roots, mode shapes, or engineering results. The notebook remains unexecuted.
+
+
+## 12. PDE pipelay — seabed penalty piecewise-law regularity
+
+The scalar penalty magnitude in the inherited `sigma()` law was transcribed into an isolated review helper without changing the notebook force vector or residual assembly. At the branch transition `k=d0/20`, both branches evaluate to `0.25 * |fe_g|`; their first derivatives both evaluate to `10 * |fe_g| / d0`. The law is therefore value-continuous and first-derivative-continuous at the stated transition, and it is zero at/above the clearance side (`k <= 0`) and non-decreasing for non-negative penetration.
+
+Added `engineering_validation/pde_seabed_penalty.py` and regression tests for the transition value, one-sided numerical slopes, monotonicity, non-negativity, and finite/positive input domain. This confirms only the algebraic shape and numerical input contract of the scalar inherited law. It does **not** establish whether `k=-z+d0/2` is the correct penetration convention, whether the returned negative-`e3` direction is physically correct, what penalty stiffness is appropriate, or whether `f7` belongs in the assembled weak-form residual. The contact vector remains excluded from both reviewed residuals pending derivation; no engineering result is changed.
