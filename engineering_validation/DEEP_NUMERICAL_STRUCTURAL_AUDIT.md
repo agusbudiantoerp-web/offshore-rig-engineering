@@ -230,3 +230,18 @@ For a generally oriented pipe, the anisotropic drag law must use the relative ve
 Added isolated helper `engineering_validation/pde_hydrodynamic_drag_audit.py` and regression tests for the aligned limit, common-rotation covariance, invalid rotations/domains, and numeric overflow. The helper illustrates the required frame transformation but is deliberately not wired into the notebook: the intended hydrodynamic coefficient convention, current-vector frame, force sign, and governing Morison formulation must first be confirmed. No inherited drag coefficient, force term, solver equation, notebook output, or engineering result was changed. The reviewed notebook remains unexecuted.
 
 **Disposition:** open model-form blocker. Confirm the source's local/global frames and current convention, derive the drag vector in the pipe-local frame, independently benchmark an inclined straight-pipe case, then integrate only after review. This finding is separate from the unresolved pipe added-mass and structural-mass/buoyancy partition.
+
+
+### PDE dynamic seabed-contact force is computed but omitted from the acceleration residual
+
+A second, distinct contact-path issue is visible in dynamic_func():
+
+- At the lower node (j == 0), the code evaluates fun7_2(...) and stores the result in f7.
+- At other nodes, f7 is set to a zero vector.
+- The assembled acceleration right-hand side is f_sum = -(f2 + f3 + f4 - f5 + f6 + f8). The intended + f7 contribution is explicitly commented out.
+
+Thus the lower-node contact candidate is calculated and stored but has no effect on X_raw = solve(f1, f_sum). In addition, contact is evaluated only at the lower endpoint; there is no distributed seabed-contact contribution along a finite laid-pipe domain. The lower endpoint is separately clamped, so a boundary reaction and distributed pipe/seabed contact must not be conflated.
+
+Added a source-level regression test that pins the distinction between contact evaluation/storage and exclusion from the dynamic residual. This test does not assert that simply uncommenting f7 would be physically correct. Before any integration, define whether the model is a suspended span with a prescribed touchdown boundary or includes a finite laid section; derive the appropriate boundary reaction and/or distributed contact weak form and verify signs, nodal assembly, and energy behavior. No contact force was activated, and no notebook was executed.
+
+**Disposition:** open dynamic seabed-contact model-form blocker. The prior scalar penalty-law continuity tests do not close this assembly gap.
