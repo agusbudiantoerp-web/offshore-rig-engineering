@@ -56,7 +56,7 @@ The inherited calculation source files are intentionally unchanged in this audit
 
 ## Current automated evidence
 
-Latest GitHub Actions: [39 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49276054420). This includes the monopod stale-reference/sign-assertion regression checks. The suite does not execute notebooks or validate engineering outputs.
+Latest completed CI baseline: [39 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49276054420). An expanded run is pending for the reviewed DEAP elitism helper and its regression checks. The suite does not execute notebooks or validate engineering outputs.
 
 All reviewed notebooks are separate copies under `engineering_validation/reviewed_notebooks/`. Inherited notebooks and solver source files remain unchanged. PR remains draft/unmerged.
 
@@ -76,3 +76,6 @@ The repository tree contains 13 inherited offshore-engineering notebooks. A sepa
 
 
 | OI-025 | High | Reviewed monopod notebook | Stale `solutions[0]` / `solutions[1]` references would raise `NameError`; an unsupported sign assertion inferred clockwise rotation without an explicit coordinate convention. | Reviewed copy removes stale references and direction assertion; adds static regression tests. Original notebook unchanged; reviewed copy remains unexecuted. |
+
+
+| OI-026 | Medium | Inherited DEAP elitism helper | Missing `halloffame` is dereferenced before its required-argument check; fitness-map cardinality mismatch is silently truncated by `zip`. | Isolated reviewed helper validates required inputs and evaluation-result cardinality; reviewed GA uses it. Inherited helper unchanged; optimizer not executed. |
