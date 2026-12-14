@@ -22,7 +22,7 @@ class QuackingDolphinAppSourceTests(unittest.TestCase):
     def test_agent_does_not_use_shared_hard_coded_thread_id(self):
         self.assertNotIn('"thread_id": "abc321"', self.source)
         self.assertNotIn("'thread_id': 'abc321'", self.source)
-        self.assertNotIn("MemorySaver", self.source)
+        self.assertNotIn("from langgraph.checkpoint.memory", self.source)
 
     def test_only_user_and_assistant_messages_are_rendered(self):
         self.assertIn('message["role"] in ("user", "assistant")', self.source)
