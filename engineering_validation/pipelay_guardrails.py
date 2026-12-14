@@ -48,7 +48,7 @@ def _finite(name: str, value: float) -> str | None:
     try:
         if not math.isfinite(float(value)):
             return f"{name} must be finite."
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return f"{name} must be a finite number."
     return None
 
@@ -86,68 +86,82 @@ def validate_static_pipelay_inputs(data: StaticPipelayInputs) -> list[str]:
     if issues:
         return issues
 
-    # The legacy model uses arcsin((LPT + RB*sin(thetaPT) - LMP)/RB).
-    x_ratio = (data.LPT + data.RB * math.sin(math.radians(data.thetaPT)) - data.LMP) / data.RB
-    if abs(x_ratio) > 1.0:
-        issues.append("Over-bend geometry is impossible: arcsin argument is outside [-1, 1].")
+    try:
+        # The legacy model uses arcsin((LPT + RB*sin(thetaPT) - LMP)/RB).
+        x_ratio = (data.LPT + data.RB * math.sin(math.radians(data.thetaPT)) - data.LMP) / data.RB
+        if not math.isfinite(x_ratio):
+            issues.append("Derived over-bend geometry is outside the finite numeric range.")
+            return issues
+        if abs(x_ratio) > 1.0:
+            issues.append("Over-bend geometry is impossible: arcsin argument is outside [-1, 1].")
+            return issues
+    
+        theta_mp = math.degrees(math.asin(x_ratio))
+        xos = data.RS * math.sin(math.radians(theta_mp))
+        elob = data.ELPT + data.RB - math.sqrt(max(0.0, data.RB**2 - (data.RB * math.sin(math.radians(data.thetaPT)))**2))
+        elmp = elob - data.RB + math.sqrt(max(0.0, data.RB**2 - (data.LPT + data.RB * math.sin(math.radians(data.thetaPT)) - data.LMP)**2))
+        elos = elmp + data.RS - math.sqrt(max(0.0, data.RS**2 - xos**2))
+        waterline_arg = 1.0 - (elos - data.ELWL) / data.RS
+        if not math.isfinite(waterline_arg):
+            issues.append("Derived waterline/stinger geometry is outside the finite numeric range.")
+            return issues
+        if not -1.0 <= waterline_arg <= 1.0:
+            issues.append("Waterline/stinger geometry is impossible: arccos argument is outside [-1, 1].")
+    
+        theta_s_arg = data.CL / (2.0 * data.RS)
+        theta_s = 2.0 * math.degrees(math.asin(theta_s_arg))
+        theta_lo = theta_mp + theta_s
+        if abs(1.0 - math.cos(math.radians(theta_lo))) < 1e-12:
+            issues.append("Lay-off geometry makes the tension equation denominator zero or near-zero.")
+    
+        # Check the buoyancy state required by the legacy RTD = H/Wsub expression.
+        # Match the legacy solver's Pi=3.14 for guardrail boundary parity.
+        # This avoids tiny pre-flight/solver discrepancies at near-neutral buoyancy.
+        legacy_pi = 3.14
+        steel_area_mm2 = legacy_pi / 4.0 * (data.ODs**2 - (data.ODs - 2.0 * data.ts)**2)
+        fbe_area_mm2 = legacy_pi / 4.0 * ((data.ODs + 2.0 * data.tFBE)**2 - data.ODs**2)
+        conc_od = data.ODs + 2.0 * data.tFBE + 2.0 * data.tconc
+        conc_area_mm2 = legacy_pi / 4.0 * (conc_od**2 - (data.ODs + 2.0 * data.tFBE)**2)
+        mass_per_m = (
+            steel_area_mm2 / 1e6 * data.rho_s
+            + fbe_area_mm2 / 1e6 * data.rhoFBE
+            + conc_area_mm2 / 1e6 * data.rho_conc
+        )
+        displaced_mass_per_m = legacy_pi / 4.0 * (conc_od / 1000.0)**2 * data.rho_sea
+        submerged_mass_per_m = mass_per_m - displaced_mass_per_m
+        if not all(math.isfinite(v) for v in (mass_per_m, displaced_mass_per_m, submerged_mass_per_m)):
+            issues.append("Derived pipe mass/buoyancy values are outside the finite numeric range.")
+            return issues
+        if submerged_mass_per_m <= 0:
+            issues.append("Pipe is neutrally buoyant or buoyant; legacy solver requires positive submerged weight.")
+        else:
+            # The legacy solver forms TLO and horizontal tension H before RTD = H/Wsub.
+            # Reject non-positive H here to prevent zero/negative lay-off radius downstream.
+            submerged_weight_per_m = submerged_mass_per_m * 9.81
+            layoff_denominator = 1.0 - math.cos(math.radians(theta_lo))
+            if abs(layoff_denominator) > 1e-12:
+                h_lo = data.RS * layoff_denominator - (elos - data.ELWL)
+                top_tension = submerged_weight_per_m * (data.d - h_lo) / layoff_denominator
+                horizontal_tension = top_tension - submerged_weight_per_m * (data.d - h_lo)
+                if not math.isfinite(horizontal_tension) or horizontal_tension <= 0:
+                    issues.append("Lay-off horizontal tension H must be finite and positive; legacy RTD = H/Wsub must be positive.")
+    
+        # T2() has a denominator 1 - mu*sin((phi1-phi2)/2); guard singular/non-positive cases.
+        angle_pairs: Iterable[tuple[float, float]] = (
+            (theta_lo, math.degrees(math.acos(max(-1.0, min(1.0, waterline_arg))))),
+            (math.degrees(math.acos(max(-1.0, min(1.0, waterline_arg)))), theta_mp),
+            (theta_mp, data.thetaPT),
+        )
+        for phi1, phi2 in angle_pairs:
+            denominator = 1.0 - data.mu_roller * math.sin(math.radians((phi1 - phi2) / 2.0))
+            if denominator <= 1e-12:
+                issues.append("Roller-friction tension equation has a non-positive or near-zero denominator.")
+                break
+        return issues
+    except (ArithmeticError, ValueError):
+        issues.append("Derived pipelay geometry or load values are outside the valid numeric range.")
         return issues
 
-    theta_mp = math.degrees(math.asin(x_ratio))
-    xos = data.RS * math.sin(math.radians(theta_mp))
-    elob = data.ELPT + data.RB - math.sqrt(max(0.0, data.RB**2 - (data.RB * math.sin(math.radians(data.thetaPT)))**2))
-    elmp = elob - data.RB + math.sqrt(max(0.0, data.RB**2 - (data.LPT + data.RB * math.sin(math.radians(data.thetaPT)) - data.LMP)**2))
-    elos = elmp + data.RS - math.sqrt(max(0.0, data.RS**2 - xos**2))
-    waterline_arg = 1.0 - (elos - data.ELWL) / data.RS
-    if not -1.0 <= waterline_arg <= 1.0:
-        issues.append("Waterline/stinger geometry is impossible: arccos argument is outside [-1, 1].")
-
-    theta_s_arg = data.CL / (2.0 * data.RS)
-    theta_s = 2.0 * math.degrees(math.asin(theta_s_arg))
-    theta_lo = theta_mp + theta_s
-    if abs(1.0 - math.cos(math.radians(theta_lo))) < 1e-12:
-        issues.append("Lay-off geometry makes the tension equation denominator zero or near-zero.")
-
-    # Check the buoyancy state required by the legacy RTD = H/Wsub expression.
-    # Match the legacy solver's Pi=3.14 for guardrail boundary parity.
-    # This avoids tiny pre-flight/solver discrepancies at near-neutral buoyancy.
-    legacy_pi = 3.14
-    steel_area_mm2 = legacy_pi / 4.0 * (data.ODs**2 - (data.ODs - 2.0 * data.ts)**2)
-    fbe_area_mm2 = legacy_pi / 4.0 * ((data.ODs + 2.0 * data.tFBE)**2 - data.ODs**2)
-    conc_od = data.ODs + 2.0 * data.tFBE + 2.0 * data.tconc
-    conc_area_mm2 = legacy_pi / 4.0 * (conc_od**2 - (data.ODs + 2.0 * data.tFBE)**2)
-    mass_per_m = (
-        steel_area_mm2 / 1e6 * data.rho_s
-        + fbe_area_mm2 / 1e6 * data.rhoFBE
-        + conc_area_mm2 / 1e6 * data.rho_conc
-    )
-    displaced_mass_per_m = legacy_pi / 4.0 * (conc_od / 1000.0)**2 * data.rho_sea
-    submerged_mass_per_m = mass_per_m - displaced_mass_per_m
-    if submerged_mass_per_m <= 0:
-        issues.append("Pipe is neutrally buoyant or buoyant; legacy solver requires positive submerged weight.")
-    else:
-        # The legacy solver forms TLO and horizontal tension H before RTD = H/Wsub.
-        # Reject non-positive H here to prevent zero/negative lay-off radius downstream.
-        submerged_weight_per_m = submerged_mass_per_m * 9.81
-        layoff_denominator = 1.0 - math.cos(math.radians(theta_lo))
-        if abs(layoff_denominator) > 1e-12:
-            h_lo = data.RS * layoff_denominator - (elos - data.ELWL)
-            top_tension = submerged_weight_per_m * (data.d - h_lo) / layoff_denominator
-            horizontal_tension = top_tension - submerged_weight_per_m * (data.d - h_lo)
-            if not math.isfinite(horizontal_tension) or horizontal_tension <= 0:
-                issues.append("Lay-off horizontal tension H must be finite and positive; legacy RTD = H/Wsub must be positive.")
-
-    # T2() has a denominator 1 - mu*sin((phi1-phi2)/2); guard singular/non-positive cases.
-    angle_pairs: Iterable[tuple[float, float]] = (
-        (theta_lo, math.degrees(math.acos(max(-1.0, min(1.0, waterline_arg))))),
-        (math.degrees(math.acos(max(-1.0, min(1.0, waterline_arg)))), theta_mp),
-        (theta_mp, data.thetaPT),
-    )
-    for phi1, phi2 in angle_pairs:
-        denominator = 1.0 - data.mu_roller * math.sin(math.radians((phi1 - phi2) / 2.0))
-        if denominator <= 1e-12:
-            issues.append("Roller-friction tension equation has a non-positive or near-zero denominator.")
-            break
-    return issues
 
 
 def normalize_legacy_tension_kN(value: float) -> dict[str, float]:
