@@ -13,6 +13,10 @@ This pass reviews the static pipelay numerical path and the offshore structural 
 - `ocean_intella/offshore_platforms/fixed_leg_platform.ipynb`
 - `ocean_intella/offshore_platforms/monopod.ipynb`
 - `ocean_intella/offshore_platforms/three_legged_jackup_rig.ipynb`
+- `experiments/nonlinear_pipelay/malahy_pipelay_v3.ipynb`
+- `experiments/nonlinear_pipelay/malahy_pipelay_3D_v2.ipynb`
+- `experiments/davit_lift/davit_lift_v2.ipynb`
+- `experiments/tandem_lift/tandem_lift_loss_of_load_two_vessels.ipynb`
 
 Original solver and notebooks are preserved unchanged. Corrected copies are stored under `engineering_validation/reviewed_notebooks/`. Notebook outputs and execution counts are cleared in the reviewed copies to prevent stale output from being mistaken for results.
 
@@ -76,3 +80,15 @@ A separate `reviewed_notebooks/tandem_lift_two_vessels_reviewed.ipynb` rejects s
 
 ### Pipelay profile adapter parity
 The new isolated profile guardrail also uses the inherited `Pi=3.14` in its submerged-weight preflight to avoid a boundary mismatch with the unchanged solver. Its result adapter calls the legacy first output `tension_kN`; it does not silently reinterpret it as tonne-force. The existing `pipelay_guardrails.normalize_legacy_tension_kN` remains the explicit conversion path when tonne-force is needed. The isolated GA fitness helper is a regression-tested contract, not a modification of the inherited GA optimizer.
+
+
+### Malahy nonlinear pipelay 2-D and 3-D — reviewed copies
+The 2-D and 3-D finite-element notebooks use a time integrator that originally computed `nsteps = round(t_end/h)` and returned a shortened history after Newton failure without a machine-readable completion flag. This creates two demonstrable software risks: non-integral `t_end/h` can end before or after the requested horizon, and a failed solve can be mistaken for a complete run if a caller only consumes the returned arrays.
+
+Isolated reviewed copies now:
+- take a shortened final time step so the integration reaches the exact requested `t_end`;
+- validate positive finite step size and a damping ratio strictly between zero and one;
+- return `completed`, `failure_time`, and `failure_message` fields, rather than exposing a truncated history without explicit status;
+- preflight node coordinate shape/finiteness, pipe section geometry and positive stiffness/mass, support geometry, positive nominal lay tension, waterline/seabed ordering, and positive stress-free element lengths.
+
+These are software robustness controls. The finite-element equations, element force formulation, drag/inertia terms, contact law, and material model have not been re-derived or changed. Neither reviewed notebook has been executed; no 2-D/3-D parity, mesh convergence, time-step convergence, energy balance, or benchmark claim is made.
