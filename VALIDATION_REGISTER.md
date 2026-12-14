@@ -294,3 +294,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Solved the literal matrix characteristic equation `det(K(omega)-omega²M)=0` with the notebook's empirical soil-fit functions evaluated at the unknown frequency, restricted to their common positive domain.
 - Conditional roots: approximately 1.239996 and 2.591554 rad/s. The inherited frozen-coefficient second mode is approximately 2.7307 rad/s (about 5.10% higher).
 - Added an isolated normalized-residual/root-finding helper and regression tests. This does not prove that the empirical coefficients are intended as unknown-frequency functions or validate the matrix/coordinate physics. It is not wired into the notebook; inherited modal outputs remain unchanged.
+
+
+## PDE seabed penalty vector direction — candidate sign concern — 2026-12-15
+
+- Source-level coordinate evidence: initial catenary `z0=a(cosh(x/a)-1)` starts at `z=0` at touchdown and increases toward the vessel; gravity is `[0,0,-m_p g]`; the active penalty region is `z<d0/2`; the defined reaction vector is `-k0 e3`.
+- Under the apparent positive-up coordinate convention, the candidate contact vector points in the same direction as gravity rather than opposing it. This is not yet a confirmed sign defect because the weak-form boundary traction and residual sign convention remain unresolved.
+- The `f7` contact term is excluded from both static and dynamic residuals, so this vector currently has no effect on computed states. No sign was flipped and no contact force was activated.
