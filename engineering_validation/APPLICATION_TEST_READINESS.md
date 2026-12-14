@@ -224,3 +224,10 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - The ordinary documented reference case and its expected values remain unchanged.
 - This is benchmark-input/output robustness only. It does not extend the benchmark into roller tension, touchdown geometry, stress, or design acceptance, and it does not alter the inherited solver.
 - No notebook, numerical solver, GA, or Streamlit runtime was executed. Application status remains **NOT READY** pending the engineering/model-form dispositions listed above.
+
+## Static pipelay annulus-area precision hardening — 2026-12-15
+
+- The independent pipe/coating hand-check previously computed annulus areas by subtracting two squared diameters. For very thin walls/coatings on a comparatively large diameter, this can lose significant digits through cancellation.
+- Replaced those equivalent expressions with factored identities: steel `π t (D-t)`, FBE `π t (D+t)`, and concrete `π t (D_outer+t)`. The normal reference case remains covered by its existing expected-value regression.
+- Added a deliberately thin-wall/thin-coating regression that checks the small positive annulus areas remain representable instead of collapsing through subtraction cancellation.
+- This is a numerical-stability improvement to the isolated benchmark only. It does not modify the canonical solver or establish any design allowable/model validity. No notebook, solver, GA, or Streamlit runtime was executed. Application status remains **NOT READY**.
