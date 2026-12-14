@@ -198,7 +198,7 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
         self.assertIn("g_eta = T.G@eta", static)
         self.assertIn("# g_eta", static)
         self.assertIn("g_eta = T.G @ eta", dynamic)
-        self.assertIn("+ g_eta", dynamic)
+        self.assertIn("F_body = (\n                    g_eta", dynamic)
         warning = next(
             "".join(c.get("source", [])) for c in notebook["cells"]
             if c.get("cell_type") == "markdown" and c.get("id") == "pde-audit-warning"
