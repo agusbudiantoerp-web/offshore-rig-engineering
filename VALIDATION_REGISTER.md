@@ -355,3 +355,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - In the reviewed notebook, `fun7_1`/`fun7_2` exist, but only `fun7_2` is evaluated at node 0; interior entries are zero. Both static and dynamic residuals comment out the `+ f7` contribution. Contact is therefore excluded from both assembled residuals.
 - This is a confirmed implementation difference from the source weak form. Its engineering significance depends on whether the modeled configuration includes a finite contact interval. The source/domain/contact interpolation/sign/reference state must be resolved before any contact term is enabled.
 - Added `tests/test_pde_seabed_contact_assembly_source.py` to guard the current finding. It deliberately does not assert that exclusion is acceptable or alter solver behavior. No notebook execution or simulation was performed.
+
+
+## PDE inherited rotary inertia comparison — 2026-12-15
+
+- Added `compare_inherited_rotary_inertia()` to compare notebook `I1`/`I2` annular formulas against layer-resolved concentric material moments.
+- The formula structure is consistent with a homogeneous annular mass distribution, but inherited `mp` provenance remains unresolved. Coating, contents, and marine growth change radial mass distribution and therefore section rotary moments.
+- Added tests for bare-pipe comparison, multilayer moments, and invalid inputs. Diagnostic-only; no solver equations or notebook outputs changed.
