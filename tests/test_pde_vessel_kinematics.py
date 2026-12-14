@@ -39,7 +39,7 @@ class PdeVesselKinematicsTests(unittest.TestCase):
         self.assertIn("def dΠ(", source)
         self.assertIn("def body_frame_nu(", source)
         self.assertIn("Cθ @ Cφ @ Cψ", source)
-        self.assertIn("Πe(φ, θ, ψ) @ np.array([dφ, dθ, dψ])", source)
+        self.assertIn("Πe(phi, theta, psi) @ np.array([dphi, dtheta, dpsi])", source)
 
 
 if __name__ == "__main__":
