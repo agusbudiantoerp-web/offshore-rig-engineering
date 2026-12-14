@@ -31,3 +31,10 @@ A passing unit test is not equivalent to engineering validation or certification
 - Original inherited solver and notebooks: unchanged.
 
 The above CI tests verify guardrail logic and source patch presence. They do **not** close VR-003, VR-004, VR-005, VR-006, VR-007, VR-008, or VR-010. Independent engineering benchmarks, equation derivations, convergence studies, and qualified review remain required.
+
+## Additional static review — 2026-12-14
+
+- Monopod reviewed copy added with matching calculated-root substitution for mode-shape ratios, an explicit warning that stability is unverified, and symbolic eigenpair residual expressions. Not executed.
+- Static pipelay pre-flight buoyancy arithmetic aligned to legacy `Pi=3.14` to avoid pre-flight/solver boundary drift.
+- New regression tests added in `tests/test_deep_audit.py` for monopod review controls and legacy arithmetic parity.
+- No original Ocean Intella solver or notebook was modified.
