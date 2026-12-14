@@ -273,5 +273,25 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
         self.assertIn("F_body = (\n                # g_eta", static)
         self.assertIn("np.array([Fx_0, 0, 0, 0, 0, 0])", static)
 
+
+    def test_pde_dynamic_seabed_contact_is_assembled_but_excluded_from_acceleration_residual(self):
+        _, notebook = notebook_code(REVIEWED / "pde_pipe_v33c_reviewed.ipynb")
+        dynamic = next(
+            "".join(c.get("source", [])) for c in notebook["cells"]
+            if c.get("cell_type") == "code" and "def dynamic_func(" in "".join(c.get("source", []))
+        )
+        contact_assembly = dynamic.index("res_f7 = integrate.fixed_quad")
+        contact_storage = dynamic.index("f7.append(res_f7)", contact_assembly)
+        residual = dynamic.index("f_sum = -(")
+        self.assertLess(contact_assembly, contact_storage)
+        self.assertLess(contact_storage, residual)
+        residual_expression = dynamic[residual:dynamic.index("X_raw =", residual)]
+        self.assertNotIn("f7", residual_expression)
+        self.assertIn("# + f7", residual_expression)
+        self.assertTrue(all(
+            cell.get("execution_count") is None and not cell.get("outputs")
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        ))
+
 if __name__ == "__main__":
     unittest.main()
