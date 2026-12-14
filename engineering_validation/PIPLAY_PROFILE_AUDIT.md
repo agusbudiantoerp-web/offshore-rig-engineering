@@ -30,3 +30,12 @@ These checks are software/domain guardrails only. They do not establish that
 the inherited static pipelay equations, friction law, stress interaction,
 load path, or design assumptions are physically correct. No equation was
 changed and no engineering output has been recalculated or approved.
+
+
+## Direction-of-travel scope is not an explicit input
+
+The canonical legacy routine hard-codes the positive `mu_roller` contributions in three nested `T2` roller-arc evaluations and in the firing-line term `LFL*Wair*(sin(thetaPT) + mu_roller*cos(thetaPT))`. The nested recurrence denominator is `1 - mu_roller*sin((phi1-phi2)/2)`, so its numerical value also changes when the supplied angle order is reversed. The function accepts no sliding/travel-direction selector and the live `StaticAnInput` schema likewise exposes only a non-negative friction coefficient.
+
+The legacy solver's own output comment describes the top-tension calculation as the requirement to “recover pipe onboard”, while the live tool description presents the function generically as static analysis for offshore pipelay. This is evidence that the inherited friction signs may encode one operating direction, but it is not sufficient to prove which contact-face/friction convention is intended at every roller or that the equations are valid for deployment and recovery alike.
+
+**Disposition:** direction-of-travel applicability remains unresolved. Before presenting the tool as direction-independent, the model owner must supply a free-body derivation for the pipe on each curved segment, identify the positive tangent/normal directions and roller reaction, state the pipe sliding direction, and reconcile the firing-line friction term with the three `T2` recurrences. A reverse-direction case must be derived and independently benchmarked rather than implemented by simply negating `mu` without derivation. No inherited equation or UI input was changed.
