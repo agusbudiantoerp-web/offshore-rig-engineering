@@ -229,3 +229,12 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Added isolated diagnostic helper `engineering_validation/pde_vessel_generalized_mass.py`, regression tests in `tests/test_pde_vessel_generalized_mass.py`, and derivation note `engineering_validation/PDE_VESSEL_GENERALIZED_MASS_AUDIT.md`.
 - The helper is not wired into the inherited solver. No Euler threshold, coordinate representation, solver equation, or engineering result was changed. Whether actual operating roll angles approach the singularity remains unverified because notebooks are not being executed at this stage.
 - This closes an algebraic identity check only; coefficient provenance, reference frame, physical model validity, and design validation remain open.
+
+
+## PDE vessel Coriolis energy-identity audit — 2026-12-15
+
+- Re-derived the power identity for the inherited operator C(M,nu)=M (||nu|| L): for symmetric M, energy neutrality for all velocities requires M L + L.T M = 0.
+- The reviewed notebook's sparse L does not satisfy ordinary skew-symmetry, and the source-extracted regression test records nonzero quadratic power for a representative vessel velocity. The same generic helper is assigned to both rigid-body and added-mass Coriolis terms.
+- This is a confirmed energy-identity violation for the tested inherited operator/state and a high-priority model-form concern. It is not yet safe to replace: recover the exact cited Fossen MSS rig.m implementation, velocity ordering, body frame/reference origin, and rigid-body/added-mass momentum conventions first.
+- Do not merely antisymmetrize the sparse operator or substitute a generic textbook matrix. No solver or notebook equation changed; no engineering response was recomputed.
+- Latest prior CI for commit 9f08edd891ade4b6f47d5c34b3e3514862929f8f completed successfully: 104 tests passed. The new documentation-only Coriolis derivation and register update require their own branch-head CI confirmation.
