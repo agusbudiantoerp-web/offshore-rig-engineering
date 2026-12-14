@@ -23,6 +23,10 @@ class ReviewedGeneticAlgorithmTests(unittest.TestCase):
         self.assertIn('if not hasattr(creator, "FitnessMin"):', source)
         self.assertIn('if not hasattr(creator, "Individual"):', source)
         self.assertIn("incompatible objective weights", source)
+        self.assertIn("inherited GA search filters, not a verified design-code acceptance envelope", source)
+        self.assertIn("MIN_TOUCHDOWN_STRESS_RATIO = 0.3", source)
+        self.assertIn("MAX_TOUCHDOWN_STRESS_RATIO = 0.6", source)
+        self.assertIn("MAX_BARGE_STRESS_RATIO = 0.9", source)
 
     def test_reviewed_elitism_validates_hall_of_fame_before_evaluation(self):
         source = ELITISM_REVIEWED.read_text(encoding="utf-8")
@@ -39,7 +43,7 @@ class ReviewedGeneticAlgorithmTests(unittest.TestCase):
 
     def test_reviewed_ga_rejects_all_infeasible_hall_of_fame_candidate(self):
         source = REVIEWED.read_text(encoding="utf-8")
-        self.assertIn("if best.fitness.values[0] >= 1.0e12:", source)
+        self.assertIn("if best.fitness.values[0] >= INFEASIBLE_FITNESS:", source)
         self.assertIn("no feasible candidate", source)
 
 
