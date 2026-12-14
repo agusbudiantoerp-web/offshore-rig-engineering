@@ -54,3 +54,10 @@ Static inspection found that the inherited elitism helper dereferenced `halloffa
 
 
 The reviewed GA also makes DEAP `creator` registration idempotent and rejects incompatible existing creator classes. This avoids silently overwriting process-global class definitions on repeated module execution. The original optimizer remains unchanged.
+
+
+## Fractional pipelay tool schema and GA search-filter labelling
+
+The inherited Quacking Dolphin Pydantic schema declares most geometry/material fields as integers despite the solver and GA using fractional inputs (e.g. 323.9 mm OD, 14.2 mm wall, 0.5 mm FBE). An isolated Pydantic v2 schema now preserves real-valued inputs, rejects non-finite/unknown fields, and delegates cross-field geometry checks to the existing preflight. It is not wired into the production tool; the original schema remains unchanged pending integration review.
+
+The reviewed GA also names the inherited 0.3–0.6 touchdown and 0.9 barge ratio filters explicitly as legacy search bounds, not verified design-code allowables. The numerical search filter is preserved; no engineering acceptance claim is made.
