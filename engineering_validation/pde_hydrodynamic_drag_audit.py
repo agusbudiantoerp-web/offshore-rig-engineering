@@ -9,7 +9,9 @@ import numpy as np
 def anisotropic_drag_global(rotation_local_to_global, velocity_global, current_global, diameter, water_density, drag_coefficients_local):
     """Evaluate anisotropic quadratic drag in the pipe-local frame, then rotate globally.
 
-    Coefficient order is axial, local transverse 1, local transverse 2.
+    Coefficient order is axial, local transverse 1, local transverse 2. The
+    transverse quadratic term uses the magnitude of the two-component local
+    transverse velocity, matching the inherited Morison-style decomposition.
     Coefficient selection and full Morison-model validity are outside scope.
     """
     try:
@@ -41,7 +43,13 @@ def anisotropic_drag_global(rotation_local_to_global, velocity_global, current_g
         raise ValueError("rotation matrix must be proper with determinant +1")
     velocity_local = rotation.T @ (velocity - current)
     with np.errstate(over="ignore", invalid="ignore"):
-        drag_local = 0.5 * diameter * water_density * coefficients * np.abs(velocity_local) * velocity_local
+        transverse_speed = np.linalg.norm(velocity_local[1:])
+        drag_shape = np.array([
+            abs(velocity_local[0]) * velocity_local[0],
+            transverse_speed * velocity_local[1],
+            transverse_speed * velocity_local[2],
+        ])
+        drag_local = 0.5 * diameter * water_density * coefficients * drag_shape
         drag_global = rotation @ drag_local
     if not np.isfinite(drag_global).all():
         raise FloatingPointError("Derived hydrodynamic drag is outside the finite numeric range")
