@@ -204,7 +204,7 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
             if c.get("cell_type") == "markdown" and c.get("id") == "pde-audit-warning"
         )
         self.assertIn("only at node `j == 0`", warning)
-        self.assertIn("no distributed contact is represented", warning)
+        self.assertIn("This does not add distributed contact", warning)
         self.assertIn("not a coupled static vessel-plus-pipe hydrostatic equilibrium", warning)
         self.assertIn("dynamic vessel `eta` is zero at the initial dynamic state", warning)
         self.assertIn("negative of the static equilibrium residual", warning)
