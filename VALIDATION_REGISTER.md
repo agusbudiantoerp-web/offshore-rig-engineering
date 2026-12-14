@@ -103,3 +103,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Monopod: current eigenpairs are for a matrix assembled with soil stiffness frozen at 1.24 rad/s. The frequency-dependent eigenproblem is not solved self-consistently. No new eigen-solver was introduced without the underlying impedance derivation and coordinate definitions.
 - PDE pipelay: seabed contact `f7` is computed but excluded from both residuals; static vessel restoring `g_eta` is excluded while the dynamic equation includes it. These are confirmed code-path facts, but intended physical treatment remains unresolved; no force-balance term was toggled.
 - No notebooks, GA optimization or application were executed. These remain static-review findings, not engineering validation.
+
+## Fixed-leg wave-dispersion solver hardening — 2026-12-14
+
+- Confirmed the reviewed fixed-leg notebook used `fsolve(wavelength, 100)` twice and ignored convergence status and equation residual.
+- Replaced that reviewed-copy calculation with a bracketed Brent root for the equivalent linear dispersion relation `ω² = g k tanh(k d)`; the physical equation and inputs are unchanged.
+- Added finite/positive input validation, a root residual check, and regression tests for finite depth, deep-water limiting behavior, and invalid inputs.
+- Original notebook unchanged; reviewed notebook not executed. This verifies the numerical helper in automated tests only, not the offshore platform model or wave-load design.
