@@ -253,3 +253,13 @@ Added a source-level regression test that pins the distinction between contact e
 - The helper deliberately rejects partial internal filling because its eccentric fluid centroid and section inertia need a separate geometric treatment. It assumes concentric uniform layers and does not infer coating, contents, marine-growth, or added-mass coefficients.
 - Added regression coverage for the bare-pipe dimensional reference, layer accounting, physical-mass invariance to added-mass coefficients, separate gravity scaling, invalid domains, and numeric overflow.
 - This provides a transparent input schedule for future engineering review; it does not establish the actual pipe specification, validate hydrodynamic coefficients, or connect any new mass term to the PDE solver. The inherited `mp=125.90 kg/m` remains unchanged and its provenance remains unverified. Notebook remains unexecuted. **Application test status remains NOT READY.**
+
+
+### PDE inherited pipe-mass parameter compatibility check — 2026-12-15
+
+- The reviewed notebook declares `mp = 125.90 kg/m` with the comment “submerged pipe weight”, then uses the same scalar in translational inertia, rotary inertia, and gravitational loading.
+- An independent *illustrative bare-pipe* case using OD 0.762 m, ID 0.696 m, steel density 7,850 kg/m³, and seawater density 1,025 kg/m³ gives steel mass 593.2818 kg/m, displaced-water mass 467.4376 kg/m, and net submerged mass 125.8441 kg/m.
+- The inherited 125.90 kg/m is within 0.0445% of that illustrative net submerged mass, but is not close to the bare steel structural mass. This is a strong numerical compatibility clue that `mp` may represent net submerged mass, not evidence of the actual pipe schedule or parameter provenance.
+- Added `compare_inherited_mass_parameter()` to report candidate relative errors and flag the specific risk of a net submerged scalar being reused as inertial mass. Its output remains `REVIEW_REQUIRED`; it does not choose a correction or feed the solver.
+- If the inherited value is indeed net submerged mass, using it as translational and rotary inertia would conflate gravity/buoyancy with material inertia. The notebook's explicit `I1`/`I2` formulas also derive rotary inertia from this same `mp`. Resolve against certified pipe dimensions, steel/coating/contents schedule, displaced volume, rotary mass moments, and any hydrodynamic added-mass model before modifying equations.
+- No solver values/equations changed; notebook remains unexecuted. **Application remains NOT READY for manual testing.**
