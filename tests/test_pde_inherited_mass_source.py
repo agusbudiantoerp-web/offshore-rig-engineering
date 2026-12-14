@@ -14,7 +14,7 @@ NOTEBOOK = (
 
 def _code():
     notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-    return "\\n".join(
+    return "".join(
         "".join(cell.get("source", []))
         for cell in notebook["cells"]
         if cell.get("cell_type") == "code"
