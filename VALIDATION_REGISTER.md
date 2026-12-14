@@ -159,3 +159,9 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 
 - Extended `monopod_eigen_audit.py` with reconstruction of inherited `M` and `K` from primitive notebook inputs and added regression coverage for all matrix entries.
 - This checks parameter-to-matrix transcription plus the characteristic equation; it does not endorse the soil-fit equations, mass idealization, generalized coordinates, or non-symmetric cross terms.
+
+
+### PDE contact traction direction and quadrature flags — 2026-12-14
+
+- With notebook gravity `fe_g = -mp*g*e3`, the global `e3` axis is upward. For positive penetration, inherited `sigma()` returns `-k0*e3` (downward). This may be pipe-on-seabed traction rather than seabed reaction on pipe; body/action-reaction convention is unresolved, and the term remains omitted from active residuals. Do not flip or activate it without the weak-form derivation.
+- Nonlinear internal-force terms `fun2_1`/`fun2_2` use one-point Gauss quadrature while several other terms use two points. Accuracy is not established; quadrature-order convergence is required. No order changed.
