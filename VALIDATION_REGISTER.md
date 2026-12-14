@@ -301,3 +301,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Compared the reviewed notebook with Jensen et al. (2010), DOI 10.1016/j.oceaneng.2009.12.009, Section 2.6 and Fig. 1. The source uses a downward `e3) axis and defines `k=u·e3+d0/2), `r_e=k_s(k)e3).
 - The notebook uses positive z upward, so `e3_source=-e3_notebook). Its `k=-z+d0/2) and `sigma=-k0 e3_notebook) are coordinate-equivalent to the source penetration and resistance vector. The earlier apparent vector-direction mismatch is therefore **not a demonstrated sign defect**.
 - The dynamic residual's outer negative sign is consistent with the source's subtraction of `r_e), provided the remaining weak-form mapping is correct. The confirmed issue remains that `f7) is excluded from both static and dynamic residual assembly. No sign was flipped and no contact term was activated.
+
+
+## PDE seabed interaction source mapping — 2026-12-15
+
+- Recovered the governing reference used for the model form: Jensen et al. (2010), DOI 10.1016/j.oceaneng.2009.12.009. Eq. (31), Eq. (38), and energy Eqs. (70)/(74) define the seabed resistance, piecewise spring law and corresponding contact potential.
+- The notebook's scalar penalty coefficients match the source structure. The vertical coordinate is reversed relative to the paper's figure; after `e3_source=-e3_notebook), the notebook's penetration and resistance vector are coordinate-equivalent. No sign correction is warranted from the apparent vector direction alone.
+- The notebook still computes `f7` only at the lower boundary and excludes it from static and dynamic residual sums. The contact potential is therefore absent from the implemented discrete force/energy path. This is a model-form gap relative to the cited full contact model if that is the intended model; the correct discrete weak-form contribution and contact domain remain to be derived. No force term was activated.
