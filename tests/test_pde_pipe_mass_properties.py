@@ -3,6 +3,7 @@ import unittest
 
 from engineering_validation.pde_pipe_mass_properties import (
     compare_inherited_mass_parameter,
+    compare_inherited_rotary_inertia,
     decompose_pipe_mass_properties,
 )
 
@@ -92,6 +93,38 @@ class PdePipeMassPropertiesTests(unittest.TestCase):
         )
         self.assertTrue(audit["potential_net_mass_used_as_inertia_warning"])
         self.assertEqual(audit["status"], "REVIEW_REQUIRED")
+
+    def test_inherited_rotary_moments_are_compared_with_layer_resolved_moments(self):
+        props = self.base()
+        audit = compare_inherited_rotary_inertia(125.90, props)
+        self.assertAlmostEqual(
+            audit["polar_relative_error"],
+            1.0 - 125.90 / props["structural_mass_kg_m"],
+        )
+        self.assertAlmostEqual(
+            audit["diametral_relative_error"],
+            1.0 - 125.90 / props["structural_mass_kg_m"],
+        )
+        self.assertEqual(audit["status"], "REVIEW_REQUIRED")
+
+    def test_layered_rotary_moments_include_each_concentric_material_layer(self):
+        props = self.base(
+            coating_thickness_m=0.01, coating_density_kg_m3=2250.0,
+            contents_density_kg_m3=850.0, contents_fill_fraction=1.0,
+            marine_growth_thickness_m=0.005, marine_growth_density_kg_m3=1300.0,
+        )
+        audit = compare_inherited_rotary_inertia(125.90, props)
+        self.assertGreater(props["polar_mass_moment_kg_m"], 0.0)
+        self.assertGreater(props["diametral_mass_moment_kg_m"], 0.0)
+        self.assertGreater(audit["polar_relative_error"], 0.0)
+        self.assertGreater(audit["diametral_relative_error"], 0.0)
+
+    def test_rotary_comparison_rejects_invalid_mass_or_geometry(self):
+        props = self.base()
+        with self.assertRaises(ValueError):
+            compare_inherited_rotary_inertia(math.nan, props)
+        with self.assertRaises(ValueError):
+            compare_inherited_rotary_inertia(125.90, {**props, "outer_diameter_m": 0.5})
 
     def test_inherited_mass_comparison_rejects_invalid_tolerance(self):
         props = self.base()
