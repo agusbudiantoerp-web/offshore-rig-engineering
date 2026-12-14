@@ -1,5 +1,6 @@
 import math
 import unittest
+from pathlib import Path
 
 from engineering_validation.catenary_sagbend import catenary_sagbend_state
 
@@ -33,6 +34,13 @@ class CatenarySagbendTests(unittest.TestCase):
             with self.subTest(values=values):
                 with self.assertRaises(ValueError):
                     catenary_sagbend_state(*values)
+
+    def test_live_tool_retains_the_catenary_formula_under_reviewed_assumptions(self):
+        source_path = Path(__file__).parents[1] / "ocean_intella" / "quacking_dolphin" / "logic.py"
+        source = source_path.read_text(encoding="utf-8")
+        self.assertIn("TLO = Wsub * (d - hLO) / (1 - np.cos(np.deg2rad(thetaLO)))", source)
+        self.assertIn("H = TLO - Wsub * (d - hLO)", source)
+        self.assertIn("RTD = H / Wsub", source)
 
 
 if __name__ == "__main__":
