@@ -362,3 +362,11 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Added `compare_inherited_rotary_inertia()` to compare notebook `I1`/`I2` annular formulas against layer-resolved concentric material moments.
 - The formula structure is consistent with a homogeneous annular mass distribution, but inherited `mp` provenance remains unresolved. Coating, contents, and marine growth change radial mass distribution and therefore section rotary moments.
 - Added tests for bare-pipe comparison, multilayer moments, and invalid inputs. Diagnostic-only; no solver equations or notebook outputs changed.
+
+
+## PDE rotary mass-property diagnostic — CI checkpoint — 2026-12-15
+
+- Added layer-resolved comparison for the inherited `I1/I2` annular rotary-moment expressions, plus source guards for the inherited `mp`, gravity, and inertia assignments.
+- The first CI attempt found a syntax error caused by escaped newline characters in the geometry output mapping; corrected in commit `cc0c803849d2af1c62467fe43a54f285738a53fe`.
+- Final CI run [49424647474](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49424647474) passed **231 tests**. The reviewed notebook remains unexecuted and the diagnostic remains disconnected from the solver.
+- The actual certified pipe/material schedule, contents state, layer distribution, and added-mass coefficient provenance are still required. Application remains **NOT READY** for manual testing.
