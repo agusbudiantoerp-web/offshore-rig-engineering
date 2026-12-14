@@ -63,13 +63,13 @@ def validate_static_pipelay_inputs(data: StaticPipelayInputs) -> list[str]:
     if issues:
         return issues
 
-    positive = ("ODs", "Es", "SMYS", "rho_s", "rho_sea", "RB", "RS", "LFL")
+    positive = ("ODs", "Es", "SMYS", "rho_s", "rho_sea", "d", "RB", "RS", "LFL")
     for name in positive:
         if getattr(data, name) <= 0:
             issues.append(f"{name} must be greater than zero.")
     if data.ts <= 0 or data.ts >= data.ODs / 2:
         issues.append("ts must be greater than zero and less than half of ODs.")
-    for name in ("tFBE", "tconc", "d", "mu_roller"):
+    for name in ("tFBE", "tconc", "mu_roller"):
         if getattr(data, name) < 0:
             issues.append(f"{name} cannot be negative.")
     for thickness, density, label in (
@@ -118,8 +118,20 @@ def validate_static_pipelay_inputs(data: StaticPipelayInputs) -> list[str]:
         + conc_area_mm2 / 1e6 * data.rho_conc
     )
     displaced_mass_per_m = math.pi / 4.0 * (conc_od / 1000.0)**2 * data.rho_sea
-    if mass_per_m - displaced_mass_per_m <= 0:
+    submerged_mass_per_m = mass_per_m - displaced_mass_per_m
+    if submerged_mass_per_m <= 0:
         issues.append("Pipe is neutrally buoyant or buoyant; legacy solver requires positive submerged weight.")
+    else:
+        # The legacy solver forms TLO and horizontal tension H before RTD = H/Wsub.
+        # Reject non-positive H here to prevent zero/negative lay-off radius downstream.
+        submerged_weight_per_m = submerged_mass_per_m * 9.81
+        layoff_denominator = 1.0 - math.cos(math.radians(theta_lo))
+        if abs(layoff_denominator) > 1e-12:
+            h_lo = data.RS * layoff_denominator - (elos - data.ELWL)
+            top_tension = submerged_weight_per_m * (data.d - h_lo) / layoff_denominator
+            horizontal_tension = top_tension - submerged_weight_per_m * (data.d - h_lo)
+            if not math.isfinite(horizontal_tension) or horizontal_tension <= 0:
+                issues.append("Lay-off horizontal tension H must be finite and positive; legacy RTD = H/Wsub must be positive.")
 
     # T2() has a denominator 1 - mu*sin((phi1-phi2)/2); guard singular/non-positive cases.
     angle_pairs: Iterable[tuple[float, float]] = (
