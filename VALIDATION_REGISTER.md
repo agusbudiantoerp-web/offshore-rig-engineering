@@ -213,3 +213,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 
 - The `fun2_1`/`fun2_2` integrands are affine in natural coordinate `xi` because only the explicit `(1±xi)` factor varies; `ne` and `me` are evaluated independently of `xi`. One-point Gauss-Legendre is exact for this implemented affine integrand.
 - Downgrade the specific one-point quadrature concern for these internal-force terms. Midpoint strain/curvature modeling and other nonlinear quadrature terms remain separate review items. No code changed.
+
+
+### PDE vessel Euler kinematics audit — 2026-12-14
+
+- Verified by independent finite differences that the notebook's `Πe qdot` is spatial angular velocity for `R=Ry(theta)Rx(phi)Rz(psi)`; `R.T @ Πe qdot` is the corresponding body angular velocity used in `body_frame_nu` and the vessel Jacobian.
+- The notebook's `dΠ` matches the analytic directional derivative of `Πe`. Rotation matrix is orthogonal with determinant +1 for representative nonsingular and general angle samples.
+- Added `engineering_validation/pde_vessel_kinematics.py` and regression tests. This supports internal algebraic consistency, not external frame/reference-point provenance. No solver equations changed.
