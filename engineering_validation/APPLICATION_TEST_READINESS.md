@@ -203,3 +203,15 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - This is diagnostic numerical hardening only, not validation of the pipelay solver or its physical assumptions. No notebook, solver, GA optimization, or Streamlit runtime was executed.
 - Changes are isolated on `audit/engineering-hardening`; PR #1 remains draft/unmerged and `main` is untouched.
 - **Application test status remains NOT READY FOR USER APPLICATION TESTING** pending the model-form/acceptance blockers and final-head CI plus controlled preview smoke test.
+
+
+## Pipelay preflight numeric-domain hardening and exact-head CI — 2026-12-15
+
+- Hardened `engineering_validation/pipelay_guardrails.py` against finite-but-extreme inputs that overflow during derived geometry or pipe mass/buoyancy calculations. The preflight now rejects arithmetic/domain failures with a controlled validation issue rather than allowing an unhandled overflow to reach the canonical solver.
+- `_finite` also handles integer-to-float overflow explicitly.
+- Added regression tests for extreme finite geometry and an integer too large to convert to a finite float.
+- Exact code/test branch head: `726a49b5a9fbb5ebc04cd2c0af1f0b89bb4b85aa`.
+- GitHub Actions run [49413963010](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49413963010) completed successfully; the job log confirms **183 tests passed**.
+- Added an equation-review note that decomposes the inherited finite-friction roller recurrence into its incoming-tension, arc-weight, friction-numerator, and angle-order-dependent denominator terms. Its zero-friction limit agrees with the independently checked frictionless arc increment, but that limiting identity does not establish the finite-friction contact law. The free-body derivation, normal reaction, sliding direction, and discretization remain unresolved; no solver equation was changed.
+- The documentation update itself creates a newer branch head and therefore requires its own exact-head CI verification.
+- No inherited solver or notebook was executed; no Streamlit runtime or manual application test was performed. **Application test status remains NOT READY.**
