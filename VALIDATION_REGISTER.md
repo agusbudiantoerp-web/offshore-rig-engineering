@@ -146,3 +146,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - The inherited matrix gives `lambda≈1.53758996` and `7.45669121 s⁻²`, i.e. `omega≈1.2400` and `2.7307 rad/s`, consistent with the notebook's displayed values.
 - Off-diagonal terms remain mismatched by approximately `0.5962%`. This is not silently symmetrized; coordinate/energy derivation remains open.
 - PDE vessel reference vectors are interpreted in two stages: initial catenary geometry and its zero lateral/yaw/roll plus `theta0` profile define the static reference; the solved static equilibrium `root_.x` defines the dynamic perturbation reference. The dynamic `eta` subtraction is therefore an equilibrium-relative increment, not by itself a demonstrated bug. The static vessel `g_eta` is computed but commented out of the static force vector, so its reference expression does not enter the active static residual.
+
+
+### PDE staged reference / initial acceleration — 2026-12-14
+
+- Static initial geometry is the catenary profile; the converged static state `root_.x` is then reused as the dynamic initial state with zero velocities.
+- Dynamic vessel `eta` is measured from `root_.x`, so it is zero at the initial dynamic instant. With `t=0`, zero velocity, zero environmental force, and seabed reaction omitted from both residuals, the dynamic acceleration RHS is algebraically the negative of the static residual under the same force transformations.
+- Clarified this conditional identity in the reviewed notebook and source-level regression test. It is not numerical validation and does not close the seabed-contact or residual-tolerance issues.
