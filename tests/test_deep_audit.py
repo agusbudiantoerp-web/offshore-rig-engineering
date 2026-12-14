@@ -19,9 +19,12 @@ class DeepAuditRegressionTests(unittest.TestCase):
             for cell in notebook["cells"] if cell.get("cell_type") == "markdown"
         )
         self.assertIn("Stability is NOT established", markdown)
-        self.assertIn("subs(omega_squad, solutions[0])", code)
-        self.assertIn("subs(omega_squad, solutions[1])", code)
+        self.assertIn("eigenvalue_roots = solve", code)
+        self.assertIn("subs(omega_squad, eigenvalue_roots[0])", code)
+        self.assertIn("subs(omega_squad, eigenvalue_roots[1])", code)
+        self.assertIn("mode_equations =", code)
         self.assertIn("eigenpair_residuals", code)
+        self.assertIn("(K - eigenvalue_roots[i] * M)", code)
         self.assertTrue(all(cell.get("execution_count") is None for cell in notebook["cells"] if cell.get("cell_type") == "code"))
         self.assertTrue(all(not cell.get("outputs") for cell in notebook["cells"] if cell.get("cell_type") == "code"))
 
