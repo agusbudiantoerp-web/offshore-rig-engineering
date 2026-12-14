@@ -52,3 +52,12 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Latest CI evidence: **28 standard-library regression tests passed** on tested head `33461a8967b0aa402d28179c0c851f0232589458` ([workflow run](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49272427625)).
 - The reviewed notebooks have not been executed. These are source/guardrail tests only; no numerical solver, finite-element result, load case, stress result, or offshore design has been independently validated.
 - Original Ocean Intella source notebooks and solver modules remain unchanged. All reviewed copies and audit controls remain isolated on `audit/engineering-hardening`.
+
+
+## Latest expanded suite — 2026-12-14
+
+- Added A&R continuation step-cap tests, OTEC exact-time/final-interval tests, PDE static/dynamic completion guards, and syntax parsing of all reviewed notebook code cells.
+- Latest CI: **32 regression tests passed** ([run 49273228643](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49273228643)).
+- Latest reviewed-copy coverage includes fixed-leg, jack-up, monopod, davit, tandem two-vessel, Malahy nonlinear pipelay 2-D/3-D, A&R, OTEC, and PDE pipe.
+- The PDE seabed-contact `f7` term and static/dynamic `g_eta` mismatch are explicitly unresolved; they were not modified.
+- This suite verifies source invariants, notebook Python syntax, and preflight/control behavior. It does not execute notebooks, run numerical solver cases, verify physical equations, or establish design acceptance.
