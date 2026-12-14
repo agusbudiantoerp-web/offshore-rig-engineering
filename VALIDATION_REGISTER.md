@@ -124,3 +124,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - Regression tests extract the nested legacy `T2` function from the unchanged solver and compare its `mu=0` limit against the independent integral for multiple arc-angle intervals.
 - This is a bounded limiting-case check only. It does not validate finite-friction sign, the recurrence denominator, roller normal reaction, or local air/submerged line-load selection.
 - Latest code/test CI: [56 regression tests passed](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49284628512). No notebook or application was run.
+
+
+## Monopod frequency-sensitivity diagnostic — 2026-12-14
+
+- Quantified inherited soil-fit factors at the two displayed frequencies: sliding changes from 0.960568 to 0.913186 (-4.9327%); rocking changes from 0.830120 to 0.625990 (-24.5904%) between 1.24 and 2.73 rad/s.
+- Added a non-invasive helper, reviewed-notebook diagnostic cell, and regression tests. No stiffness matrix, eigenvalue, mode shape, or engineering result is modified.
+- This quantifies sensitivity only; the intended fixed-frequency approximation and physical impedance formulation remain unresolved pending source derivation.
