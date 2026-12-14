@@ -1,3 +1,5 @@
 # Minimal development/test tooling for the new validation layer.
 # Legacy numerical modules have additional dependencies; see ENGINEERING_AUDIT.md.
 numpy>=1.26
+# Required to import and exercise the isolated reviewed DEAP elitism helper.
+deap>=1.4.3
