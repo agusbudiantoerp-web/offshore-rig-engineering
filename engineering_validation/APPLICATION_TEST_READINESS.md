@@ -37,7 +37,8 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 
 ## Latest verified static CI checkpoint — 2026-12-15
 
-- Branch head: `b82ddf9a1df2a578dded2518229d2f1313da5345`
-- Unit/guardrail tests: **151 passed** ([GitHub Actions run 49402495697](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49402495697)).
+- Branch head at this checkpoint: `e82af96ecc9c5bd14cb54c1e47cf80d5290ec6f3`
+- Unit/guardrail tests: **152 passed** ([GitHub Actions run 49403261396](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49403261396)).
+- The Streamlit API-key configuration contained a duplicated Streamlit Secrets fallback block. The redundant second block was removed without changing configuration precedence or solver behavior, and a regression test now requires exactly one Secrets fallback.
 - This checkpoint validates helper-level tests and source guards only. It does not execute the Streamlit application or any engineering notebook, and does not close the numerical/model-scope blockers above.
 - Application test status remains **NOT READY**.
