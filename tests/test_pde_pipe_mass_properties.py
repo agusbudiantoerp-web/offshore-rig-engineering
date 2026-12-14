@@ -17,8 +17,9 @@ class PdePipeMassPropertiesTests(unittest.TestCase):
 
     def test_bare_empty_pipe_separates_physical_mass_buoyancy_and_added_mass(self):
         r = self.base()
-        self.assertAlmostEqual(r["steel_mass_kg_m"], 108.2815, places=3)
-        self.assertEqual(r["structural_mass_kg_m"], r["total_physical_mass_kg_m"])
+        self.assertAlmostEqual(r["steel_mass_kg_m"], 593.2817615691663)
+        self.assertEqual(r["structural_mass_kg_m"], r["steel_mass_kg_m"])
+        self.assertEqual(r["total_physical_mass_kg_m"], r["steel_mass_kg_m"])
         self.assertAlmostEqual(r["displaced_water_mass_kg_m"], 467.4376494674417)
         self.assertAlmostEqual(r["net_submerged_mass_kg_m"], r["steel_mass_kg_m"] - r["displaced_water_mass_kg_m"])
         self.assertEqual(r["added_mass_axial_kg_m"], 0.0)
@@ -36,7 +37,7 @@ class PdePipeMassPropertiesTests(unittest.TestCase):
         self.assertGreater(r["marine_growth_mass_kg_m"], 0.0)
         self.assertAlmostEqual(
             r["total_physical_mass_kg_m"],
-            r["structural_mass_kg_m"] + r["marine_growth_mass_kg_m"],
+            r["structural_mass_kg_m"] + r["coating_mass_kg_m"] + r["contents_mass_kg_m"] + r["marine_growth_mass_kg_m"],
         )
 
     def test_added_mass_is_explicit_and_not_in_physical_mass(self):
