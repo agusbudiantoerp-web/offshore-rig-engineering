@@ -1,0 +1,39 @@
+import math
+import unittest
+
+from engineering_validation.catenary_sagbend import catenary_sagbend_state
+
+
+class CatenarySagbendTests(unittest.TestCase):
+    def test_force_and_geometry_identities(self):
+        w, dz, theta = 944.0, 110.0, math.radians(35.0)
+        state = catenary_sagbend_state(w, dz, theta)
+        h = state["horizontal_tension"]
+        tension = state["layoff_tension"]
+        a = state["touchdown_radius"]
+        self.assertAlmostEqual(h, w * a, places=10)
+        self.assertAlmostEqual(tension * math.cos(theta), h, places=10)
+        self.assertAlmostEqual(w * dz, tension * (1.0 - math.cos(theta)), places=9)
+        self.assertAlmostEqual(dz, a * (1.0 / math.cos(theta) - 1.0), places=10)
+        self.assertAlmostEqual(state["horizontal_offset"], a * math.asinh(math.tan(theta)), places=10)
+        self.assertAlmostEqual(state["arc_length"], a * math.tan(theta), places=10)
+
+    def test_equivalent_to_legacy_layoff_formula_under_stated_assumptions(self):
+        w, dz, theta = 1200.0, 85.0, math.radians(28.0)
+        state = catenary_sagbend_state(w, dz, theta)
+        legacy_tension = w * dz / (1.0 - math.cos(theta))
+        legacy_horizontal = legacy_tension - w * dz
+        self.assertAlmostEqual(state["layoff_tension"], legacy_tension, places=9)
+        self.assertAlmostEqual(state["horizontal_tension"], legacy_horizontal, places=9)
+        self.assertAlmostEqual(state["touchdown_radius"], legacy_horizontal / w, places=9)
+
+    def test_rejects_invalid_or_nonphysical_inputs(self):
+        for values in ((0, 1, .2), (1, 0, .2), (1, 1, 0), (1, 1, math.pi / 2),
+                       (1, 1, math.nan), (math.inf, 1, .2)):
+            with self.subTest(values=values):
+                with self.assertRaises(ValueError):
+                    catenary_sagbend_state(*values)
+
+
+if __name__ == "__main__":
+    unittest.main()
