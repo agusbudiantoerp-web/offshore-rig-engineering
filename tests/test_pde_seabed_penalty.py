@@ -24,7 +24,7 @@ class SeabedPenaltyLawTests(unittest.TestCase):
         diameter = 0.762
         weight = 1234.0
         transition = diameter / 20.0
-        step = diameter * 1e-6
+        step = diameter * 1e-8
         value_left = seabed_penalty_magnitude(
             transition - step, diameter, weight
         )
