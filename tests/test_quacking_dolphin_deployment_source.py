@@ -33,6 +33,19 @@ class QuackingDolphinDeploymentSourceTests(unittest.TestCase):
         self.assertIn("ocean_intella/quacking_dolphin/app.py", readme)
         self.assertIn("OPENAI_API_KEY", readme)
 
+    def test_live_tool_schema_preserves_fractional_numeric_inputs(self):
+        source = (APP_DIR / "logic.py").read_text(encoding="utf-8")
+        self.assertNotIn(": int = Field", source)
+        self.assertGreaterEqual(source.count(": float = Field"), 20)
+        self.assertIn('allow_inf_nan=False', source)
+
+    def test_live_tool_runs_shared_preflight_before_solver_equations(self):
+        source = (APP_DIR / "logic.py").read_text(encoding="utf-8")
+        preflight = source.index("validate_static_pipelay_inputs(preflight_inputs)")
+        first_equation = source.index("Pi = 3.14")
+        self.assertLess(preflight, first_equation)
+        self.assertIn("StaticPipelayInputs", source)
+
 
 if __name__ == "__main__":
     unittest.main()
