@@ -131,7 +131,7 @@ def decompose_pipe_mass_properties(
         raise ValueError("derived pipe mass properties exceed finite numeric range")
 
     return {
-        "steel_mass_kg_m": m_steel,
+        "outer_diameter_m": od,\n        "inner_diameter_m": id_,\n        "steel_mass_kg_m": m_steel,
         "coating_mass_kg_m": m_coating,
         "contents_mass_kg_m": m_contents,
         "marine_growth_mass_kg_m": m_growth,
@@ -148,6 +148,57 @@ def decompose_pipe_mass_properties(
         "added_mass_transverse_kg_m": added_mass_transverse,
         "added_mass_is_separate": "true",
         "scope": "concentric uniform layers; empty or fully filled contents; diagnostic only",
+    }
+
+
+
+def compare_inherited_rotary_inertia(
+    mp_kg_m: float,
+    properties: dict[str, float | str],
+) -> dict[str, float | str | bool]:
+    """Compare inherited annular I1/I2 expressions with layer-resolved moments.
+
+    The notebook's expressions are I1=0.5*mp*(ro²+ri²) and
+    I2=0.25*mp*(ro²+ri²). They are the polar/diametral moments for a
+    homogeneous annular line-mass distribution. This diagnostic compares
+    those expressions with the concentric layer-resolved moments supplied by
+    decompose_pipe_mass_properties; it does not select a solver mass model.
+    """
+    try:
+        mp = float(mp_kg_m)
+        od = float(properties["outer_diameter_m"])
+        id_ = float(properties["inner_diameter_m"])
+        physical_polar = float(properties["polar_mass_moment_kg_m"])
+        physical_diametral = float(properties["diametral_mass_moment_kg_m"])
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("mp and properties must contain finite mass and section-moment data") from exc
+    values = (mp, od, id_, physical_polar, physical_diametral)
+    if not all(math.isfinite(x) for x in values):
+        raise ValueError("mp and rotary mass-property inputs must be finite")
+    if mp <= 0.0 or not (od > id_ > 0.0):
+        raise ValueError("mp must be positive and diameters must satisfy outer > inner > 0")
+    if physical_polar <= 0.0 or physical_diametral <= 0.0:
+        raise ValueError("layer-resolved rotary mass moments must be positive")
+
+    radius_sum_sq = (od / 2.0) ** 2 + (id_ / 2.0) ** 2
+    inherited_i1 = 0.5 * mp * radius_sum_sq
+    inherited_i2 = 0.25 * mp * radius_sum_sq
+    if not all(math.isfinite(x) for x in (radius_sum_sq, inherited_i1, inherited_i2)):
+        raise ValueError("inherited rotary inertia expressions exceed finite numeric range")
+
+    polar_error = abs(inherited_i1 - physical_polar) / physical_polar
+    diametral_error = abs(inherited_i2 - physical_diametral) / physical_diametral
+    if not math.isfinite(polar_error) or not math.isfinite(diametral_error):
+        raise ValueError("rotary inertia comparison exceeds finite numeric range")
+    return {
+        "inherited_I1_polar_kg_m": inherited_i1,
+        "inherited_I2_diametral_kg_m": inherited_i2,
+        "layer_resolved_polar_kg_m": physical_polar,
+        "layer_resolved_diametral_kg_m": physical_diametral,
+        "polar_relative_error": polar_error,
+        "diametral_relative_error": diametral_error,
+        "status": "REVIEW_REQUIRED",
+        "interpretation": "inherited annular moments compared with supplied concentric layer schedule; not solver approval",
     }
 
 
