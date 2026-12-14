@@ -59,3 +59,14 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - Verified GitHub Actions push run for that exact branch head: [run 49404064920](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49404064920), conclusion **success**. The run corresponds to the same 157-test validation suite.
 - This confirms the final recorded branch head is green for static/unit validation. It does not close the numerical/model-form blockers or authorize manual application testing.
 - **Application test status remains NOT READY.** Do not launch a Streamlit preview smoke test until the engineering blockers above have documented dispositions and the remaining acceptance criteria are independently supported.
+
+
+## Live pipelay tool consolidation — 2026-12-15
+
+- Removed the duplicated static pipelay equation implementation from the Quacking Dolphin agent tool.
+- The live tool now delegates to `engineering_validation.static_pipelay_adapter.run_validated_static_pipelay`, which performs shared preflight and calls the canonical inherited solver.
+- The tool result now exposes top tension in both kN and explicitly labelled tonne-force, and carries the adapter's preliminary-only assessment status.
+- Source guards were aligned to verify the canonical solver's catenary/stress equations and the live adapter integration.
+- No engineering equation in the canonical solver was changed; no notebook or Streamlit runtime was executed.
+- CI is being re-run against the updated branch head. This integration does not close the outstanding finite-friction, stress/pressure, PDE model-scope, or equilibrium-residual blockers.
+- Application test status remains **NOT READY**.
