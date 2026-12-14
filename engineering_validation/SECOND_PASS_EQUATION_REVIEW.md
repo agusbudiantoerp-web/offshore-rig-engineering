@@ -415,3 +415,17 @@ A source-backed coordinate reconciliation resolves the apparent direction concer
 The vector is therefore **not evidence of a sign error**; the apparent mismatch came from comparing formulas written in opposite vertical-axis conventions. The source PDE places `-r_e` in the external-force resultant. The notebook's dynamic acceleration assembly has an outer negative sign and adds the candidate `f7` inside the parenthesized force sum, which is algebraically consistent with subtracting this resistance vector if the rest of the weak-form mapping is as transcribed.
 
 The remaining confirmed implementation issue is that `f7` is currently commented out of both static and dynamic residual assembly. Whether that omission is intentional still requires a complete weak-form and boundary-condition audit. No sign was flipped and no contact term was activated.
+
+
+## 31. PDE seabed interaction — governing-source mapping and residual omission
+
+The source paper (Jensen et al., 2010, DOI 10.1016/j.oceaneng.2009.12.009) provides a direct model-form reference for the notebook's seabed penalty:
+- Eq. (31) places the seabed resistance `r_e` in the external resultant as `-r_e`.
+- Section 2.6 / Eq. (38) defines `r_e=k_s(k)e_3`, with penetration `k=u^T e_3+d_0/2) and a piecewise C1 nonlinear spring.
+- The energy expression in Eq. (70) includes the contact potential `∫_0^k k_s(x) dx`; Eq. (74) includes its rate `r_e·u_dot`.
+
+The reviewed notebook's scalar law has the same piecewise structure and coefficients. Its vertical coordinate is reversed relative to the paper's Fig. 1: the source frame's `e_3) is downward, while the notebook's z is positive upward. Under `e3_source=-e3_notebook`, the notebook's `k=-z+d0/2` and `sigma=-k0 e3_notebook` map to the source's `k=u·e3_source+d0/2` and `r_e=k_s e3_source`. This resolves the apparent sign discrepancy.
+
+However, the notebook computes `f7` only at the lower boundary node, sets it to zero at all other nodes, and comments it out of both static and dynamic residual assembly. The corresponding contact potential is therefore also absent from the implemented discrete residual/energy path. This is a confirmed code fact and a model-form gap relative to the cited source formulation **if** the reviewed notebook is intended to implement that full seabed-contact model.
+
+No force was inserted. To determine the correct discrete implementation, derive the weak-form boundary/contact contribution for the notebook's chosen contact domain, decide whether contact is a point boundary reaction or a distributed per-length interaction, and verify action/reaction plus energy consistency before enabling any term.
