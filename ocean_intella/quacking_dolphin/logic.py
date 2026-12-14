@@ -2,7 +2,26 @@ import langchain_openai
 from pydantic import BaseModel, Field
 from langchain_core.tools import tool
 from typing import Union, Dict
-from config import OPENAI_API_KEY
+import os
+
+# Keep local config.py support, but also allow secure deployment configuration
+# through an environment variable or Streamlit Community Cloud secrets.
+try:
+    from config import OPENAI_API_KEY
+except ImportError:
+    OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
+    if not OPENAI_API_KEY:
+        try:
+            import streamlit as st
+            OPENAI_API_KEY = st.secrets.get("OPENAI_API_KEY")
+        except Exception:
+            OPENAI_API_KEY = None
+
+if not OPENAI_API_KEY:
+    raise RuntimeError(
+        "OPENAI_API_KEY is not configured. Set it in the deployment secrets "
+        "or as an environment variable; do not commit API keys to Git."
+    )
 from langchain_core.messages import HumanMessage
 import numpy as np
 
