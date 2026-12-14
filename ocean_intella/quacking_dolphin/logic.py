@@ -21,13 +21,6 @@ if not OPENAI_API_KEY:
         OPENAI_API_KEY = None
 
 if not OPENAI_API_KEY:
-        try:
-            import streamlit as st
-            OPENAI_API_KEY = st.secrets.get("OPENAI_API_KEY")
-        except Exception:
-            OPENAI_API_KEY = None
-
-if not OPENAI_API_KEY:
     raise RuntimeError(
         "OPENAI_API_KEY is not configured. Set it in the deployment secrets "
         "or as an environment variable; do not commit API keys to Git."
