@@ -238,3 +238,12 @@ Unit tests, AST/source checks and helper-level analytical identities are not app
 - It now rejects non-finite raw and normalized L2/L-infinity norm results with explicit numeric-range errors instead of returning metrics containing infinity.
 - Added regressions for raw L2 overflow and normalized L2 overflow even when each individual component remains finite.
 - No physical residual scales, tolerances, solver wiring, or acceptance criteria were invented. Without source-approved characteristic scales and a justified tolerance, status remains REVIEW_REQUIRED. No PDE notebook or solver was executed; application remains NOT READY.
+
+
+## PDE seabed-contact coordinate convention — disposition update
+
+- Compared the reviewed notebook with Jensen et al. (2010), DOI 10.1016/j.oceaneng.2009.12.009, including the paper's reference frame, Eqs. 33 and 38, and Eq. 70.
+- The notebook's vertical coordinate uses the opposite basis to the paper's positive vertical basis. Under `e3_paper = -e3_notebook`, its `k = -z + d0/2`, negative-z submerged restoring load, and negative-z contact reaction are sign-consistent with the paper's corresponding expressions. This resolves the apparent sign reversal only; the interpretation of `mp` as effective submerged mass per length should still be checked against upstream input construction.
+- **Still open:** `f7` is only evaluated at the lower node and its contribution is excluded from both static and dynamic residuals. The source paper's seabed potential is integrated over the pipe domain. A finite laid/contacting length therefore needs distributed contact assembly; a suspended-span-only simplification needs an explicit model-scope statement and justification.
+- No contact term was activated, no force equation or notebook was changed, and no notebook/runtime simulation was run.
+- Application test status remains **NOT READY**.
