@@ -65,3 +65,8 @@ All reviewed notebooks are separate copies under `engineering_validation/reviewe
 
 
 | OI-023 | High | Single-vessel tandem-lift notebook | Coupled/post-release integration and radiation-fit results were consumed without mandatory convergence/finiteness checks; the passivity diagnostic used a min/max ratio that does not establish non-negative damping. | Reviewed copy checks solver success/final time/finiteness, requires finite successful radiation fits, and reports sampled-frequency non-negativity separately. Not executed; continuous-frequency passivity remains unproven. |
+
+
+## Coverage checkpoint
+
+The repository tree contains 13 inherited offshore-engineering notebooks. A separate reviewed copy now exists for each of them under `engineering_validation/reviewed_notebooks/`. The original notebooks and numerical solver source remain unchanged. This completes the first-pass static inventory, not the engineering validation programme.
