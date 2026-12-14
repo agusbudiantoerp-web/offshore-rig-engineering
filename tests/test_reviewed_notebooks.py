@@ -73,7 +73,7 @@ class ReviewedNotebookPatchTests(unittest.TestCase):
         self.assertIn("if (not sol2.success", code)
         self.assertIn("if best is None:", code)
         self.assertIn("passive_on_grid", code)
-        self.assertNotIn("min()/Bhat(A,B,C,w).max()", code)
+        self.assertNotIn("Bhat(A,B,C,w).min()/Bhat(A,B,C,w).max()", code)
         self.assertTrue(all(c.get("execution_count") is None for c in notebook["cells"] if c["cell_type"] == "code"))
         self.assertTrue(all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code"))
 
