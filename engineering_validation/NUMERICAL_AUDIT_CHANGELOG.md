@@ -65,3 +65,7 @@ The reviewed GA also names the inherited 0.3–0.6 touchdown and 0.9 barge ratio
 ## Fixed-leg wave-dispersion root-finding improvement
 
 The reviewed fixed-leg notebook's repeated `fsolve` calls for wavelength used a fixed initial guess and discarded convergence information. The reviewed copy now calls an isolated bracketed Brent solver for the mathematically equivalent finite-depth dispersion equation `ω² = g k tanh(k d)`. Input and residual checks plus finite-depth/deep-water regression tests were added. The inherited physical relation and parameter values are preserved; original notebook untouched and no notebook was executed.
+
+## Davit lift nonlinear-solver output guards
+
+Static inspection of the reviewed davit notebook found that `fsolve` convergence status and `solve_bvp` status were checked, but the returned parameters, residual vectors, BVP mesh/state/parameters and interval residual estimates were not explicitly checked for finiteness. The reviewed copy now rejects non-finite outputs after both `fsolve` formulations and after each BVP solve. The checks do not impose a new engineering tolerance, change initial guesses, modify equations, or alter finite converged solutions. Regression coverage verifies that the guard clauses remain present and that the reviewed notebook remains unexecuted with cleared outputs.
