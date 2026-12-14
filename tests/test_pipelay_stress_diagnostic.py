@@ -30,6 +30,17 @@ class PipelayStressDiagnosticTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             max_bending_surface_von_mises(0.0, 0.0, float("inf"))
 
+    def test_rejects_equivalent_stress_overflow(self):
+        with self.assertRaises(ValueError):
+            plane_stress_von_mises(1e308, 0.0)
+        with self.assertRaises(ValueError):
+            max_bending_surface_von_mises(1e308, 1e308, 0.0)
+
+    def test_large_finite_stress_without_overflow_is_preserved(self):
+        value = plane_stress_von_mises(1e150, 0.0)
+        self.assertTrue(math.isfinite(value))
+        self.assertAlmostEqual(value / 1e150, 1.0)
+
     def test_canonical_solver_uses_the_zero_shear_plane_stress_interaction(self):
         source = (Path(__file__).parents[1] / "ocean_intella" / "pipelay_profile_optimization" / "static_pipelay.py").read_text(encoding="utf-8")
         self.assertIn("sigmaTDlt**2+(sigmaTDh/1000000)**2-(sigmaTDh/1000000)*sigmaTDlt", source)
