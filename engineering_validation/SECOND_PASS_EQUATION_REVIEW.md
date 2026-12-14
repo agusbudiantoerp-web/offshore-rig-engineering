@@ -377,3 +377,17 @@ Disposition:
 - The independent zero-friction quadrature benchmark remains valid only for the `mu=0` limit.
 - The finite-friction formula remains **not verified** until a free-body derivation is produced for the exact assumed arc geometry, distributed-load direction, normal reaction, sliding direction and roller-contact state, followed by a numerical benchmark against that derivation.
 - Do not use the legacy friction formula as a verified design basis based solely on the cited papers.
+
+
+## 28. Static pipelay touchdown catenary — independent analytical identity
+
+The lay-off/touchdown expressions in the live static-pipelay tool were re-derived under the explicit assumptions of a uniform positive submerged line weight, a perfectly flexible catenary, a horizontal tangent at touchdown, and a lay-off tangent angle measured from the horizontal:
+
+- Catenary parameter: `a = H/w`.
+- At tangent angle `theta`: `T = H sec(theta)`.
+- Vertical rise from touchdown: `dz = a (sec(theta)-1)`.
+- Therefore `T(1-cos(theta)) = w dz`, `H = T cos(theta) = T - w dz`, and touchdown radius `R_TD = H/w = a`.
+
+An independently coded helper `engineering_validation/catenary_sagbend.py` computes the same state from the catenary parameterization, including horizontal offset and arc length. Tests compare its result against the inherited closed-form lay-off expressions and verify the catenary identities.
+
+**Scope:** this confirms algebraic equivalence of the lay-off/touchdown subproblem under the stated assumptions. It does not validate whether the notebook's `thetaLO`, vertical datum, effective submerged weight, pipe bending stiffness, touchdown boundary conditions, or actual suspended-pipe model satisfy those assumptions. The helper is diagnostic only and is not wired into the solver. No engineering output or formula changed.
