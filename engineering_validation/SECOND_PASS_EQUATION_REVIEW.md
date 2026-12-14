@@ -1,0 +1,89 @@
+# Second-Pass Equation-Level Review Notes
+
+**Date:** 2026-12-14  
+**Branch:** `audit/engineering-hardening`  
+**Disposition:** additional static equation review; no engineering equation has been changed in this pass.
+
+## 1. Static pipelay — equation path and limits of current evidence
+
+The inherited `static_pipe_lay` path was traced from section geometry through line weights, geometric construction, lay-off tension, roller recurrence, and reported stress ratios.
+
+### 1.1 Quantities and unit path that are internally traceable
+
+- Steel, FBE and concrete annular areas are calculated in mm².
+- Multiplication by density [kg/m³] and division by 10⁶ gives mass per unit length [kg/m].
+- Multiplication by 9.81 gives line weight [N/m].
+- Displaced external circular area [m²] times seawater density [kg/m³] gives displaced mass per unit length [kg/m]; multiplying by gravity gives buoyancy line load [N/m].
+- `R[m] * W[N/m]` in the roller recurrence has units N, consistent with tension terms.
+- `LFL[m] * Wair[N/m] + TPT[N]` has units N.
+- `Fa[N] / As[mm²]` is numerically MPa because 1 N/mm² = 1 MPa.
+- The pressure-derived terms are calculated in Pa and divided by 10⁶ before combination with MPa terms.
+- The bending expression `Es[GPa] * D[mm] / R[m]` is numerically MPa under the mixed-unit convention used by this source.
+
+This is a unit trace, not proof that the underlying force balance, sign convention, or stress acceptance criterion is physically correct.
+
+### 1.2 Roller recurrence and load-path questions left open
+
+The source recurrence is preserved exactly:
+
+`T2 = [T1 + R w { μ(sin φ1 - sin φ2) - cos φ1 + cos φ2 }] / [1 - μ sin((φ1-φ2)/2)]`
+
+The algebraic unit balance is consistent (numerator N, denominator dimensionless). However, a trustworthy independent verification still needs:
+- the source derivation and definition of positive `φ`, positive pipe travel, and positive roller reaction;
+- whether `w` is the correct local air/submerged line weight for each roller arc;
+- confirmation that the friction contribution has the correct sign for the actual direction of sliding;
+- derivation of the denominator from the stated contact/friction assumptions;
+- a limiting-case comparison against a separately derived free-body balance for zero friction and for a roller arc with zero distributed weight.
+
+No independent source derivation or benchmark case is currently present in the repository. The recurrence is therefore **not modified**. A test that merely re-implements this same expression would be a parity test, not independent verification.
+
+### 1.3 Touchdown, lay-off and stress combination
+
+The code computes `H = TLO - Wsub*(d-hLO)`, `RTD=H/Wsub`, axial stress, bending stress, pressure-related longitudinal stress and hoop stress, then combines longitudinal/hoop values using `sqrt(σL² + σH² - σLσH)`.
+
+Open verification items:
+- independently derive the touchdown catenary/lay-off geometry and the relationship between `H`, `Wsub`, and `RTD`;
+- confirm whether `RTD` is the physical local radius intended by the bending stress formula;
+- establish the pressure sign convention and whether the pressure terms represent differential external pressure or another loading state;
+- verify that the selected longitudinal/bending combinations and hoop interaction are the intended governing stress criterion for the design basis;
+- establish allowable stress ratios from the applicable project code/design basis rather than treating the inherited 0.6/0.9 GA filters as code allowables.
+
+The current independent hand-check covers section areas, mass, buoyancy and line weights only. It does not cover roller recurrence, touchdown geometry, tension, bending, or combined stress. No full-solver benchmark is claimed.
+
+## 2. Monopod — frequency-dependent generalized eigenproblem
+
+The reviewed notebook defines:
+- `k1(ω) = 2.16e9 (1 - 0.0318 ω)`;
+- `k_theta(ω) = 3.63e12 (1 - 0.137 ω)`.
+
+It then assembles `K` using both functions evaluated at `1.24`, and solves `det(K - λ M)=0`. The resulting algebraic eigenpairs belong to that **frozen-coefficient matrix**. They do not by themselves solve a frequency-dependent problem in which the soil impedance is evaluated at each candidate modal frequency.
+
+Before reformulating, the audit needs the cited source's definitions and derivation for:
+- the two generalized coordinates and their units/sign convention;
+- the mass and inertia matrix and any coordinate scaling;
+- the soil stiffness/impedance approximation, its valid frequency range and whether it represents stiffness only or a complex dynamic impedance;
+- the intended coupling and gravity/buoyancy restoring terms;
+- the correct characteristic equation when the stiffness depends on the unknown frequency.
+
+The reviewed copy's symbolic residual is only an algebraic check for the frozen matrix. It is not evidence of physical validity, self-consistency, damping, or stability. No root solver or matrix formulation has been changed in this pass.
+
+## 3. PDE pipelay — residual completeness and equilibrium consistency
+
+The reviewed copy confirms that `f7` is calculated at the seabed boundary node but excluded from the assembled static and dynamic residual sums. It also confirms that the static vessel boundary vector comments out `g_eta`, while the dynamic vessel equation includes `T.G @ eta`.
+
+These are demonstrable implementation facts. Whether they are defects or intentional model choices cannot be determined from the code alone. Required evidence:
+- the weak-form / strong-form boundary equations identifying seabed contact and its sign;
+- contact activation, admissible penetration and complementarity/penalty convention;
+- the exact definition of the static and dynamic vessel reference states;
+- an equilibrium residual check at the static solution and an initial-acceleration check using that same state;
+- a controlled comparison with and without each term only after the governing equations and sign convention are documented.
+
+No force-balance term has been toggled.
+
+## 4. Change-control conclusion
+
+- Original solver source and inherited notebooks remain unchanged.
+- Reviewed copies remain isolated under `engineering_validation/reviewed_notebooks/`.
+- No notebook, GA optimization or application was executed.
+- No numerical result, offshore design, class compliance, or operational fitness is validated by these static reviews.
+- These models remain research/preliminary only until independent equation derivation, benchmark, convergence and qualified engineering review are completed.
