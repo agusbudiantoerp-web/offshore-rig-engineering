@@ -449,3 +449,10 @@ Before changing the static residual, establish whether the upper boundary's stat
 Following the contact potential in Jensen et al. (2010), Eq. (70), added `seabed_penalty_potential(k,d0,||f_g||)=∫_0^k k_s(x)dx` to the isolated diagnostic module. Its analytical derivative is the existing penalty magnitude `k_s(k)` in both branches and at the C1 transition. Regression tests compare a central finite-difference derivative to the force magnitude, and check nonnegative monotone potential plus invalid-input rejection.
 
 This verifies that the isolated scalar spring law admits the expected conservative potential. It does **not** prove that the notebook assembles the contact term in its residual or energy balance: `f7` remains omitted, and the correct discrete contact domain/weak-form contribution remains open. The potential helper is not wired into the solver; no result changed.
+
+
+## 34. Static pipelay touchdown stress interaction — plane-stress invariant check
+
+The live static-pipelay tool evaluates the touchdown equivalent stress using `σ_vm = sqrt(σ_axial² + σ_hoop² - σ_axial σ_hoop)` at both extreme bending fibres, then takes the larger value. This is the zero-shear plane-stress von Mises invariant. An isolated helper `engineering_validation/pipelay_stress_diagnostic.py` adds the full `+3τ²` term for independent reference and tests the zero-shear limit, both bending fibres, and non-finite rejection.
+
+This confirms the algebraic interaction formula only. The live tool supplies no shear component to this check; the adequacy of neglecting shear, the external-pressure stress model (including use of `Dhyd` in the axial pressure term), coating/load transfer, residual stress, ovalization and applicable installation acceptance criteria remain unverified. The helper is not wired into the solver; no stress result changed.
