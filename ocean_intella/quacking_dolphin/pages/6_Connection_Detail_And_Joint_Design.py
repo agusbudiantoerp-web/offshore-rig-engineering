@@ -29,7 +29,13 @@ st.warning(
     "remains REVIEW REQUIRED pending independent qualified engineering verification."
 )
 
-kind = st.radio("Connection method", ["Bolted connection", "Welded connection — fixed"], horizontal=True)
+_context_connection_type = st.session_state.get("connection_context_type", "BOLTED")
+kind = st.radio(
+    "Connection method",
+    ["Bolted connection", "Welded connection — fixed"],
+    index=0 if _context_connection_type == "BOLTED" else 1,
+    horizontal=True,
+)
 context_joint_id = st.session_state.get("connection_context_joint_id", "")
 context_member_ids = st.session_state.get("connection_context_member_ids", [])
 context_joint_xyz = st.session_state.get("connection_context_joint_xyz_m")
