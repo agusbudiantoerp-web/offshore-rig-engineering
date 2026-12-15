@@ -136,6 +136,15 @@ class PdePipeMassPropertiesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare_inherited_mass_parameter(math.nan, props)
 
+    def test_inherited_mass_comparison_rejects_relative_error_overflow(self):
+        tiny_candidates = {
+            "structural_mass_kg_m": 1e-308,
+            "total_physical_mass_kg_m": 1e-308,
+            "net_submerged_mass_kg_m": 1e-308,
+        }
+        with self.assertRaises(ValueError):
+            compare_inherited_mass_parameter(1e308, tiny_candidates)
+
     def test_gravity_weight_is_not_used_as_inertial_mass(self):
         r1 = self.base(gravity_m_s2=9.81)
         r2 = self.base(gravity_m_s2=1.0)
