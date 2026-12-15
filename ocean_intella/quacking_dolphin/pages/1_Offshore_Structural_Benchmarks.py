@@ -243,6 +243,17 @@ with fixed_tab:
                         f"{curve['chord_member_id']}<extra></extra>"
                     ),
                 ))
+                band = curve["bevel_band_vertices_xyz_m"]
+                band_faces = curve["bevel_band_faces"]
+                fig.add_trace(go.Mesh3d(
+                    x=[p[0] for p in band], y=[p[1] for p in band], z=[p[2] for p in band],
+                    i=[face[0] for face in band_faces],
+                    j=[face[1] for face in band_faces],
+                    k=[face[2] for face in band_faces],
+                    color="#fbbf24", opacity=0.38, name="Nominal bevel band",
+                    showlegend=(curve_index == 1),
+                    hovertemplate="Nominal bevel preparation guide — visualization only<extra></extra>",
+                ))
                 fig.add_trace(go.Scatter3d(
                     x=[p[0] for p in bevel], y=[p[1] for p in bevel], z=[p[2] for p in bevel],
                     mode="lines", line={"color": "#fbbf24", "width": 4, "dash": "dash"},
