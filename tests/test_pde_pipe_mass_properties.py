@@ -92,6 +92,8 @@ class PdePipeMassPropertiesTests(unittest.TestCase):
             "numerically_matches_net_submerged_mass_not_structural_mass",
         )
         self.assertTrue(audit["potential_net_mass_used_as_inertia_warning"])
+        self.assertAlmostEqual(props["structural_mass_kg_m"], 593.2817615691663)
+        self.assertGreater(props["structural_mass_kg_m"] / 125.90, 4.7)
         self.assertEqual(audit["status"], "REVIEW_REQUIRED")
 
     def test_inherited_rotary_moments_are_compared_with_layer_resolved_moments(self):
