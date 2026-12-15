@@ -49,6 +49,7 @@ class MemberAssignmentTests(unittest.TestCase):
         self.assertEqual(enriched[0]["section_shape"], "PIPE")
         self.assertEqual(enriched[1]["section_shape"], "BOX")
         self.assertEqual(enriched[0]["material_properties"]["fy_mpa"], MATERIALS["S355"]["fy_mpa"])
+        self.assertEqual(enriched[1]["material_properties"]["fy_mpa"], MATERIALS["S275"]["fy_mpa"])
         self.assertEqual(enriched[0]["start_connection_type"], "BOLTED")
 
     def test_invalid_profile_and_connection_rejected(self):
@@ -58,6 +59,18 @@ class MemberAssignmentTests(unittest.TestCase):
         result = validate_member_assignments(bad, profiles)
         self.assertFalse(result["valid"])
         self.assertTrue(result["issues"])
+
+    def test_user_defined_material_requires_and_carries_properties(self):
+        profiles = default_profile_catalog()
+        profiles[0].update({"material_grade": "Other / user-defined", "fy_mpa": 315.0,
+            "fu_mpa": 450.0, "elastic_modulus_mpa": 195000.0, "density_kg_m3": 7800.0})
+        member = [{**self.members[0], "profile_id": "CHS_1200x40",
+            "material_grade": "Other / user-defined", "start_connection_id": "CONN_N1",
+            "end_connection_id": "CONN_N2"}]
+        result = validate_member_assignments(member, profiles)
+        self.assertTrue(result["valid"], result["issues"])
+        enriched = apply_member_assignments(member, profiles)
+        self.assertEqual(enriched[0]["material_properties"]["fy_mpa"], 315.0)
 
     def test_bad_section_dimensions_rejected(self):
         profiles = default_profile_catalog()
