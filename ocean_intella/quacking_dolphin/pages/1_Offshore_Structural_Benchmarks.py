@@ -19,10 +19,25 @@ from engineering_validation.benchmarks.tubular_member_mesh import hollow_tube_me
 from engineering_validation.benchmarks.jackup_independent_spectral_benchmark import (
     independent_jackup_finite_depth_benchmark,
 )
+from engineering_validation.standards_registry import METHODS, list_standards, resolve_design_basis
 
 st.set_page_config(page_title="Offshore Structural Benchmarks", page_icon="🌊", layout="wide")
 st.title("Offshore Structural Reference Benchmarks")
 st.caption("ILLUSTRATIVE ONLY · Independent Morison and spectral benchmarks · Not project design or approval")
+
+st.subheader("Project design basis register")
+_catalog = list_standards()
+basis_cols = st.columns(4)
+with basis_cols[0]:
+    _code = st.selectbox("Governing standard", [x["code"] for x in _catalog], key="benchmark_code")
+with basis_cols[1]:
+    _method = st.selectbox("Design method", list(METHODS), index=list(METHODS).index("LRFD"), key="benchmark_method")
+with basis_cols[2]:
+    _edition = st.text_input("Adopted edition / year", key="benchmark_edition")
+with basis_cols[3]:
+    _jurisdiction = st.text_input("Jurisdiction / authority", key="benchmark_jurisdiction")
+_project_basis = resolve_design_basis(_code, _method, _edition, _jurisdiction)
+st.warning("This benchmark page computes hydrodynamic loads and spectral reference quantities, not member design resistance. The selected code basis is recorded for traceability; no code-specific load combinations or structural resistance checks are active.")
 
 fixed_tab, jackup_tab = st.tabs(["Fixed-leg jacket", "Jack-up finite-depth scenarios"])
 
@@ -60,6 +75,8 @@ with fixed_tab:
                 cd=cd, cm=cm, rho_kg_m3=density, phase=phase,
                 current_velocity_m_s=current,
             )
+            result["design_basis_register"] = _project_basis
+            result["design_basis_status"] = "CATALOG_ONLY — no structural code checks applied"
             st.session_state["fixed_leg_reference_result"] = result
             st.session_state["fixed_leg_beam_load_result"] = beam_result
         except Exception as exc:
