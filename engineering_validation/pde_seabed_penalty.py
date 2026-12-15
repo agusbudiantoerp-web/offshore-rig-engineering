@@ -12,7 +12,12 @@ def seabed_penalty_magnitude(
     pipe_diameter_m: float,
     submerged_weight_n_per_m: float,
 ) -> float:
-    """Return the inherited non-negative penalty magnitude [N/m]."""
+    """Return the inherited non-negative penalty magnitude [N/m].
+
+    The equivalent dimensionless forms avoid unnecessary diameter-squared and
+    penetration-squared intermediates. A finite-input case whose physical
+    output cannot be represented as a finite float is rejected explicitly.
+    """
     values = (penetration_m, pipe_diameter_m, submerged_weight_n_per_m)
     if not all(math.isfinite(value) for value in values):
         raise ValueError("Seabed penalty inputs must be finite.")
@@ -22,21 +27,21 @@ def seabed_penalty_magnitude(
         raise ValueError("Submerged weight magnitude cannot be negative.")
 
     k = penetration_m
-    if k < 0.0:
+    if k < 0.0 or submerged_weight_n_per_m == 0.0:
         return 0.0
 
-    transition = pipe_diameter_m / 20.0
-    if k <= transition:
-        denominator = (
-            (pipe_diameter_m / 8.0 - pipe_diameter_m / 40.0)
-            * pipe_diameter_m
-        )
-        return (
-            submerged_weight_n_per_m * 10.0 * k**2 / denominator
-        )
+    # Algebraically equivalent to the inherited piecewise law, but avoids
+    # forming k**2 and diameter**2, which can overflow for valid finite inputs.
+    normalized_penetration = k / pipe_diameter_m
+    if not math.isfinite(normalized_penetration):
+        raise FloatingPointError("Seabed penalty normalized penetration overflowed.")
 
-    return (
-        submerged_weight_n_per_m
-        * (k - pipe_diameter_m / 40.0)
-        / (pipe_diameter_m / 8.0 - pipe_diameter_m / 40.0)
-    )
+    if normalized_penetration <= 0.05:
+        shape = 100.0 * normalized_penetration * normalized_penetration
+    else:
+        shape = 10.0 * (normalized_penetration - 0.025)
+
+    result = submerged_weight_n_per_m * shape
+    if not math.isfinite(result):
+        raise FloatingPointError("Seabed penalty magnitude exceeds finite numeric range.")
+    return result
