@@ -14,17 +14,17 @@ class QuackingDolphinDeploymentSourceTests(unittest.TestCase):
 
     def test_api_key_can_come_from_environment_or_streamlit_secrets(self):
         source = (APP_DIR / "logic.py").read_text(encoding="utf-8")
-        self.assertIn('os.environ.get("OPENAI_API_KEY")', source)
-        self.assertIn('st.secrets.get("OPENAI_API_KEY")', source)
+        self.assertIn('os.environ.get("GROQ_API_KEY")', source)
+        self.assertIn('st.secrets.get("GROQ_API_KEY")', source)
 
     def test_streamlit_secrets_fallback_is_defined_only_once(self):
         source = (APP_DIR / "logic.py").read_text(encoding="utf-8")
-        self.assertEqual(source.count('st.secrets.get("OPENAI_API_KEY")'), 1)
+        self.assertEqual(source.count('st.secrets.get("GROQ_API_KEY")'), 1)
 
     def test_no_real_api_key_is_committed_in_example(self):
         example = (ROOT / ".streamlit" / "secrets.toml.example").read_text(encoding="utf-8")
-        self.assertIn("replace-with-your-openai-api-key", example)
-        self.assertNotIn("sk-", example)
+        self.assertIn("replace-with-your-groq-api-key", example)
+        self.assertNotIn("gsk_", example)
 
     def test_runtime_requirements_cover_streamlit_agent_and_numeric_stack(self):
         requirements = (APP_DIR / "requirements.txt").read_text(encoding="utf-8")
@@ -35,13 +35,14 @@ class QuackingDolphinDeploymentSourceTests(unittest.TestCase):
     def test_readme_documents_deployment_entrypoint_and_secret(self):
         readme = (APP_DIR / "README.md").read_text(encoding="utf-8")
         self.assertIn("ocean_intella/quacking_dolphin/app.py", readme)
-        self.assertIn("OPENAI_API_KEY", readme)
+        self.assertIn("GROQ_API_KEY", readme)
+        self.assertNotIn("OPENAI_API_KEY", readme)
 
     def test_live_tool_schema_preserves_fractional_numeric_inputs(self):
         source = (APP_DIR / "logic.py").read_text(encoding="utf-8")
         self.assertNotIn(": int = Field", source)
         self.assertGreaterEqual(source.count(": float = Field"), 20)
-        self.assertIn('allow_inf_nan=False', source)
+        self.assertIn("allow_inf_nan=False", source)
 
     def test_live_tool_runs_shared_preflight_before_solver_equations(self):
         source = (APP_DIR / "logic.py").read_text(encoding="utf-8")
