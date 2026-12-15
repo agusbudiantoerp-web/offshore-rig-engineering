@@ -36,6 +36,7 @@ class FixedLegJacketBeamLoadsTests(unittest.TestCase):
         self.assertEqual(len(result["member_load_vectors_global"]), 52)
         self.assertEqual(len(result["nodal_loads_global"]), 16)
         self.assertEqual(result["load_projection_status"], "PASS")
+        self.assertEqual(result["member_wrench_cross_check"]["status"], "PASS")
         for vector in result["member_load_vectors_global"].values():
             self.assertEqual(vector.shape, (12,))
             self.assertTrue(np.isfinite(vector).all())
@@ -44,6 +45,13 @@ class FixedLegJacketBeamLoadsTests(unittest.TestCase):
         result = self.evaluate(phase="quarter_period")
         direct = result["direct_distributed_resultant"]
         assembled = result["assembled_nodal_resultant"]
+        self.assertEqual(
+            direct["integration_source"],
+            "independent_sum_of_raw_morison_quadrature_samples",
+        )
+        self.assertEqual(result["member_wrench_cross_check"]["status"], "PASS")
+        self.assertLess(result["member_wrench_cross_check"]["force_residual_norm_N"], 1e-8)
+        self.assertLess(result["member_wrench_cross_check"]["moment_residual_norm_Nm"], 1e-8)
         np.testing.assert_allclose(assembled["force_N"], direct["force_N"],
                                    rtol=1e-8, atol=1e-6)
         np.testing.assert_allclose(
@@ -100,6 +108,7 @@ class FixedLegJacketBeamLoadsTests(unittest.TestCase):
         ]
         for result in results:
             self.assertEqual(result["load_projection_status"], "PASS")
+            self.assertEqual(result["member_wrench_cross_check"]["status"], "PASS")
             self.assertLessEqual(
                 result["global_equilibrium"]["force_relative_residual"], 1e-8
             )
