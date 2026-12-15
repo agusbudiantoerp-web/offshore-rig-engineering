@@ -139,9 +139,12 @@ def calculate_welded_connection(loads: ConnectionLoads, data: WeldedConnection) 
     throat_mm = 0.707 * data.weld_leg_mm
     throat_area_mm2 = throat_mm * data.effective_length_mm
     nominal_capacity_N = 0.6 * data.electrode_fu_mpa * throat_area_mm2
+    base_metal_area_mm2 = data.plate_thickness_mm * data.effective_length_mm
+    base_metal_capacity_N = 0.6 * data.plate_fu_mpa * base_metal_area_mm2
     demand = _load_demands(loads)
     resultant = demand["resultant_demand_N"]
     ratio = resultant / nominal_capacity_N if nominal_capacity_N else math.inf
+    base_metal_ratio = resultant / base_metal_capacity_N if base_metal_capacity_N else math.inf
     return {
         "connection_type": "WELDED_FIXED",
         "weld_type": "FILLET_WELD",
@@ -152,9 +155,14 @@ def calculate_welded_connection(loads: ConnectionLoads, data: WeldedConnection) 
             "effective_throat_mm": throat_mm,
             "effective_throat_area_mm2": throat_area_mm2,
             "weld_group_nominal_shear_N": nominal_capacity_N,
+            "connected_plate_nominal_shear_screening_N": base_metal_capacity_N,
+            "connected_plate_effective_area_mm2": base_metal_area_mm2,
         },
-        "utilization_ratios": {"weld_resultant_screening_ratio": ratio},
-        "screening_result": "WITHIN_SCREENING_LIMITS" if ratio <= 1.0 else "EXCEEDS_SCREENING_LIMITS",
+        "utilization_ratios": {
+            "weld_resultant_screening_ratio": ratio,
+            "connected_plate_shear_screening_ratio": base_metal_ratio,
+        },
+        "screening_result": "WITHIN_SCREENING_LIMITS" if max(ratio, base_metal_ratio) <= 1.0 else "EXCEEDS_SCREENING_LIMITS",
         "status": "REVIEW REQUIRED",
         "calculation_basis": (
             "Fillet throat=0.707 x leg; nominal weld screening resistance=0.6FEXX x effective "
