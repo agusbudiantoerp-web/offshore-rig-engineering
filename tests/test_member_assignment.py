@@ -1,4 +1,6 @@
+import ast
 import unittest
+from pathlib import Path
 
 from engineering_validation.geometry.member_assignment import (
     MATERIALS, apply_member_assignments, default_profile_catalog,
@@ -7,6 +9,16 @@ from engineering_validation.geometry.member_assignment import (
 
 
 class MemberAssignmentTests(unittest.TestCase):
+    def test_builder_page_syntax_and_stage2_controls(self):
+        root = Path(__file__).parents[1]
+        page = root / "ocean_intella" / "quacking_dolphin" / "pages" / "0_Main_Structure_Model_Builder.py"
+        source = page.read_text(encoding="utf-8")
+        ast.parse(source)
+        for field in ("profile_id", "section_roll_deg", "local_y_reference",
+                      "start_connection_type", "end_connection_type",
+                      "start_bolt_diameter_mm", "start_weld_leg_mm"):
+            self.assertIn(field, source)
+
     def setUp(self):
         self.members = [
             {"member_id": "LEG_1", "start_joint": "N1", "end_joint": "N2",
@@ -25,9 +37,11 @@ class MemberAssignmentTests(unittest.TestCase):
         profiles = default_profile_catalog()
         assignments = [
             {**self.members[0], "profile_id": "CHS_1200x40", "material_grade": "S355",
-             "section_roll_deg": 15, "start_connection_type": "BOLTED"},
+             "section_roll_deg": 15, "start_connection_type": "BOLTED",
+             "start_connection_id": "CONN_N1", "end_connection_id": "CONN_N2"},
             {**self.members[1], "profile_id": "RHS_600x400x25", "material_grade": "S275",
-             "section_roll_deg": 45, "end_connection_type": "WELDED"},
+             "section_roll_deg": 45, "end_connection_type": "WELDED",
+             "start_connection_id": "CONN_N2", "end_connection_id": "CONN_N3"},
         ]
         result = validate_member_assignments(assignments, profiles)
         self.assertTrue(result["valid"], result["issues"])
@@ -39,7 +53,8 @@ class MemberAssignmentTests(unittest.TestCase):
 
     def test_invalid_profile_and_connection_rejected(self):
         profiles = default_profile_catalog()
-        bad = [{**self.members[0], "profile_id": "UNKNOWN", "start_connection_type": "MAGIC"}]
+        bad = [{**self.members[0], "profile_id": "UNKNOWN", "start_connection_type": "MAGIC",
+                "start_connection_id": "CONN_N1", "end_connection_id": "CONN_N2"}]
         result = validate_member_assignments(bad, profiles)
         self.assertFalse(result["valid"])
         self.assertTrue(result["issues"])
