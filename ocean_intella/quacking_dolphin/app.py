@@ -80,6 +80,18 @@ st.page_link(
     use_container_width=True,
 )
 
+st.markdown("### 🔩 Connection Detail & Joint Design")
+st.write(
+    "Bolted and fixed welded connection screening, dimensioned conceptual details, "
+    "axial/shear/moment inputs, preliminary capacity ratios, and PDF calculation reports."
+)
+st.page_link(
+    "pages/6_Connection_Detail_And_Joint_Design.py",
+    label="Open Connection Detail & Joint Design",
+    icon="🔩",
+    use_container_width=True,
+)
+
 st.divider()
 st.subheader("Development status")
 status_cols = st.columns(3)
