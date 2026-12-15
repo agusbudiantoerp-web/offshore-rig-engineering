@@ -13,6 +13,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from engineering_validation.geometry.geometry_register import validate_geometry
+from engineering_validation.standards_registry import METHODS, list_standards, resolve_design_basis
 
 st.set_page_config(page_title="Geometry Builder", page_icon="📐", layout="wide")
 st.title("Geometry Builder")
@@ -23,6 +24,20 @@ st.warning(
     "basic tubular dimensions only. It does not verify drawings, code compliance, "
     "joint capacity, buckling, fatigue, marine growth, corrosion allowance, or design suitability."
 )
+
+st.subheader("Project design basis register")
+_catalog = list_standards()
+basis_cols = st.columns(4)
+with basis_cols[0]:
+    _code = st.selectbox("Governing standard", [x["code"] for x in _catalog], key="geometry_code")
+with basis_cols[1]:
+    _method = st.selectbox("Design method", list(METHODS), index=list(METHODS).index("LRFD"), key="geometry_method")
+with basis_cols[2]:
+    _edition = st.text_input("Adopted edition / year", key="geometry_edition")
+with basis_cols[3]:
+    _jurisdiction = st.text_input("Jurisdiction / authority", key="geometry_jurisdiction")
+_project_basis = resolve_design_basis(_code, _method, _edition, _jurisdiction)
+st.info("Design basis is attached to the geometry register for downstream structural and joint checks. This geometry page itself does not calculate code resistance.")
 
 if "geometry_joints" not in st.session_state:
     st.session_state["geometry_joints"] = pd.DataFrame(
@@ -121,6 +136,8 @@ if report:
         "joints": joints_df.to_dict(orient="records"),
         "members": members_df.to_dict(orient="records"),
         "validation": report,
+        "design_basis_register": _project_basis,
+        "design_basis_implementation": "CATALOG_ONLY — no code-specific structural checks active",
         "engineering_status": "INPUT SCREENING ONLY — NOT DESIGN APPROVAL",
     }
     st.download_button(
