@@ -44,7 +44,7 @@ class ConnectionGeometry3DTests(unittest.TestCase):
         )
         self.assertEqual(len(placed["plate_vertices_m"]), 8)
         self.assertEqual(len(placed["bolt_centres_m"]), 4)
-        self.assertEqual(placed["plate_vertices_m"][0][2], -5.006)
+        self.assertAlmostEqual(placed["plate_vertices_m"][0][2], -5.006)
         self.assertAlmostEqual(placed["local_frame"]["normal_global"][2], 1.0)
 
     def test_rejects_zero_primary_member_axis(self):
