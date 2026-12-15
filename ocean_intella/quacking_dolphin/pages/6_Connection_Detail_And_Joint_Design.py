@@ -27,6 +27,20 @@ st.warning(
 )
 
 kind = st.radio("Connection method", ["Bolted connection", "Welded connection — fixed"], horizontal=True)
+st.subheader("0 · Project and joint traceability")
+meta1, meta2, meta3 = st.columns(3)
+with meta1:
+    project_ref = st.text_input("Project / package reference", value="DEMO-PROJECT")
+with meta2:
+    joint_ref = st.text_input("Joint / connection ID", value="JNT-001")
+with meta3:
+    member_ref = st.text_input("Connected member IDs", value="MEMBER-A / MEMBER-B")
+design_basis = st.selectbox(
+    "Governing design standard (record only)",
+    ["Not selected", "AISC 360-22", "AWS D1.1", "ISO 19902", "API RP 2A-WSD", "EN 1993"],
+)
+st.info("The selected standard is recorded for traceability only. Code-specific resistance factors, load combinations and detailing clauses are not implemented in this screening engine.")
+
 st.subheader("1 · Connection loads")
 l1, l2, l3, l4 = st.columns(4)
 with l1:
@@ -52,7 +66,9 @@ if kind == "Bolted connection":
     with c3:
         edge = st.number_input("Bolt centre to edge distance (mm)", min_value=1.0, value=45.0, step=1.0)
         pitch = st.number_input("Bolt pitch (mm)", min_value=1.0, value=70.0, step=1.0)
-        st.caption("Schematic: single bolt row / equal load sharing idealisation.")
+        bolt_columns = st.number_input("Bolt columns in schematic", min_value=1, max_value=12, value=2, step=1)
+        bolt_rows = (int(bolt_count) + int(bolt_columns) - 1) // int(bolt_columns)
+        st.caption(f"Displayed layout: {bolt_rows} row(s) × {int(bolt_columns)} column(s), with {int(bolt_count)} bolts. Layout is visual only; current capacity calculation still assumes equal load sharing.")
 else:
     c1, c2, c3 = st.columns(3)
     with c1:
@@ -70,11 +86,19 @@ fig = go.Figure()
 fig.add_shape(type="rect", x0=0, y0=0, x1=10, y1=4, line=dict(width=2), fillcolor="rgba(80,130,180,0.15)")
 fig.add_shape(type="rect", x0=4.2, y0=0.5, x1=5.8, y1=3.5, line=dict(width=2), fillcolor="rgba(150,150,150,0.35)")
 if kind == "Bolted connection":
-    for yy in (1.1, 2.0, 2.9):
-        fig.add_shape(type="circle", x0=4.55, y0=yy-0.18, x1=4.91, y1=yy+0.18, line=dict(width=2), fillcolor="white")
-        fig.add_shape(type="circle", x0=5.09, y0=yy-0.18, x1=5.45, y1=yy+0.18, line=dict(width=2), fillcolor="white")
-    fig.add_annotation(x=5, y=3.8, text=f"{int(bolt_count)} bolts · Ø{bolt_d:.0f} mm", showarrow=False)
-    fig.add_annotation(x=7.5, y=2.0, text=f"Plate t = {plate_t:.1f} mm<br>Pitch = {pitch:.1f} mm<br>Edge = {edge:.1f} mm", showarrow=False)
+    cols = int(bolt_columns)
+    rows = (int(bolt_count) + cols - 1) // cols
+    x_positions = [4.35 + (i * 1.3 / max(cols - 1, 1)) for i in range(cols)]
+    y_positions = [3.1 - (j * 2.2 / max(rows - 1, 1)) for j in range(rows)]
+    placed = 0
+    for yy in y_positions:
+        for xx in x_positions:
+            if placed >= int(bolt_count):
+                break
+            fig.add_shape(type="circle", x0=xx-0.13, y0=yy-0.13, x1=xx+0.13, y1=yy+0.13, line=dict(width=2), fillcolor="white")
+            placed += 1
+    fig.add_annotation(x=5, y=3.8, text=f"{int(bolt_count)} bolts · Ø{bolt_d:.0f} mm · layout {rows} × {cols}", showarrow=False)
+    fig.add_annotation(x=7.5, y=2.0, text=f"Plate t = {plate_t:.1f} mm<br>Nominal pitch = {pitch:.1f} mm<br>Edge = {edge:.1f} mm", showarrow=False)
 else:
     fig.add_shape(type="rect", x0=4.0, y0=0.35, x1=4.2, y1=3.65, line=dict(width=1), fillcolor="rgba(220,120,50,0.8)")
     fig.add_shape(type="rect", x0=5.8, y0=0.35, x1=6.0, y1=3.65, line=dict(width=1), fillcolor="rgba(220,120,50,0.8)")
@@ -107,6 +131,15 @@ if st.button("Run connection screening calculation", type="primary"):
                 plate_fu_mpa=plate_fu,
             ))
         result["generated_utc"] = datetime.now(timezone.utc).isoformat()
+        result["traceability"] = {
+            "project_reference": project_ref,
+            "joint_reference": joint_ref,
+            "connected_member_ids": member_ref,
+            "recorded_design_standard": design_basis,
+            "design_standard_implementation": "METADATA ONLY — no code-specific checks or factors applied",
+            "calculation_module": "engineering_validation.connection_design",
+            "calculation_revision": "preliminary-screening-v1",
+        }
         result["governance"] = "REVIEW REQUIRED — independent engineering verification required."
         st.session_state["connection_design_result"] = result
     except ValueError as exc:
@@ -117,6 +150,8 @@ if result:
     st.divider()
     st.subheader("4 · Calculation results")
     st.error(f"STATUS: {result['status']} · Screening: {result['screening_result']}")
+    st.markdown("**Project / joint traceability**")
+    st.json(result["traceability"])
     st.json(result["demands"])
     st.markdown("**Nominal screening resistances**")
     st.json(result["nominal_screening_resistances"])
@@ -140,6 +175,16 @@ if result:
             Paragraph(f"Connection type: {payload['connection_type']}", styles["BodyText"]),
             Spacer(1, 10),
         ]
+        story.append(Paragraph("Traceability", styles["Heading2"]))
+        trace_rows = [["Field", "Recorded value"]] + [[str(k), str(v)] for k, v in payload["traceability"].items()]
+        trace_table = Table(trace_rows, colWidths=[180, 320], repeatRows=1)
+        trace_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#24364b")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("GRID", (0, 0), (-1, -1), 0.35, colors.grey),
+            ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ]))
+        story.extend([trace_table, Spacer(1, 8)])
         for section in ("inputs", "demands", "nominal_screening_resistances", "utilization_ratios"):
             story.append(Paragraph(section.replace("_", " ").title(), styles["Heading2"]))
             rows = [["Parameter", "Value"]]
