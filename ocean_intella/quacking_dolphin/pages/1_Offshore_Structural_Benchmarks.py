@@ -159,8 +159,7 @@ with fixed_tab:
         st.info(
             f"Selected joint: {selected_joint_id} · connected members: "
             f"{len(connected_members)} · largest connected member OD: {local_diameter:.3f} m. "
-            "Connection symbols are conceptual overlays in the global XY plane; "
-            "they are not shop drawings, joint cans, gusset sizing, or code-checked geometry."
+            "A saved detail from the Connection Detail workbench is overlaid when its joint ID matches."
         )
         member_colors = {"LEG": "#2563eb", "HORIZONTAL": "#16a34a", "DIAGONAL": "#d97706"}
         legend_seen = set()
@@ -347,20 +346,25 @@ with fixed_tab:
                 icon="🔩",
             )
         st.caption(f"3D hollow tubular profile: {len(model.members)} members rendered as shaded meshes. Display wall thickness = {wall_ratio:.0%} of outer diameter (visual assumption only; not a section specification). Rotate, zoom, and hover over members and connection symbols to inspect them.")
-        st.markdown("#### Selected connection detail — conceptual 3D view")
-        if selected_connection_type == "Bolted connection":
+        st.markdown("#### Selected connection detail — linked 3D geometry")
+        if geometry_is_linked:
             st.write(
-                "The selected node is highlighted with a schematic plate boundary and eight bolt-position markers. "
-                "Actual plate shape, bolt count, diameter, grade, hole type, spacing, edge distances, grip length, "
-                "and installation requirements must be defined in Connection Detail & Joint Design."
+                f"Linked {saved_geometry['connection_type']} detail is displayed at joint "
+                f"{selected_joint_id}. Plate dimensions, bolt positions or weld path are reused "
+                "from the Connection Detail workbench inputs."
             )
         else:
             st.write(
-                "The selected node is highlighted with a schematic weld-path ring. "
-                "Actual weld type, size, effective throat, length, electrode classification, access, "
-                "weld procedure, inspection and fatigue detail must be defined and verified separately."
+                "No saved parametric connection detail exists for this joint yet. "
+                "Open the Connection Detail workbench, enter the joint dimensions, and return here "
+                "to overlay the saved detail."
             )
-        st.warning("3D connection overlay is a location/selection aid only. It is not a geometrically resolved joint model, fabrication drawing, weld representation, or API RP 2A capacity check.")
+        st.warning(
+            "The displayed plate is aligned to the largest connected member axis as a visualization "
+            "convention. Tubular saddle/cut-out geometry, multi-member fit-up, eccentricity, local "
+            "stress concentration, weld access and fabrication tolerances are not modelled. "
+            "This is not a fabrication drawing or API RP 2A capacity check."
+        )
         st.markdown("#### Member-by-member load table")
         st.dataframe(df, use_container_width=True, hide_index=True)
         st.download_button("Download member load CSV", df.to_csv(index=False).encode("utf-8"), "fixed_leg_member_loads_illustrative.csv", "text/csv")
