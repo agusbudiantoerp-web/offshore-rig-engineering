@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
 
-from engineering_validation.jackup_spectral_transfer import (
+from engineering_validation.benchmarks.jackup_independent_spectral_benchmark import (
     full_depth_morison_force_per_elevation,
     integrate_spectral_variance,
     independent_jackup_benchmark,
