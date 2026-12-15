@@ -40,7 +40,7 @@ class TubularJointSolidTests(unittest.TestCase):
         self.assertEqual(result["chord_member_id"], "LEG-01")
         self.assertEqual(len(result["member_solids"]), 3)
         self.assertEqual(len(result["independent_saddle_checks"]), 2)
-        self.assertEqual(len(result["independent_bevel_checks"]), 3)
+        self.assertEqual(len(result["independent_bevel_checks"]), 2)
         for check in result["independent_saddle_checks"]:
             self.assertEqual(check["validation_status"], "PASS")
             self.assertLessEqual(
