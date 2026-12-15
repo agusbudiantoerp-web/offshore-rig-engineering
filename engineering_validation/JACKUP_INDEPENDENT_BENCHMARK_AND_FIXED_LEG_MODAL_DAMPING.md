@@ -115,3 +115,32 @@ However, the current notebook reduces hydrodynamic loads to two generalized comp
 ## 7. Change control and status
 
 No inherited notebook or production solver equation was changed. The reviewed notebooks remain unexecuted. The new benchmark and modal damping helpers are reference-only. Passing their unit tests will establish software/math consistency of these isolated helpers, not design adequacy, class compliance, or operational readiness.
+
+
+## 8. Finite-depth jack-up extension — 2026-12-15
+
+Added `finite_depth_wave_number`, solving `omega² = g*k*tanh(k*h)` by a bracketed bisection method, and `independent_jackup_finite_depth_benchmark`, which requires `water_depth_ft` explicitly. No default project depth is fabricated. The original jack-up reviewed notebook contains no water-depth parameter; its stated `l=265 ft` is leg height, not a substantiated water depth. The finite-depth benchmark therefore cannot yet be reported as a project-condition result until the user/design basis supplies water depth.
+
+The existing deep-water calculation remains a separately labelled reference only. The finite-depth implementation reports dispersion residual and wave-number range so its root solution can be audited.
+
+## 9. Fixed-leg member-wise load and equilibrium extension
+
+Added `engineering_validation/benchmarks/fixed_leg_member_loads.py`. For a supplied straight member geometry, it:
+- clips the member to the submerged interval;
+- evaluates Airy horizontal velocity and acceleration at Gauss-Legendre points;
+- projects velocity/acceleration perpendicular to the member axis;
+- evaluates Morison drag and inertia line loads;
+- integrates total member force and moment about a declared origin;
+- returns linearly interpolated endpoint force contributions and checks force conservation on assembly.
+
+The utility is SI-only and requires actual member endpoints, diameter, Cd, Cm, water depth, and wave parameters. It does not infer brace/leg geometry from the fixed-leg notebook's two lumped hydrodynamic load groups. The endpoint-force interpolation conserves resultant force, but does not supply consistent beam-end moments; those require the actual element shape functions and local stiffness formulation.
+
+The fixed-leg reviewed notebook does provide a wave water depth `d=61 m`, period `T=15.4 s`, and member-group diameters/counts (`Dl=5.5 m, Nl=4, Dc=4.3 m, Nc=2`), but it does not provide complete 3D endpoints, brace connectivity, member orientation, or joint coordinates. Therefore the generic member benchmark is testable but cannot yet produce a credible per-member structural load distribution for this platform without its geometry/model export.
+
+## 10. Remaining input gates
+
+For jack-up finite-depth project results, provide design water depth (ft) and confirm whether it is measured to seabed at the leg location. Also confirm whether the 265 ft leg height includes above-water length and whether the SDOF mass/stiffness/damping are retained from the cited reference.
+
+For fixed-leg member-level loading, provide a geometry/structural model export containing node coordinates, member connectivity, section diameters, and member type/orientation. Confirm whether the two diameters/counts in the notebook represent vertical legs/columns or another equivalent grouping, plus Cd/Cm and any marine growth/current assumptions.
+
+No original notebook or production solver was changed.
