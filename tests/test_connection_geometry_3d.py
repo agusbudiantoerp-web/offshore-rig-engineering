@@ -15,6 +15,26 @@ class ConnectionGeometry3DTests(unittest.TestCase):
         self.assertEqual(len(g["weld_paths_xy_mm"]), 4)
         self.assertEqual(g["weld_leg_mm"], 8)
 
+    def test_weld_path_length_matches_calculation_input(self):
+        g = build_connection_geometry(
+            "WELDED_FIXED", 240, 180, 16,
+            weld_leg_mm=8, effective_weld_length_mm=600,
+        )
+        actual = sum(
+            ((segment[1][0] - segment[0][0]) ** 2
+             + (segment[1][1] - segment[0][1]) ** 2) ** 0.5
+            for segment in g["weld_paths_xy_mm"]
+        )
+        self.assertAlmostEqual(actual, 600.0)
+        self.assertEqual(g["effective_weld_length_mm"], 600.0)
+
+    def test_rejects_weld_length_longer_than_available_path(self):
+        with self.assertRaises(ValueError):
+            build_connection_geometry(
+                "WELDED_FIXED", 240, 180, 16,
+                effective_weld_length_mm=900,
+            )
+
     def test_rejects_bolt_layout_outside_plate(self):
         with self.assertRaises(ValueError):
             build_connection_geometry("BOLTED", 100, 100, 12, 3, 3, 80, 80, 20, 20)
