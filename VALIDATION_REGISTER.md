@@ -370,3 +370,10 @@ The above CI tests verify guardrail logic and source patch presence. They do **n
 - The first CI attempt found a syntax error caused by escaped newline characters in the geometry output mapping; corrected in commit `cc0c803849d2af1c62467fe43a54f285738a53fe`.
 - Final CI run [49424647474](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49424647474) passed **231 tests**. The reviewed notebook remains unexecuted and the diagnostic remains disconnected from the solver.
 - The actual certified pipe/material schedule, contents state, layer distribution, and added-mass coefficient provenance are still required. Application remains **NOT READY** for manual testing.
+
+## PDE mass parameter role mismatch — 2026-12-15
+
+- Jensen et al. (2010), Eq. (28), uses physical pipe mass per unit length in translational inertia. Eq. (33) separately accounts for buoyancy using (m_P - rho_w A)g.
+- Reviewed notebook reuses mp=125.90 kg/m (commented as submerged pipe weight) in both translational inertia and gravity. With OD 0.762 m, ID 0.696 m, steel density 7850 kg/m3 and declared water density 1025 kg/m3, independent values are: steel mass 593.2818 kg/m, displaced water 467.4376 kg/m, net submerged mass 125.8441 kg/m. The inherited value is within 0.0445% of net submerged mass, but structural mass is about 4.71 times larger.
+- This is a strong source-backed indication that net submerged mass is reused as inertial mass. No solver change made; confirm certified material schedule and intended parameter semantics first. Added source and quantitative regression guards.
+- The source paper explicitly neglects pipe added mass for its low-velocity pipelay formulation (Sec. 2.5.2, Eqs. 34–36). Treat that as a stated model assumption, not automatically a coding defect; application-specific adequacy remains open.
