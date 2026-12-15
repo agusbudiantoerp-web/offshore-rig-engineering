@@ -29,6 +29,8 @@ class BoltedConnection:
     plate_fu_mpa: float
     edge_distance_mm: float
     pitch_mm: float
+    bolt_rows: int | None = None
+    bolt_columns: int | None = None
 
 
 @dataclass(frozen=True)
@@ -91,9 +93,48 @@ def calculate_bolted_connection(loads: ConnectionLoads, data: BoltedConnection) 
     )
     bearing_capacity_N = data.bolt_count * bearing_per_bolt_N
     demand = _load_demands(loads)
-    shear_ratio = demand["shear_demand_N"] / bolt_shear_capacity_N if bolt_shear_capacity_N else math.inf
-    tension_ratio = demand["axial_tension_demand_N"] / bolt_tension_capacity_N if bolt_tension_capacity_N else math.inf
-    bearing_ratio = demand["shear_demand_N"] / bearing_capacity_N if bearing_capacity_N else math.inf
+    moment_method = "user_defined_lever_arm_equivalent_force"
+    if data.bolt_rows is not None or data.bolt_columns is not None:
+        if data.bolt_rows is None or data.bolt_columns is None:
+            raise ValueError("Specify both bolt_rows and bolt_columns, or leave both unset.")
+        if int(data.bolt_rows) != data.bolt_rows or int(data.bolt_columns) != data.bolt_columns:
+            raise ValueError("Bolt rows and columns must be integers.")
+        if data.bolt_rows < 1 or data.bolt_columns < 1 or data.bolt_rows * data.bolt_columns != data.bolt_count:
+            raise ValueError("Bolt rows × columns must equal the total bolt count.")
+        if data.bolt_rows > 1:
+            row_y = [
+                (row - (data.bolt_rows - 1) / 2.0) * data.pitch_mm
+                for row in range(data.bolt_rows)
+            ]
+            sum_y_squared = data.bolt_columns * sum(y * y for y in row_y)
+            if sum_y_squared <= 0:
+                raise ValueError("Bolt group geometry cannot resist the entered moment about this axis.")
+            axial_per_bolt = loads.axial_tension_N / data.bolt_count
+            moment_per_bolt = [
+                loads.moment_Nm * 1000.0 * y / sum_y_squared
+                for y in row_y
+                for _ in range(data.bolt_columns)
+            ]
+            bolt_tension_forces = [max(0.0, axial_per_bolt + m) for m in moment_per_bolt]
+            max_bolt_tension_N = max(bolt_tension_forces)
+            moment_method = "elastic_bolt_group_tension_distribution_about_horizontal_axis"
+            demand["max_bolt_tension_demand_N"] = max_bolt_tension_N
+            demand["average_direct_shear_per_bolt_N"] = loads.shear_N / data.bolt_count
+            demand["moment_distribution_method"] = moment_method
+        else:
+            max_bolt_tension_N = demand["axial_tension_demand_N"] / data.bolt_count
+            demand["max_bolt_tension_demand_N"] = max_bolt_tension_N
+            demand["average_direct_shear_per_bolt_N"] = loads.shear_N / data.bolt_count
+            demand["moment_distribution_method"] = "single_row_lever_arm_fallback"
+    else:
+        max_bolt_tension_N = demand["axial_tension_demand_N"] / data.bolt_count
+        demand["max_bolt_tension_demand_N"] = max_bolt_tension_N
+        demand["average_direct_shear_per_bolt_N"] = loads.shear_N / data.bolt_count
+        demand["moment_distribution_method"] = moment_method
+    max_bolt_shear_N = loads.shear_N / data.bolt_count
+    shear_ratio = max_bolt_shear_N / (bolt_shear_capacity_N / data.bolt_count) if bolt_shear_capacity_N else math.inf
+    tension_ratio = max_bolt_tension_N / (bolt_tension_capacity_N / data.bolt_count) if bolt_tension_capacity_N else math.inf
+    bearing_ratio = max_bolt_shear_N / (bearing_capacity_N / data.bolt_count) if bearing_capacity_N else math.inf
     interaction = math.hypot(shear_ratio, tension_ratio)
     ratios = {
         "bolt_shear_ratio": shear_ratio,
@@ -126,7 +167,8 @@ def calculate_bolted_connection(loads: ConnectionLoads, data: BoltedConnection) 
             "Not a code-compliant design check and not approval for fabrication or offshore use.",
             "Excludes bolt slip, pretension, combined tension-shear code equations, prying, block shear, tear-out, net-section rupture, fatigue, corrosion and installation tolerances.",
             "Assumes equal load sharing across bolts and the specified number of shear planes.",
-            "The moment-to-force lever-arm idealisation is a user-defined preliminary approximation.",
+            "The default/one-row moment-to-force lever-arm method is a user-defined preliminary approximation; multi-row bolt tension uses elastic axial distribution about one axis only.",
+            "Bolt group shear includes direct shear only; torsional shear distribution and biaxial bending are not implemented.",
         ],
     }
 
