@@ -43,3 +43,54 @@ def reconstruct_physical_response(modes: np.ndarray, modal_response: np.ndarray)
     if not np.isfinite(phi).all() or not np.isfinite(q_modal).all():
         raise ValueError("modes and modal response must be finite.")
     return phi @ q_modal
+
+
+
+def classical_damping_matrix(
+    mass: np.ndarray, modes: np.ndarray, natural_frequencies: np.ndarray,
+    damping_ratios: np.ndarray,
+) -> np.ndarray:
+    """Build physical C for classical modal damping with mass-normalized modes.
+
+    Assumes a complete square modal basis and Phi.T M Phi = I. Then
+    C = M Phi diag(2*zeta_i*omega_i) Phi.T M, giving
+    Phi.T C Phi = diag(2*zeta_i*omega_i).
+    This is an explicit proportional/classical damping construction, not a
+    claim that the platform's real damping is classically proportional.
+    """
+    m = np.asarray(mass, dtype=float)
+    phi = np.asarray(modes, dtype=float)
+    wn = np.asarray(natural_frequencies, dtype=float)
+    zeta = np.asarray(damping_ratios, dtype=float)
+    if m.ndim != 2 or m.shape[0] != m.shape[1]:
+        raise ValueError("mass must be square.")
+    n = m.shape[0]
+    if phi.shape != (n, n) or wn.shape != (n,) or zeta.shape != (n,):
+        raise ValueError("a complete square mode basis and matching modal arrays are required.")
+    if not all(np.isfinite(a).all() for a in (m, phi, wn, zeta)):
+        raise ValueError("modal damping inputs must be finite.")
+    if not np.allclose(m, m.T, rtol=1e-10, atol=1e-12):
+        raise ValueError("mass must be symmetric.")
+    if np.any(wn <= 0) or np.any(zeta < 0):
+        raise ValueError("natural frequencies must be positive and damping ratios nonnegative.")
+    gram = phi.T @ m @ phi
+    if not np.allclose(gram, np.eye(n), rtol=1e-8, atol=1e-10):
+        raise ValueError("modes must be mass-normalized and mutually orthogonal.")
+    modal_c = np.diag(2.0 * zeta * wn)
+    c = m @ phi @ modal_c @ phi.T @ m
+    return 0.5 * (c + c.T)
+
+
+def modal_damping_projection(
+    modes: np.ndarray, damping: np.ndarray
+) -> np.ndarray:
+    """Return Phi.T C Phi after validating compatible finite matrices."""
+    phi = np.asarray(modes, dtype=float)
+    c = np.asarray(damping, dtype=float)
+    if phi.ndim != 2 or c.shape != (phi.shape[0], phi.shape[0]):
+        raise ValueError("damping must be square and match physical DOFs.")
+    if not np.isfinite(phi).all() or not np.isfinite(c).all():
+        raise ValueError("modal damping inputs must be finite.")
+    if not np.allclose(c, c.T, rtol=1e-10, atol=1e-12):
+        raise ValueError("physical damping matrix must be symmetric.")
+    return phi.T @ c @ phi
