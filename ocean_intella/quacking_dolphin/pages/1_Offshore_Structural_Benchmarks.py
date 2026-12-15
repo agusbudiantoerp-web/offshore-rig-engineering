@@ -15,6 +15,7 @@ if str(REPO_ROOT) not in sys.path:
 from engineering_validation.benchmarks.fixed_leg_reference_case import evaluate_fixed_leg_reference_case
 from engineering_validation.benchmarks.fixed_leg_load_assembly_audit import audit_member_load_table
 from engineering_validation.benchmarks.fixed_leg_jacket_beam_loads import evaluate_fixed_leg_jacket_beam_loads
+from engineering_validation.benchmarks.tubular_member_mesh import hollow_tube_mesh
 from engineering_validation.benchmarks.jackup_independent_spectral_benchmark import (
     independent_jackup_finite_depth_benchmark,
 )
@@ -43,6 +44,7 @@ with fixed_tab:
         cm = st.number_input("Inertia coefficient Cm", min_value=0.0, max_value=5.0, value=2.0, step=0.1)
     phase_label = st.selectbox("Wave phase", ["Crest (maximum horizontal velocity)", "Quarter-period (maximum horizontal acceleration)"])
     phase = "crest" if phase_label.startswith("Crest") else "quarter_period"
+    wall_ratio = st.slider("Visual tube wall thickness / outer diameter", min_value=0.02, max_value=0.20, value=0.08, step=0.01, help="Display assumption only. Replace with approved section wall thickness for a project model.")
     density = st.number_input("Seawater density (kg/m³)", min_value=900.0, max_value=1200.0, value=1031.0, step=1.0)
     current = st.number_input("Uniform current speed (m/s)", min_value=0.0, max_value=5.0, value=0.0, step=0.1)
     if st.button("Calculate fixed-leg member loads", type="primary"):
@@ -87,25 +89,56 @@ with fixed_tab:
         node_map = {n.id: n for n in model.nodes}
         fig = go.Figure()
         member_colors = {"LEG": "#2563eb", "HORIZONTAL": "#16a34a", "DIAGONAL": "#d97706"}
+        legend_seen = set()
         for member in model.members:
             a, b = node_map[member.start], node_map[member.end]
-            fig.add_trace(go.Scatter3d(
-                x=[a.x, b.x], y=[a.y, b.y], z=[a.z, b.z],
-                mode="lines", name=member.kind,
-                legendgroup=member.kind,
-                showlegend=member.id == next(m.id for m in model.members if m.kind == member.kind),
-                line={"width": 5 if member.kind == "LEG" else 3, "color": member_colors[member.kind]},
-                hovertext=f"{member.id} · Ø{member.diameter_m:.2f} m",
-                hoverinfo="text",
+            mesh = hollow_tube_mesh(
+                [a.x, a.y, a.z], [b.x, b.y, b.z],
+                member.diameter_m, member.diameter_m * wall_ratio,
+                circumferential_segments=20,
+            )
+            show_legend = member.kind not in legend_seen
+            legend_seen.add(member.kind)
+            fig.add_trace(go.Mesh3d(
+                x=mesh["x"], y=mesh["y"], z=mesh["z"],
+                i=mesh["i"], j=mesh["j"], k=mesh["k"],
+                color=member_colors[member.kind], opacity=0.96,
+                flatshading=True, name=member.kind,
+                legendgroup=member.kind, showlegend=show_legend,
+                lighting={"ambient": 0.42, "diffuse": 0.78, "specular": 0.35,
+                          "roughness": 0.55, "fresnel": 0.12},
+                lightposition={"x": 100, "y": 150, "z": 250},
+                hovertemplate=(
+                    f"{member.id}<br>Type: {member.kind}"
+                    f"<br>Outer Ø: {member.diameter_m:.3f} m"
+                    f"<br>Visual wall: {member.diameter_m * wall_ratio:.3f} m"
+                    "<extra></extra>"
+                ),
             ))
+        # Joint markers help distinguish the member intersections in the model.
+        fig.add_trace(go.Scatter3d(
+            x=[node.x for node in model.nodes],
+            y=[node.y for node in model.nodes],
+            z=[node.z for node in model.nodes],
+            mode="markers", name="Joints",
+            marker={"size": 3, "color": "#e5e7eb",
+                    "line": {"width": 1, "color": "#334155"}},
+            hovertext=[node.id for node in model.nodes],
+            hoverinfo="text",
+        ))
         fig.update_layout(
-            height=620,
+            height=760,
             scene={"xaxis_title": "X (m)", "yaxis_title": "Y (m)",
-                   "zaxis_title": "Z (m)", "aspectmode": "data"},
+                   "zaxis_title": "Z (m)", "aspectmode": "data",
+                   "camera": {"eye": {"x": 1.65, "y": 1.65, "z": 1.25}},
+                   "xaxis": {"showbackground": True, "backgroundcolor": "rgba(220,230,240,0.12)"},
+                   "yaxis": {"showbackground": True, "backgroundcolor": "rgba(220,230,240,0.12)"},
+                   "zaxis": {"showbackground": True, "backgroundcolor": "rgba(220,230,240,0.12)"}},
             margin={"l": 0, "r": 0, "t": 10, "b": 0},
-            legend_title="Member type",
+            legend_title="Structural member",
         )
         st.plotly_chart(fig, use_container_width=True)
+        st.caption(f"3D hollow tubular profile: {len(model.members)} members rendered as shaded meshes. Display wall thickness = {wall_ratio:.0%} of outer diameter (visual assumption only; not a section specification). Rotate, zoom, and hover over members to inspect their profiles and IDs.")
         st.markdown("#### Member-by-member load table")
         st.dataframe(df, use_container_width=True, hide_index=True)
         st.download_button("Download member load CSV", df.to_csv(index=False).encode("utf-8"), "fixed_leg_member_loads_illustrative.csv", "text/csv")
