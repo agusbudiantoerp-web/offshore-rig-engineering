@@ -10,6 +10,7 @@ generation, LangGraph dispatch, and the tool result round-trip only.
 """
 from __future__ import annotations
 
+from dataclasses import asdict, is_dataclass
 import json
 import os
 import sys
@@ -42,8 +43,14 @@ tool_dispatch: dict[str, Any] = {"called": False, "input": None}
 
 
 def mock_validated_solver(inputs):
+    """Capture the validated dataclass and return a non-engineering sentinel."""
     tool_dispatch["called"] = True
-    tool_dispatch["input"] = inputs.model_dump()
+    if is_dataclass(inputs):
+        tool_dispatch["input"] = asdict(inputs)
+    elif hasattr(inputs, "model_dump"):
+        tool_dispatch["input"] = inputs.model_dump()
+    else:
+        tool_dispatch["input"] = dict(vars(inputs))
     return MOCK_RESULT
 
 
@@ -133,6 +140,8 @@ def main() -> int:
     print("PASS: Tool returned the deterministic MOCK_ONLY result.")
     print("PASS: Production static pipelay solver was not called.")
     print(f"Model: {logic.GROQ_MODEL}")
+    print("Captured tool inputs:")
+    print(json.dumps(tool_dispatch["input"], indent=2))
     print("Mock tool result:")
     print(json.dumps(MOCK_RESULT, indent=2))
     print("Assistant response:")
