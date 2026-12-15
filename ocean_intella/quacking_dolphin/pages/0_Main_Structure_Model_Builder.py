@@ -17,7 +17,14 @@ from engineering_validation.geometry.main_structure_model import (
     build_manual_grid, build_template, to_legacy_geometry,
 )
 from engineering_validation.geometry.geometry_register import validate_geometry
-from engineering_validation.geometry.member_assignment import (\n    MATERIALS, apply_member_assignments, default_profile_catalog,\n    validate_member_assignments, validate_profile_catalog,\n)\n
+from engineering_validation.geometry.member_assignment import (
+    MATERIALS, apply_member_assignments, default_profile_catalog,
+    validate_member_assignments, validate_profile_catalog,
+)
+
+if "main_structure_profiles" not in st.session_state:
+    st.session_state["main_structure_profiles"] = pd.DataFrame(default_profile_catalog())
+
 st.set_page_config(page_title="Main Structure Model Builder", page_icon="🏗️", layout="wide")
 st.title("Main Structure Model Builder")
 st.caption("CANONICAL STRUCTURE GEOMETRY · TEMPLATE OR MANUAL GRID · FEM-READY DATA CONTRACT")
@@ -70,6 +77,17 @@ if mode == "Template structure":
     if st.button("Generate template model", type="primary"):
         joints, members = build_template(template, span_x, span_y, height, int(bays), profile)
         st.session_state["main_structure_joints"] = pd.DataFrame(joints)
+        profile_row = {"profile_id": "MODEL_DEFAULT", "section_shape": profile["section_shape"],
+            "outer_diameter_m": profile.get("outer_diameter_m"), "section_width_m": profile.get("section_width_m"),
+            "section_depth_m": profile.get("section_depth_m"), "wall_thickness_m": profile["wall_thickness_m"],
+            "material_grade": material}
+        catalog = st.session_state["main_structure_profiles"].copy()
+        if "MODEL_DEFAULT" not in catalog["profile_id"].astype(str).tolist():
+            catalog = pd.concat([catalog, pd.DataFrame([profile_row])], ignore_index=True)
+        st.session_state["main_structure_profiles"] = catalog
+        for row in members:
+            row["profile_id"] = "MODEL_DEFAULT"
+            row["material_grade"] = material
         st.session_state["main_structure_members"] = pd.DataFrame(members)
         st.session_state["main_structure_model_source"] = f"TEMPLATE: {template}"
 else:
@@ -87,6 +105,17 @@ else:
             parse = lambda value: [float(v.strip()) for v in value.split(",") if v.strip()]
             joints, members = build_manual_grid(parse(x_text), parse(y_text), parse(z_text), profile, braces)
             st.session_state["main_structure_joints"] = pd.DataFrame(joints)
+            profile_row = {"profile_id": "MODEL_DEFAULT", "section_shape": profile["section_shape"],
+                "outer_diameter_m": profile.get("outer_diameter_m"), "section_width_m": profile.get("section_width_m"),
+                "section_depth_m": profile.get("section_depth_m"), "wall_thickness_m": profile["wall_thickness_m"],
+                "material_grade": material}
+            catalog = st.session_state["main_structure_profiles"].copy()
+            if "MODEL_DEFAULT" not in catalog["profile_id"].astype(str).tolist():
+                catalog = pd.concat([catalog, pd.DataFrame([profile_row])], ignore_index=True)
+            st.session_state["main_structure_profiles"] = catalog
+            for row in members:
+                row["profile_id"] = "MODEL_DEFAULT"
+                row["material_grade"] = material
             st.session_state["main_structure_members"] = pd.DataFrame(members)
             st.session_state["main_structure_model_source"] = "MANUAL CARTESIAN GRID"
         except Exception as exc:
