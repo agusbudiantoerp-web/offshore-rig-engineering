@@ -1,53 +1,50 @@
-# Quacking Dolphin — Groq-backed static pipelay assistant
+# Offshore RIG Engineering — Streamlit Workspace
 
-Quacking Dolphin provides a natural-language interface to the preliminary static
-pipelay tool. The configured LLM provider is **Groq only**; the application uses
-Groq's OpenAI-compatible API endpoint and the `openai/gpt-oss-120b` model.
+The primary user interface for this repository is a multi-page Streamlit
+application. The home page is the workspace hub; engineering engines remain
+separate Python modules so numerical logic can be tested independently.
 
-## Run locally (Windows PowerShell)
+## Streamlit entry point
 
-From the repository root:
+- **Main app:** `ocean_intella/quacking_dolphin/app.py`
+- **Dependencies:** `ocean_intella/quacking_dolphin/requirements.txt`
+- **Structural module:** `pages/1_Offshore_Structural_Benchmarks.py`
+- **Pipelay assistant:** `pages/2_Quacking_Dolphin_Pipelay_Assistant.py`
 
-```powershell
-python -m pip install -r ocean_intella/quacking_dolphin/requirements.txt
-Copy-Item .streamlit/secrets.toml.example .streamlit/secrets.toml
-# Edit .streamlit/secrets.toml and set GROQ_API_KEY, or set it in this shell:
-$env:GROQ_API_KEY = "your-groq-key"
-streamlit run ocean_intella/quacking_dolphin/app.py
-```
+## Deploy on Streamlit Community Cloud
 
-Alternatively, create `ocean_intella/quacking_dolphin/config.py` locally with:
+1. Create or open the app in Streamlit Community Cloud.
+2. Select repository `agusbudiantoerp-web/offshore-rig-engineering`.
+3. Select branch `audit/engineering-hardening` while validating this development version.
+4. Set the main file path to `ocean_intella/quacking_dolphin/app.py`.
+5. Confirm the dependency file is `ocean_intella/quacking_dolphin/requirements.txt` (Streamlit detects the requirements file beside the entry point).
+6. Deploy the app.
 
-```python
-GROQ_API_KEY = "your-groq-key"
-```
+The structural benchmark page can be opened without an LLM credential. To enable
+the Quacking Dolphin agent, add `GROQ_API_KEY` in the app's Streamlit Secrets.
+Never commit API credentials to the repository.
 
-That local config file must remain untracked. Never commit or share API credentials.
+## Current modules
 
-## Safe Groq tool-call smoke test
+### Offshore Structural Benchmarks
+- Illustrative fixed-leg jacket geometry and member-wise Morison loads.
+- Hollow tubular 3D visualization; wall thickness slider is a visual assumption.
+- Consistent 3D beam load projection and nodal equilibrium diagnostics.
+- Jack-up finite-depth spectral reference scenarios.
 
-To verify Groq connectivity and LangGraph tool dispatch without executing the
-legacy engineering solver, run this from the repository root:
+### Quacking Dolphin — Pipelay Assistant
+- Groq-backed natural-language interface to preliminary static pipelay analysis.
+- Requires `GROQ_API_KEY` in Streamlit Secrets.
+- A successful tool call is not design verification or operational approval.
 
-```powershell
-python -m engineering_validation.groq_tool_call_smoke
-```
+## Engineering limitations
 
-The smoke test replaces the production adapter in memory with a deterministic
-mock result. A passing result proves only provider connectivity, tool-schema
-transmission, model tool-call generation, LangGraph dispatch and result
-round-trip. It is **not** a Streamlit UI test, numerical solver test, or
-engineering validation.
+The workspace is a development and research application. Demonstration geometry,
+wave conditions, hydrodynamic coefficients, material data, and visual section
+thickness are not project-approved inputs. Structural load projection does not
+yet provide a stiffness solution, support reactions, stress, fatigue, or code
+checks. The inherited pipelay model has unresolved validation items documented
+in `engineering_validation/APPLICATION_TEST_READINESS.md`.
 
-## Streamlit Community Cloud
-
-- App entry point: `ocean_intella/quacking_dolphin/app.py`.
-- Dependency file: `ocean_intella/quacking_dolphin/requirements.txt`.
-- Add `GROQ_API_KEY` in the app's Secrets settings. The example format is in
-  `.streamlit/secrets.toml.example`; local secrets are git-ignored.
-- The UI and returned model ratios are preliminary only. Qualified engineering
-  review remains mandatory before any design or offshore use.
-
-The numerical model has unresolved validation items documented in
-`engineering_validation/APPLICATION_TEST_READINESS.md`. The application must
-not be treated as design-approved or operationally ready.
+All outputs require independent qualified engineering review before design or
+offshore use. The app does not execute orders or provide operational approval.
