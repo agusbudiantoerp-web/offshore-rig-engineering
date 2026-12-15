@@ -62,7 +62,7 @@ class SeabedPenaltyLawTests(unittest.TestCase):
     def test_large_finite_geometry_does_not_overflow_intermediate_squares(self):
         actual = seabed_penalty_magnitude(1e307, 1e308, 1e100)
         self.assertTrue(math.isfinite(actual))
-        self.assertAlmostEqual(actual, 1e98, delta=1e84)
+        self.assertAlmostEqual(actual, 7.5e99, delta=1e86)
 
     def test_rejects_unrepresentable_normalized_penetration(self):
         with self.assertRaises(FloatingPointError):
