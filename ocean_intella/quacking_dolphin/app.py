@@ -56,6 +56,18 @@ with right:
         use_container_width=True,
     )
 
+st.markdown("### 📁 Project Setup & Input Register")
+st.write(
+    "Create a project metadata record, track design-basis document references, "
+    "record input maturity, and export a traceability register as JSON."
+)
+st.page_link(
+    "pages/3_Project_Setup.py",
+    label="Open Project Setup",
+    icon="📁",
+    use_container_width=True,
+)
+
 st.divider()
 st.subheader("Development status")
 status_cols = st.columns(3)
