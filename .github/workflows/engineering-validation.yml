@@ -85,3 +85,21 @@ jobs:
                   process.kill()
                   process.wait(timeout=5)
           PY
+
+  openscad-cad-reference:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install OpenSCAD reference engine
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openscad
+      - name: Install geometry validation dependencies
+        run: python -m pip install numpy trimesh manifold3d
+      - name: Compare Manifold solid with independent OpenSCAD CSG
+        run: python -m unittest discover -s tests -p "test_tubular_joint_openscad.py" -v
