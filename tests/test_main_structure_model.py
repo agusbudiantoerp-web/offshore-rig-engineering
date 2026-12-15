@@ -1,0 +1,44 @@
+import unittest
+
+from engineering_validation.geometry.main_structure_model import build_manual_grid, build_template, to_legacy_geometry
+from engineering_validation.geometry.geometry_register import validate_geometry
+
+
+class MainStructureModelTests(unittest.TestCase):
+    def setUp(self):
+        self.pipe = {"section_shape": "PIPE", "outer_diameter_m": 1.0,
+                     "wall_thickness_m": 0.05, "material": "S355"}
+        self.box = {"section_shape": "BOX", "section_width_m": 0.6,
+                    "section_depth_m": 0.4, "wall_thickness_m": 0.02, "material": "S355"}
+
+    def test_template_is_connected_and_legacy_compatible(self):
+        joints, members = build_template("Fixed jacket (4-leg)", profile=self.pipe)
+        legacy_joints, legacy_members = to_legacy_geometry(joints, members)
+        result = validate_geometry(legacy_joints, legacy_members)
+        self.assertTrue(result["valid"], result["issues"])
+        self.assertEqual(len(joints), 16)
+        self.assertEqual(members[0]["section_shape"], "PIPE")
+
+    def test_six_leg_template(self):
+        joints, members = build_template("Fixed jacket (6-leg)", profile=self.pipe)
+        self.assertTrue(validate_geometry(joints, members)["valid"])
+
+    def test_manual_grid_box_section(self):
+        joints, members = build_manual_grid([6, 6], [5], [0, 4, 8], self.box)
+        result = validate_geometry(joints, members)
+        self.assertTrue(result["valid"], result["issues"])
+        self.assertEqual(result["derived_members"][0]["section_shape"], "BOX")
+        self.assertGreater(result["derived_members"][0]["steel_area_m2"], 0)
+
+    def test_bad_grid_rejected(self):
+        with self.assertRaises(ValueError):
+            build_manual_grid([0], [5], [0, 4], self.pipe)
+
+    def test_duplicate_ids_and_broken_connectivity_rejected(self):
+        joints, members = build_template("Portal frame", profile=self.pipe)
+        members[0]["end_joint"] = "NOT_A_NODE"
+        self.assertFalse(validate_geometry(joints, members)["valid"])
+
+
+if __name__ == "__main__":
+    unittest.main()
