@@ -41,8 +41,12 @@ def evaluate_fixed_leg_jacket_beam_loads(
         raise ValueError("Cd, Cm and current speed must be finite and nonnegative.")
     if phase not in ("crest", "quarter_period"):
         raise ValueError("phase must be 'crest' or 'quarter_period'.")
-    if not isinstance(quadrature_points, int) or quadrature_points < 2:
-        raise ValueError("quadrature_points must be an integer >= 2.")
+    if (
+        isinstance(quadrature_points, (bool, np.bool_))
+        or not isinstance(quadrature_points, (int, np.integer))
+        or quadrature_points < 2
+    ):
+        raise ValueError("quadrature_points must be an integer >= 2 (boolean is invalid).")
 
     node_xyz = {
         node.id: np.array([node.x, node.y, node.z], dtype=float)
