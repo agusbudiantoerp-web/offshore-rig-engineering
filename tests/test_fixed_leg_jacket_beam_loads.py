@@ -56,6 +56,11 @@ class FixedLegJacketBeamLoadsTests(unittest.TestCase):
         for row in result["member_rows"]:
             self.assertLess(row["force_equilibrium_residual_N"], 1e-6)
             self.assertLess(row["moment_equilibrium_residual_Nm"], 1e-6)
+            self.assertLessEqual(row["force_relative_residual"], 1e-8)
+            self.assertLessEqual(row["moment_relative_residual"], 1e-8)
+            self.assertEqual(row["projection_status"], "PASS")
+        self.assertLessEqual(result["maximum_member_force_relative_residual"], 1e-8)
+        self.assertLessEqual(result["maximum_member_moment_relative_residual"], 1e-8)
 
     def test_zero_hydrodynamic_coefficients_produce_zero_external_load(self):
         result = self.evaluate(cd=0.0, cm=0.0)
