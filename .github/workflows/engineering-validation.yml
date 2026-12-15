@@ -5,6 +5,7 @@ on:
     branches: [main, audit/engineering-hardening]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   unit-tests:
