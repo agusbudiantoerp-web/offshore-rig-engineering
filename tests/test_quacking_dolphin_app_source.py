@@ -61,17 +61,17 @@ class QuackingDolphinAppSourceTests(unittest.TestCase):
 
     def test_missing_api_key_does_not_abort_logic_module_import(self):
         self.assertIn(
-            'MODEL = DialogModel("gpt-4o-mini", OPENAI_API_KEY) if OPENAI_API_KEY else None',
+            "MODEL = DialogModel(GROQ_MODEL, GROQ_API_KEY) if GROQ_API_KEY else None",
             self.logic_source,
         )
-        self.assertNotIn('raise RuntimeError(\n        "OPENAI_API_KEY is not configured.', self.logic_source)
+        self.assertNotIn('raise RuntimeError(\n        "GROQ_API_KEY is not configured.', self.logic_source)
 
     def test_whitespace_only_api_key_is_normalized_to_missing(self):
-        self.assertIn("OPENAI_API_KEY = OPENAI_API_KEY.strip() or None", self.logic_source)
+        self.assertIn("GROQ_API_KEY = GROQ_API_KEY.strip() or None", self.logic_source)
 
     def test_missing_api_key_displays_setup_guidance_and_disables_chat(self):
         self.assertIn("if MODEL is None:", self.source)
-        self.assertIn("Tambahkan OPENAI_API_KEY pada Streamlit Secrets", self.source)
+        self.assertIn("Tambahkan GROQ_API_KEY pada Streamlit Secrets", self.source)
         self.assertIn("prompt = None", self.source)
 
     def test_live_pipelay_tool_delegates_to_validated_legacy_adapter(self):
@@ -88,6 +88,11 @@ class QuackingDolphinAppSourceTests(unittest.TestCase):
         self.assertIn('"top_tension_unit": "tonnef"', self.logic_source)
         self.assertIn('"top_tension_kN": result["top_tension_kN"]', self.logic_source)
         self.assertIn('"assessment_status": result["assessment_status"]', self.logic_source)
+
+    def test_provider_is_groq_openai_compatible_endpoint_only(self):
+        self.assertIn('GROQ_BASE_URL = "https://api.groq.com/openai/v1"', self.logic_source)
+        self.assertIn('GROQ_MODEL = "openai/gpt-oss-120b"', self.logic_source)
+        self.assertNotIn("OPENAI_API_KEY", self.logic_source)
 
 
 if __name__ == "__main__":
