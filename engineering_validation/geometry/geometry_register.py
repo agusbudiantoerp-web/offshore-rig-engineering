@@ -46,7 +46,8 @@ def validate_geometry(joints: list[dict], members: list[dict]) -> dict:
         if not math.isfinite(length) or length <= 0:
             issues.append(f"Member {mid or index} has zero or invalid length.")
             continue
-        shape = str(row.get("section_shape", "PIPE") or "PIPE").upper()
+        raw_shape = row.get("section_shape")
+        shape = "PIPE" if raw_shape is None or (isinstance(raw_shape, float) and math.isnan(raw_shape)) or not str(raw_shape).strip() else str(raw_shape).upper()
         try:
             wall = float(row["wall_thickness_m"])
             if not math.isfinite(wall) or wall <= 0:
