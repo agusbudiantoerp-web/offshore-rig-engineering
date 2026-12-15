@@ -16,6 +16,7 @@ from engineering_validation.connection_design import (
     BoltedConnection, ConnectionLoads, WeldedConnection,
     calculate_bolted_connection, calculate_welded_connection,
 )
+from engineering_validation.standards_registry import METHODS, list_standards, resolve_design_basis
 
 st.set_page_config(page_title="Connection Detail & Joint Design", page_icon="🔩", layout="wide")
 st.title("🔩 Connection Detail & Joint Design")
@@ -35,11 +36,28 @@ with meta2:
     joint_ref = st.text_input("Joint / connection ID", value="JNT-001")
 with meta3:
     member_ref = st.text_input("Connected member IDs", value="MEMBER-A / MEMBER-B")
-design_basis = st.selectbox(
-    "Governing design standard (record only)",
-    ["Not selected", "AISC 360-22", "AWS D1.1", "ISO 19902", "API RP 2A-WSD", "EN 1993"],
+standards = list_standards()
+standard_options = [item["code"] for item in standards]
+basis_col1, basis_col2, basis_col3 = st.columns(3)
+with basis_col1:
+    design_basis = st.selectbox("Governing design / reference standard", standard_options)
+with basis_col2:
+    design_method = st.selectbox("Design method", list(METHODS), index=list(METHODS).index("LRFD"))
+with basis_col3:
+    standard_edition = st.text_input("Contractually adopted edition / year", placeholder="Enter edition required by project")
+jurisdiction = st.text_input("Jurisdiction / project authority", placeholder="e.g. Indonesia / project-specific authority")
+basis = resolve_design_basis(design_basis, design_method, standard_edition, jurisdiction)
+selected_standard = basis["standard"]
+st.caption(f"{selected_standard['title']} · {selected_standard['discipline']} · {selected_standard['role']} · {selected_standard['scope']}")
+st.warning(
+    "STANDARD CATALOGUE / IMPLEMENTATION GATE: this selection is captured in the calculation record "
+    "and classifies the required discipline, but the current connection equations are not yet "
+    "clause-verified against this standard. No LRFD/ASD/WSD factors or code load combinations are "
+    "applied. Do not interpret the result as compliance with the selected code."
 )
-st.info("The selected standard is recorded for traceability only. Code-specific resistance factors, load combinations and detailing clauses are not implemented in this screening engine.")
+with st.expander("Browse available standards and implementation status"):
+    for item in standards:
+        st.write(f"**{item['code']}** — {item['title']} · {item['role']} · {item['implementation']}")
 
 st.subheader("1 · Connection loads")
 l1, l2, l3, l4 = st.columns(4)
@@ -136,8 +154,14 @@ if st.button("Run connection screening calculation", type="primary"):
             "project_reference": project_ref,
             "joint_reference": joint_ref,
             "connected_member_ids": member_ref,
-            "recorded_design_standard": design_basis,
-            "design_standard_implementation": "METADATA ONLY — no code-specific checks or factors applied",
+            "design_basis": basis,
+            "design_standard": design_basis,
+            "design_method": design_method,
+            "standard_edition": standard_edition,
+            "jurisdiction": jurisdiction,
+            "design_standard_implementation": basis["implementation_status"],
+            "numerical_code_checks_enabled": basis["numerical_code_checks_enabled"],
+            "calculation_effect": basis["calculation_effect"],
             "calculation_module": "engineering_validation.connection_design",
             "calculation_revision": "preliminary-screening-v1",
         }
@@ -153,6 +177,7 @@ if result:
     st.error(f"STATUS: {result['status']} · Screening: {result['screening_result']}")
     st.markdown("**Project / joint traceability**")
     st.json(result["traceability"])
+    st.error("DESIGN CODE STATUS: CATALOG_ONLY — numerical code provisions and factors are not enabled for this calculation.")
     st.json(result["demands"])
     st.markdown("**Nominal screening resistances**")
     st.json(result["nominal_screening_resistances"])
