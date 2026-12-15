@@ -8,3 +8,7 @@ pydantic>=2.6,<3
 scipy>=1.11,<2
 plotly>=5.18,<7
 reportlab>=4.0,<5
+
+# Solid tubular joint geometry and Manifold Boolean kernel.
+trimesh>=4.4
+manifold3d>=3.0
