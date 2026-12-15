@@ -118,6 +118,7 @@ def calculate_bolted_connection(loads: ConnectionLoads, data: BoltedConnection) 
             bolt_tension_forces = [max(0.0, axial_per_bolt + m) for m in moment_per_bolt]
             max_bolt_tension_N = max(bolt_tension_forces)
             moment_method = "elastic_bolt_group_tension_distribution_about_horizontal_axis"
+            demand["axial_tension_demand_N"] = loads.axial_tension_N
             demand["max_bolt_tension_demand_N"] = max_bolt_tension_N
             demand["average_direct_shear_per_bolt_N"] = loads.shear_N / data.bolt_count
             demand["moment_distribution_method"] = moment_method
