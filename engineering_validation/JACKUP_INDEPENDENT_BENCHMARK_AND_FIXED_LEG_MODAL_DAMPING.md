@@ -192,3 +192,37 @@ reference origin. It is not a support reaction, member-end moment, or proof of
 static equilibrium. No stiffness model, foundation restraint, structural
 response, stress, fatigue, or code check is solved here. The jack-up scenario
 depths are user-selected sensitivity cases, not inferred operating conditions.
+
+
+## 13. Wave screening and application smoke test — 2026-12-15
+
+The fixed-leg reference case now reports the dimensionless quantities
+`H/h`, `H/L`, and `kh`, together with wavelength. These are screening
+indicators for reviewing relative wave height, steepness, and relative depth.
+No universal threshold is encoded and no automatic pass/fail conclusion is
+made about Airy linear-wave validity or wave breaking. The user must confirm
+the selected wave theory against the applicable design basis.
+
+The CI workflow now has two independent jobs:
+- `unit-tests`: isolated engineering guardrail and benchmark unit tests;
+- `streamlit-startup-smoke`: installs the application runtime requirements,
+  starts the Streamlit entry point without requiring a Groq API key, and checks
+  the local Streamlit health endpoint.
+
+Both jobs passed for the startup-smoke workflow run on the audit branch. This
+proves that the app entry point starts in the CI environment; it does not prove
+that a deployed Streamlit Cloud instance is configured, nor does it replace
+manual browser testing of the interactive benchmark page.
+
+To run locally from the repository root:
+
+```powershell
+python -m pip install -r ocean_intella/quacking_dolphin/requirements.txt
+python -m streamlit run ocean_intella/quacking_dolphin/app.py
+```
+
+Open the app's sidebar and select **Offshore Structural Benchmarks**. The
+benchmark page itself does not require `GROQ_API_KEY`; the separate chat
+agent requires that secret to answer chat requests. Use Python 3.11 for parity
+with the CI environment. All displayed reference-case outputs remain
+illustrative and are not project design results.
