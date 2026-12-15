@@ -144,6 +144,9 @@ with fixed_tab:
                 key="jacket_3d_connection_type",
             )
         selected_node = node_map[selected_joint_id]
+        st.session_state["connection_context_type"] = (
+            "BOLTED" if selected_connection_type == "Bolted connection" else "WELDED_FIXED"
+        )
         if not st.session_state.get("connection_context_joint_id"):
             _sync_joint_selector_to_connection_context()
         connected_members = [
