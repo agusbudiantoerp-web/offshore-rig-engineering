@@ -123,6 +123,7 @@ if st.button("Run connection screening calculation", type="primary"):
                 bolt_count=int(bolt_count), bolt_diameter_mm=bolt_d, bolt_fu_mpa=bolt_fu,
                 shear_planes=int(shear_planes), plate_thickness_mm=plate_t,
                 plate_fu_mpa=plate_fu, edge_distance_mm=edge, pitch_mm=pitch,
+                bolt_rows=bolt_rows, bolt_columns=int(bolt_columns),
             ))
         else:
             result = calculate_welded_connection(loads, WeldedConnection(
