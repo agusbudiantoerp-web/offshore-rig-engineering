@@ -1,6 +1,8 @@
 import unittest
 
-from engineering_validation.connection_geometry_3d import build_connection_geometry
+from engineering_validation.connection_geometry_3d import (
+    build_connection_geometry, place_connection_geometry_3d,
+)
 
 
 class ConnectionGeometry3DTests(unittest.TestCase):
@@ -34,6 +36,21 @@ class ConnectionGeometry3DTests(unittest.TestCase):
                 "WELDED_FIXED", 240, 180, 16,
                 effective_weld_length_mm=900,
             )
+
+    def test_places_connection_geometry_at_joint_aligned_to_member_axis(self):
+        geometry = build_connection_geometry("BOLTED", 200, 160, 12, 2, 2, 60, 70, 30, 20)
+        placed = place_connection_geometry_3d(
+            geometry, origin_m=(10.0, 20.0, -5.0), member_axis=(0.0, 0.0, 1.0)
+        )
+        self.assertEqual(len(placed["plate_vertices_m"]), 8)
+        self.assertEqual(len(placed["bolt_centres_m"]), 4)
+        self.assertEqual(placed["plate_vertices_m"][0][2], -5.006)
+        self.assertAlmostEqual(placed["local_frame"]["normal_global"][2], 1.0)
+
+    def test_rejects_zero_primary_member_axis(self):
+        geometry = build_connection_geometry("WELDED_FIXED", 200, 160, 12)
+        with self.assertRaises(ValueError):
+            place_connection_geometry_3d(geometry, (0, 0, 0), (0, 0, 0))
 
     def test_rejects_bolt_layout_outside_plate(self):
         with self.assertRaises(ValueError):
