@@ -163,11 +163,162 @@ def evaluate_bevel_reference(wall_thickness_m: float,
     }
 
 
+
+def _bevel_wedge_mesh(
+    joint: np.ndarray, branch_far: np.ndarray, chord_start: np.ndarray,
+    chord_end: np.ndarray, branch_radius: float, chord_radius: float,
+    wall: float, bevel_angle_deg: float, root_face_m: float, root_gap_m: float,
+    sections: int,
+) -> tuple[trimesh.Trimesh, dict]:
+    """Closed saddle-following cutter for a single-bevel branch preparation."""
+    if not (0.0 <= root_face_m < wall):
+        raise ValueError("root_face_m must be >= 0 and smaller than wall thickness.")
+    if not math.isfinite(root_gap_m) or root_gap_m < 0:
+        raise ValueError("root_gap_m must be finite and non-negative.")
+    if not math.isfinite(bevel_angle_deg) or not (0.0 < bevel_angle_deg < 80.0):
+        raise ValueError("bevel_angle_deg must be between 0 and 80 degrees.")
+    u = branch_far - joint
+    branch_length = float(np.linalg.norm(u))
+    u /= branch_length
+    chord_axis = chord_end - chord_start
+    v = chord_axis / np.linalg.norm(chord_axis)
+    if abs(float(np.dot(u, v))) > 1.0 - 1e-9:
+        raise ValueError("Parallel branch and chord axes cannot define a saddle bevel.")
+    ref = np.array([0.0, 0.0, 1.0])
+    if abs(float(np.dot(u, ref))) > 0.95:
+        ref = np.array([0.0, 1.0, 0.0])
+    e1 = np.cross(u, ref)
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(u, e1)
+    projection = np.eye(3) - np.outer(v, v)
+    a = float(u @ projection @ u)
+    if a <= 1e-12:
+        raise ValueError("Degenerate saddle intersection geometry.")
+    inner_radius = branch_radius - wall
+    radial_values = np.linspace(inner_radius, branch_radius, 9)
+    theta_values = np.linspace(0.0, 2.0 * math.pi, max(96, sections * 2), endpoint=False)
+    points = np.zeros((2, len(theta_values), len(radial_values), 3), dtype=float)
+    overlap = max(branch_radius * 1e-5, 1e-7)
+    tan_angle = math.tan(math.radians(bevel_angle_deg))
+    bevel_width = (wall - root_face_m) / tan_angle
+    for i, theta in enumerate(theta_values):
+        radial_direction = math.cos(theta) * e1 + math.sin(theta) * e2
+        for j, radius in enumerate(radial_values):
+            radial = radius * radial_direction
+            b = 2.0 * float(u @ projection @ radial)
+            cc = float(radial @ projection @ radial - chord_radius * chord_radius)
+            discriminant = b*b - 4.0*a*cc
+            if discriminant < 0:
+                raise RuntimeError("Saddle intersection is absent at a bevel section.")
+            root = math.sqrt(max(discriminant, 0.0))
+            roots = sorted(((-b-root)/(2*a), (-b+root)/(2*a)))
+            candidates = [station for station in roots
+                          if station >= -1e-8 and station <= branch_length + 1e-8]
+            if not candidates:
+                raise RuntimeError("Saddle intersection falls outside the branch member.")
+            saddle_station = max(0.0, candidates[0])
+            radial_depth = radius - inner_radius
+            bevel_offset = max(0.0, radial_depth - root_face_m) / tan_angle
+            bevel_station = saddle_station + root_gap_m + bevel_offset
+            points[0, i, j] = joint + (saddle_station - overlap) * u + radial
+            points[1, i, j] = joint + (bevel_station + overlap) * u + radial
+
+    n_theta, n_radial = len(theta_values), len(radial_values)
+    vertices = points.reshape((-1, 3)).tolist()
+    def idx(side: int, i: int, j: int) -> int:
+        return side * n_theta * n_radial + (i % n_theta) * n_radial + j
+    faces = []
+    # Saddle-side and bevel-side surfaces, periodic in theta.
+    for side in (0, 1):
+        for i in range(n_theta):
+            ni = (i + 1) % n_theta
+            for j in range(n_radial - 1):
+                a0, a1 = idx(side, i, j), idx(side, ni, j)
+                b0, b1 = idx(side, i, j+1), idx(side, ni, j+1)
+                faces.extend([(a0, a1, b1), (a0, b1, b0)])
+    # Close the inner and outer radial boundaries.
+    for i in range(n_theta):
+        ni = (i + 1) % n_theta
+        for j in (0, n_radial - 1):
+            a0, a1 = idx(0, i, j), idx(0, ni, j)
+            b0, b1 = idx(1, i, j), idx(1, ni, j)
+            faces.extend([(a0, b0, b1), (a0, b1, a1)])
+    wedge = trimesh.Trimesh(vertices=vertices, faces=faces, process=True)
+    wedge.fix_normals()
+    if not wedge.is_watertight or not wedge.is_winding_consistent or wedge.volume <= 0:
+        raise RuntimeError("Generated bevel cutter is not a closed positive-volume solid.")
+    return wedge, {
+        "root_face_m": float(root_face_m),
+        "root_gap_m": float(root_gap_m),
+        "bevel_angle_deg": float(bevel_angle_deg),
+        "bevel_run_m": float(bevel_width),
+        "bevel_surface_point_count": int(n_theta * n_radial),
+        "bevel_surface_vertices_xyz_m": points[1].tolist(),
+        "root_surface_vertices_xyz_m": points[0].tolist(),
+        "bevel_cutter_is_watertight": bool(wedge.is_watertight),
+        "bevel_cutter_volume_m3": float(wedge.volume),
+    }
+
+
+def _openscad_transform(start: np.ndarray, end: np.ndarray) -> str:
+    axis = end - start
+    transform = trimesh.geometry.align_vectors([0.0, 0.0, 1.0], axis / np.linalg.norm(axis))
+    if transform is None:
+        raise ValueError("Cannot create OpenSCAD reference transform.")
+    transform[:3, 3] = start
+    return "[" + ",".join(
+        "[" + ",".join(f"{float(v):.12g}" for v in row) + "]"
+        for row in transform
+    ) + "]"
+
+
+def _openscad_polyhedron(vertices: list, faces: list) -> str:
+    pts = ",".join("[" + ",".join(f"{float(v):.12g}" for v in p) + "]" for p in vertices)
+    tris = ",".join("[" + ",".join(str(int(v)) for v in face) + "]" for face in faces)
+    return f"polyhedron(points=[{pts}], faces=[{tris}], convexity=10);"
+
+
+def _build_openscad_reference(parsed: list, chord: dict, chord_start: np.ndarray,
+                              chord_end: np.ndarray, bevel_cutters: dict) -> str:
+    """Emit an OpenSCAD CSG model for independent Boolean-engine evaluation."""
+    lines = [
+        "// Independent OpenSCAD CSG reference; units: metres.",
+        "// Render: openscad -o tubular_joint_reference.stl tubular_joint_reference.scad",
+        "$fn = 128;",
+    ]
+    chord_matrix = _openscad_transform(chord_start, chord_end)
+    chord_length = float(np.linalg.norm(chord_end - chord_start))
+    for member in parsed:
+        if member["member_id"] == chord["member_id"]:
+            continue
+        wedge = bevel_cutters[member["member_id"]]
+        length = float(np.linalg.norm(member["end"] - member["start"]))
+        branch_matrix = _openscad_transform(member["start"], member["end"])
+        module_name = member["member_id"].replace("-", "_") + "_reference"
+        lines.extend([
+            f"module {module_name}() {{",
+            "  difference() {",
+            f"    multmatrix(m={branch_matrix}) {{",
+            "      difference() {",
+            f"        cylinder(h={length:.12g}, r={member['diameter']/2:.12g}, center=false);",
+            f"        cylinder(h={length:.12g}, r={member['diameter']/2-member['wall']:.12g}, center=false);",
+            "      }",
+            "    }",
+            f"    multmatrix(m={chord_matrix}) {{ cylinder(h={chord_length:.12g}, r={chord['diameter']/2:.12g}, center=false); }}",
+            "    " + _openscad_polyhedron(wedge.vertices.tolist(), wedge.faces.tolist()),
+            "  }",
+            "}",
+            f"{module_name}();",
+        ])
+    return "\\n".join(lines) + "\\n"
+
 def build_watertight_tubular_joint(
     joint_xyz_m: tuple[float, float, float],
     members: list[dict],
     bevel_angle_deg: float = 35.0,
     circumferential_sections: int = 96,
+    root_face_m: float = 0.002,
+    root_gap_m: float = 0.003,
 ) -> dict:
     """Create closed hollow tube solids and trim branch solids against chord OD."""
     joint = _finite_vector(joint_xyz_m, "joint_xyz_m")
@@ -205,6 +356,7 @@ def build_watertight_tubular_joint(
     solids = []
     saddle_checks = []
     bevel_checks = []
+    bevel_cutters = {}
     for member in parsed:
         outer_radius = member["diameter"] / 2.0
         solid = _hollow_tube_solid(
@@ -218,6 +370,14 @@ def build_watertight_tubular_joint(
                 circumferential_sections,
             )
             solid = _boolean_difference(solid, cutter)
+            bevel_cutter, bevel_geometry = _bevel_wedge_mesh(
+                joint, member["far"], chord_cut_start, chord_cut_end,
+                outer_radius, chord["diameter"] / 2.0, member["wall"],
+                bevel_angle_deg, root_face_m, root_gap_m,
+                circumferential_sections,
+            )
+            solid = _boolean_difference(solid, bevel_cutter)
+            bevel_cutters[member["member_id"]] = bevel_cutter
             reference = _independent_saddle_reference(
                 {"joint_xyz_m": joint, "far_xyz_m": member["far"],
                  "diameter_m": member["diameter"]},
@@ -240,8 +400,14 @@ def build_watertight_tubular_joint(
         else:
             saddle_status = "NOT_APPLICABLE — chord"
         if not is_chord:
-            bevel = evaluate_bevel_reference(member["wall"], bevel_angle_deg)
+            bevel = evaluate_bevel_reference(member["wall"] - root_face_m, bevel_angle_deg)
+            bevel.update(bevel_geometry)
             bevel["member_id"] = member["member_id"]
+            bevel["validation_status"] = (
+                "PASS" if bevel["bevel_cutter_is_watertight"]
+                and bevel["absolute_residual_m"] <= max(1e-12, member["wall"] * 1e-10)
+                else "REVIEW REQUIRED"
+            )
             bevel_checks.append(bevel)
         solids.append({
             "member_id": member["member_id"],
@@ -267,12 +433,17 @@ def build_watertight_tubular_joint(
         "member_solids": solids,
         "independent_saddle_checks": saddle_checks,
         "independent_bevel_checks": bevel_checks,
+        "root_face_m": float(root_face_m),
+        "root_gap_m": float(root_gap_m),
+        "openscad_reference_scad": _build_openscad_reference(
+            parsed, chord, chord_cut_start, chord_cut_end, bevel_cutters
+        ),
         "geometry_validation_status": "GEOMETRY_CHECKS_PASS — NOT FABRICATION APPROVED" if all_checks_pass else "REVIEW REQUIRED",
         "design_status": "REVIEW REQUIRED",
         "limitations": [
             "Ideal straight circular cylinders only; no eccentricity, ovality, taper or measured section tolerances.",
             "Boolean trim removes the branch from the finite chord OD; chord is intentionally left uncut.",
-            "Bevel is independently dimension-checked only; no bevel groove, root face, root gap or backing is cut into the solid.",
+            "Saddle-following bevel wedge, root face and root gap are cut into branch solids; independently render the OpenSCAD CSG reference before fabrication.",
             "No weld volume, weld size, access, WPS/PQR, weld capacity, fatigue or tubular-joint resistance check.",
             "Manifold tessellation is a geometric solid model, not a native parametric CAD/fabrication exchange model.",
             "Actual member wall thickness must come from an approved section schedule, not a display ratio.",
