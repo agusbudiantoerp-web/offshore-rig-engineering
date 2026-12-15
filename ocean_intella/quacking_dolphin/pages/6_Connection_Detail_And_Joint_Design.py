@@ -45,6 +45,8 @@ st.session_state["jacket_3d_connection_type"] = (
 context_joint_id = st.session_state.get("connection_context_joint_id", "")
 context_member_ids = st.session_state.get("connection_context_member_ids", [])
 context_joint_xyz = st.session_state.get("connection_context_joint_xyz_m")
+if context_joint_id:
+    st.session_state["jacket_3d_selected_joint"] = context_joint_id
 st.subheader("0 · Project and joint traceability")
 if context_joint_id:
     st.success(
