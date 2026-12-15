@@ -144,3 +144,27 @@ For jack-up finite-depth project results, provide design water depth (ft) and co
 For fixed-leg member-level loading, provide a geometry/structural model export containing node coordinates, member connectivity, section diameters, and member type/orientation. Confirm whether the two diameters/counts in the notebook represent vertical legs/columns or another equivalent grouping, plus Cd/Cm and any marine growth/current assumptions.
 
 No original notebook or production solver was changed.
+
+
+## 11. Parametric fixed-leg jacket reference geometry
+
+A geometry-only reference generator is available in
+`engineering_validation/benchmarks/fixed_leg_reference_geometry.py`.
+It creates a symmetric four-leg jacket with vertical leg segments, perimeter
+horizontal members at each elevation, and X-bracing on each face and bay.
+Coordinates use metres, with SWL at z=0 and seabed at z=-water_depth.
+
+The defaults (61 m water depth, 30 m leg spacing, three bays, 1.8 m leg
+diameter and 0.9 m brace diameter) are software demonstration assumptions.
+They are not extracted from the reviewed notebook or any field project.
+The generated model is explicitly tagged
+`ILLUSTRATIVE_REFERENCE_ONLY`. Geometry validation checks unique IDs,
+connectivity, positive dimensions, and elevation coverage; it is not a
+structural adequacy check.
+
+The generated member endpoints can be passed to the independent Morison
+member-load utility. Before using results as design evidence, replace every
+assumed dimension and coefficient with an approved project model, and add
+actual support/foundation stiffness, hydrodynamic coefficients, marine growth,
+current, shielding, and structural element formulation. Endpoint force
+interpolation is not a substitute for consistent beam-element load vectors.
