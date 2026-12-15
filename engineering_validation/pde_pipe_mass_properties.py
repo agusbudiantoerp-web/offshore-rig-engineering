@@ -241,6 +241,8 @@ def compare_inherited_mass_parameter(
         return abs(mp - value) / value
 
     errors = {key: relative_error(value) for key, value in candidates.items()}
+    if not all(math.isfinite(error) for error in errors.values()):
+        raise ValueError("relative mass-property comparison exceeds finite numeric range")
     matches = {key: error <= tol for key, error in errors.items()}
     if matches["net_submerged_mass_kg_m"] and not matches["structural_mass_kg_m"]:
         interpretation = "numerically_matches_net_submerged_mass_not_structural_mass"
