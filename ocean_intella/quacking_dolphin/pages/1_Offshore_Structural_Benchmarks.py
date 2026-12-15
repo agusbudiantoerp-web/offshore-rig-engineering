@@ -15,7 +15,7 @@ if str(REPO_ROOT) not in sys.path:
 from engineering_validation.benchmarks.fixed_leg_reference_case import evaluate_fixed_leg_reference_case
 from engineering_validation.benchmarks.fixed_leg_load_assembly_audit import audit_member_load_table
 from engineering_validation.benchmarks.fixed_leg_jacket_beam_loads import evaluate_fixed_leg_jacket_beam_loads
-from engineering_validation.benchmarks.tubular_member_mesh import hollow_tube_mesh
+from engineering_validation.benchmarks.tubular_member_mesh import hollow_tube_mesh\nfrom engineering_validation.benchmarks.tubular_joint_mesh import build_tubular_joint_detail
 from engineering_validation.connection_geometry_3d import (
     place_connection_geometry_3d, build_tubular_joint_intersections,
 )
@@ -163,20 +163,58 @@ with fixed_tab:
             f"{len(connected_members)} · largest connected member OD: {local_diameter:.3f} m. "
             "A saved detail from the Connection Detail workbench is overlaid when its joint ID matches."
         )
+        # Build a trimmed tubular joint mesh for the selected connected members.
+        joint_member_inputs = []
+        for member in connected_members:
+            a_node, b_node = node_map[member.start], node_map[member.end]
+            joint_member_inputs.append({
+                "member_id": member.id, "kind": member.kind,
+                "start_xyz_m": (a_node.x, a_node.y, a_node.z),
+                "end_xyz_m": (b_node.x, b_node.y, b_node.z),
+                "diameter_m": float(member.diameter_m),
+                "wall_thickness_m": float(member.diameter_m * wall_ratio),
+            })
+        tubular_detail = None
+        try:
+            if len(joint_member_inputs) >= 2:
+                tubular_detail = build_tubular_joint_detail(
+                    (selected_node.x, selected_node.y, selected_node.z),
+                    joint_member_inputs, bevel_angle_deg=35.0,
+                )
+                st.warning(
+                    "Tubular joint mesh uses sampled triangle clipping. Bevel and weld traces are "
+                    "geometric guides only; this is not a watertight CAD Boolean or fabrication model. "
+                    "Design status: REVIEW REQUIRED."
+                )
+        except (ValueError, ArithmeticError) as exc:
+            st.error(f"Could not build trimmed tubular joint mesh: {exc}")
+
         member_colors = {"LEG": "#2563eb", "HORIZONTAL": "#16a34a", "DIAGONAL": "#d97706"}
         legend_seen = set()
         for member in model.members:
             a, b = node_map[member.start], node_map[member.end]
-            mesh = hollow_tube_mesh(
-                [a.x, a.y, a.z], [b.x, b.y, b.z],
-                member.diameter_m, member.diameter_m * wall_ratio,
-                circumferential_segments=20,
-            )
+            trimmed = None
+            if tubular_detail:
+                trimmed = next((item for item in tubular_detail["member_meshes"]
+                                if item["member_id"] == member.id), None)
+            if trimmed:
+                vertices = trimmed["vertices_xyz_m"]
+                faces = trimmed["faces"]
+                mx, my, mz = ([point[i] for point in vertices] for i in range(3))
+                mi, mj, mk = ([face[i] for face in faces] for i in range(3))
+            else:
+                mesh = hollow_tube_mesh(
+                    [a.x, a.y, a.z], [b.x, b.y, b.z],
+                    member.diameter_m, member.diameter_m * wall_ratio,
+                    circumferential_segments=20,
+                )
+                mx, my, mz = mesh["x"], mesh["y"], mesh["z"]
+                mi, mj, mk = mesh["i"], mesh["j"], mesh["k"]
             show_legend = member.kind not in legend_seen
             legend_seen.add(member.kind)
             fig.add_trace(go.Mesh3d(
-                x=mesh["x"], y=mesh["y"], z=mesh["z"],
-                i=mesh["i"], j=mesh["j"], k=mesh["k"],
+                x=mx, y=my, z=mz,
+                i=mi, j=mj, k=mk,
                 color=member_colors[member.kind], opacity=0.96,
                 flatshading=True, name=member.kind,
                 legendgroup=member.kind, showlegend=show_legend,
@@ -190,53 +228,37 @@ with fixed_tab:
                     "<extra></extra>"
                 ),
             ))
-        # Calculate ideal cylinder-cylinder intersection curves for every connected
-        # tubular member pair at the selected joint (LEG preferred as chord).
-        joint_member_inputs = []
-        for member in connected_members:
-            start_node = node_map[member.start]
-            end_node = node_map[member.end]
-            joint_member_inputs.append({
-                "member_id": member.id,
-                "kind": member.kind,
-                "start_xyz_m": (start_node.x, start_node.y, start_node.z),
-                "end_xyz_m": (end_node.x, end_node.y, end_node.z),
-                "diameter_m": float(member.diameter_m),
-            })
-        tubular_joint_result = None
-        if len(joint_member_inputs) >= 2:
-            try:
-                tubular_joint_result = build_tubular_joint_intersections(
-                    (selected_node.x, selected_node.y, selected_node.z),
-                    joint_member_inputs,
-                )
-                for curve_index, curve in enumerate(
-                    tubular_joint_result["intersection_curves"], start=1
-                ):
-                    xyz = curve["points_xyz_m"]
-                    fig.add_trace(go.Scatter3d(
-                        x=[point[0] for point in xyz],
-                        y=[point[1] for point in xyz],
-                        z=[point[2] for point in xyz],
-                        mode="lines",
-                        line={"color": "#f43f5e", "width": 7},
-                        name="Tubular saddle intersection" if curve_index == 1 else None,
-                        showlegend=(curve_index == 1),
-                        hovertemplate=(
-                            f"Actual ideal-cylinder intersection · "
-                            f"{curve['branch_member_id']} × {curve['chord_member_id']}"
-                            "<extra></extra>"
-                        ),
-                    ))
-                st.info(
-                    f"Tubular intersection geometry: chord {tubular_joint_result['chord_member_id']} · "
-                    f"{len(tubular_joint_result['intersection_curves'])} calculated branch/chord "
-                    "surface intersection curve(s)."
-                )
-            except ValueError as exc:
-                st.warning(f"Tubular joint intersection geometry unavailable: {exc}")
-        else:
-            st.warning("At least two connected tubular members are required to calculate a saddle intersection.")
+        # Render saddle intersection, nominal bevel guide and weld path on the selected joint.
+        if tubular_detail:
+            for curve_index, curve in enumerate(tubular_detail["joint_curves"], start=1):
+                weld = curve["saddle_weld_path_xyz_m"]
+                bevel = curve["bevel_guide_xyz_m"]
+                fig.add_trace(go.Scatter3d(
+                    x=[p[0] for p in weld], y=[p[1] for p in weld], z=[p[2] for p in weld],
+                    mode="lines", line={"color": "#f43f5e", "width": 7},
+                    name="Saddle / weld path" if curve_index == 1 else None,
+                    showlegend=(curve_index == 1),
+                    hovertemplate=(
+                        f"Saddle / weld guide · {curve['branch_member_id']} × "
+                        f"{curve['chord_member_id']}<extra></extra>"
+                    ),
+                ))
+                fig.add_trace(go.Scatter3d(
+                    x=[p[0] for p in bevel], y=[p[1] for p in bevel], z=[p[2] for p in bevel],
+                    mode="lines", line={"color": "#fbbf24", "width": 4, "dash": "dash"},
+                    name="Nominal bevel guide" if curve_index == 1 else None,
+                    showlegend=(curve_index == 1),
+                    hovertemplate=(
+                        f"Nominal bevel guide · {curve['nominal_bevel_angle_deg']:.1f}° · "
+                        f"width {curve['nominal_bevel_width_m']*1000:.1f} mm<extra></extra>"
+                    ),
+                ))
+            st.caption(
+                f"Mesh: {tubular_detail['mesh_status']} · Chord: "
+                f"{tubular_detail['chord_member_id']} · "
+                f"Intersection curves: {len(tubular_detail['joint_curves'])} · "
+                f"Design: {tubular_detail['design_status']}"
+            )
 
         # Render the saved connection-workbench geometry at this selected jacket joint.
         # The local plate normal is aligned to the largest connected member axis.
