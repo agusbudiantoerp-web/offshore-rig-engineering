@@ -175,18 +175,36 @@ with fixed_tab:
                 "diameter_m": float(member.diameter_m),
                 "wall_thickness_m": float(member.diameter_m * wall_ratio),
             })
+        bevel_cols = st.columns(3)
+        with bevel_cols[0]:
+            bevel_angle_input = st.number_input(
+                "Brace bevel angle (deg)", min_value=15.0, max_value=70.0,
+                value=35.0, step=1.0, key="tubular_bevel_angle_deg",
+            )
+        with bevel_cols[1]:
+            root_face_input_mm = st.number_input(
+                "Root face (mm)", min_value=0.0, max_value=20.0,
+                value=2.0, step=0.5, key="tubular_root_face_mm",
+            )
+        with bevel_cols[2]:
+            root_gap_input_mm = st.number_input(
+                "Root gap (mm)", min_value=0.0, max_value=20.0,
+                value=3.0, step=0.5, key="tubular_root_gap_mm",
+            )
         tubular_detail = None
         try:
             if len(joint_member_inputs) >= 2:
                 tubular_detail = build_watertight_tubular_joint(
                     (selected_node.x, selected_node.y, selected_node.z),
-                    joint_member_inputs, bevel_angle_deg=35.0,
+                    joint_member_inputs, bevel_angle_deg=float(bevel_angle_input),
                     circumferential_sections=96,
+                    root_face_m=float(root_face_input_mm) / 1000.0,
+                    root_gap_m=float(root_gap_input_mm) / 1000.0,
                 )
                 st.warning(
-                    "Tubular members are rendered from closed hollow solids trimmed by a Manifold Boolean. "
-                    "Independent saddle and planar bevel-dimension checks are reported below. The bevel "
-                    "surface itself is not yet cut into the solid; all design outputs remain REVIEW REQUIRED."
+                    "Brace solids include a saddle-following single-bevel cut with the selected root face "
+                    "and root gap. The OpenSCAD CSG reference is available for independent Boolean-engine "
+                    "rendering. Geometry validation does not approve weld procedure or fabrication."
                 )
         except (ValueError, ArithmeticError) as exc:
             st.error(f"Could not build trimmed tubular joint mesh: {exc}")
@@ -252,12 +270,26 @@ with fixed_tab:
                 "reference_residual_m": item["absolute_residual_m"],
                 "validation_status": item["validation_status"],
             } for item in tubular_detail["independent_bevel_checks"]]
-            st.caption("Bevel validation is a planar dimensional reference only; no bevel face is yet modeled.")
+            st.caption(
+                "Actual bevel surface is cut into the branch solid. Root face and root gap are explicit inputs; "
+                "bevel-angle geometry is still a nominal single-bevel preparation, not a qualified WPS detail."
+            )
             st.dataframe(pd.DataFrame(bevel_rows), use_container_width=True, hide_index=True)
             st.caption(
                 f"Geometry checks: {tubular_detail['geometry_validation_status']} · "
                 f"Chord: {tubular_detail['chord_member_id']} · "
                 f"Design: {tubular_detail['design_status']}"
+            )
+            st.download_button(
+                "Download independent OpenSCAD CSG reference",
+                tubular_detail["openscad_reference_scad"].encode("utf-8"),
+                "tubular_joint_independent_reference.scad",
+                "text/plain",
+                help="Open this file in OpenSCAD and render an independent CSG mesh for comparison.",
+            )
+            st.caption(
+                f"Bevel angle {bevel_angle_input:.1f}° · root face {root_face_input_mm:.1f} mm · "
+                f"root gap {root_gap_input_mm:.1f} mm. All design status remains REVIEW REQUIRED."
             )
 
         # Render the saved connection-workbench geometry at this selected jacket joint.
@@ -431,10 +463,11 @@ with fixed_tab:
                 "to overlay the saved detail."
             )
         st.warning(
-            "Solid Boolean geometry is still an idealized geometric model. The bevel is only checked against an "
-            "independent planar width equation and is not cut into the solid. Actual wall schedules, root face, "
-            "root gap, weld procedure, access, tolerances, local stress concentration, fatigue and API RP 2A "
-            "tubular-joint resistance are not validated. All results remain REVIEW REQUIRED."
+            "The branch solid now includes a nominal saddle-following bevel cut, root face and root gap. "
+            "The chord remains uncut. OpenSCAD CSG is provided for independent Boolean-engine comparison, "
+            "but no OpenSCAD render comparison has yet been executed by CI. Actual section schedules, fit-up "
+            "tolerances, backing, WPS/PQR, weld capacity, fatigue and API RP 2A tubular-joint resistance "
+            "remain unvalidated. All results remain REVIEW REQUIRED."
         )
         st.markdown("#### Member-by-member load table")
         st.dataframe(df, use_container_width=True, hide_index=True)
