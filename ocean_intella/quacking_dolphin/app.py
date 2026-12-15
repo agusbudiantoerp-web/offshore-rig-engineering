@@ -29,6 +29,10 @@ st.page_link("pages/3_Project_Setup.py", label="Open Project Setup", icon="📁"
 st.markdown("### 📐 Geometry Builder")
 st.write("Create joint coordinates and tubular/box member connectivity, validate geometry integrity, and export the register for controlled engineering review.")
 st.page_link("pages/4_Geometry_Builder.py", label="Open Geometry Builder", icon="📐", use_container_width=True)
+st.markdown("### 🧮 FEM Structural Analysis Foundation")
+st.write("Assemble 3D frame element stiffness, global stiffness matrix, boundary conditions and linear static displacement solution using the canonical assigned model.")
+st.page_link("pages/7_FEM_Structural_Analysis_Foundation.py", label="Open FEM Structural Analysis Foundation", icon="🧮", use_container_width=True)
+
 st.markdown("### 🔩 Connection Detail & Joint Design")
 st.write("Bolted and fixed welded connection screening, dimensioned conceptual details, axial/shear/moment inputs, preliminary capacity ratios, and PDF calculation reports.")
 st.page_link("pages/6_Connection_Detail_And_Joint_Design.py", label="Open Connection Detail & Joint Design", icon="🔩", use_container_width=True)
