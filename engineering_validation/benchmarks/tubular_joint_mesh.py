@@ -151,10 +151,18 @@ def build_tubular_joint_detail(
         # A second guide curve offset axially along the branch surface. This
         # visualizes nominal bevel land/width; it is not a machined bevel face.
         bevel_points = (points + bevel_width * axis).tolist()
+        band_vertices = points.tolist() + bevel_points
+        count = len(points)
+        band_faces = []
+        for index in range(count):
+            nxt = (index + 1) % count
+            band_faces.extend(([index, nxt, count + nxt], [index, count + nxt, count + index]))
         detail_curves.append({
             **curve,
             "saddle_weld_path_xyz_m": curve["points_xyz_m"],
             "bevel_guide_xyz_m": bevel_points,
+            "bevel_band_vertices_xyz_m": band_vertices,
+            "bevel_band_faces": band_faces,
             "nominal_wall_thickness_m": thickness,
             "nominal_bevel_angle_deg": float(bevel_angle_deg),
             "nominal_bevel_width_m": float(bevel_width),
