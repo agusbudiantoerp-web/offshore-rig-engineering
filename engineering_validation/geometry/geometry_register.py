@@ -67,7 +67,10 @@ def validate_geometry(joints: list[dict], members: list[dict]) -> dict:
             else:
                 raise ValueError
         except (KeyError, TypeError, ValueError, OverflowError):
-            issues.append(f"Member {mid or index} has invalid {shape} section dimensions.")
+            if shape == "PIPE":
+                issues.append(f"Member {mid or index} has invalid tubular diameter or wall thickness.")
+            else:
+                issues.append(f"Member {mid or index} has invalid {shape} section dimensions.")
             continue
         derived.append({"member_id": mid, "start_joint": start, "end_joint": end,
                         "length_m": length, "section_shape": shape, **dims,
