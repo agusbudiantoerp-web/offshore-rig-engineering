@@ -24,8 +24,8 @@ if str(ROOT) not in sys.path:
 if str(APP_DIR) not in sys.path:
     sys.path.insert(0, str(APP_DIR))
 
-from langchain_core.messages import HumanMessage, SystemMessage
-from langgraph.prebuilt import create_react_agent
+from langchain_core.messages import HumanMessage
+from langchain.agents import create_agent
 
 import logic
 
@@ -66,9 +66,14 @@ def main() -> int:
     # module is not imported, and no engineering calculation is performed.
     logic.run_validated_static_pipelay = mock_validated_solver
 
-    agent = create_react_agent(
+    agent = create_agent(
         logic.MODEL.openai_client,
         tools=[logic.get_static_pipelay_res],
+        system_prompt=(
+            "You are running a software-only integration test. "
+            "Call the requested tool once with the supplied inputs. "
+            "Do not claim this is a real engineering analysis."
+        ),
     )
 
     values = {
@@ -106,16 +111,7 @@ def main() -> int:
     try:
         result = agent.invoke(
             {
-                "messages": [
-                    SystemMessage(
-                        content=(
-                            "You are running a software-only integration test. "
-                            "Call the requested tool once with the supplied inputs. "
-                            "Do not claim this is a real engineering analysis."
-                        )
-                    ),
-                    HumanMessage(content=request),
-                ]
+                "messages": [HumanMessage(content=request)]
             },
             config={"recursion_limit": 6},
         )
