@@ -195,7 +195,12 @@ def _bevel_wedge_mesh(
     if a <= 1e-12:
         raise ValueError("Degenerate saddle intersection geometry.")
     inner_radius = branch_radius - wall
-    radial_values = np.linspace(inner_radius, branch_radius, 9)
+    # Extend the cutter slightly beyond both tube skins. This avoids
+    # coplanar Boolean boundaries exactly on the inner/outer cylindrical faces.
+    radial_overlap = max(wall * 0.10, branch_radius * 0.01, 1e-4)
+    radial_values = np.linspace(
+        inner_radius - radial_overlap, branch_radius + radial_overlap, 11
+    )
     theta_values = np.linspace(0.0, 2.0 * math.pi, max(96, sections * 2), endpoint=False)
     points = np.zeros((2, len(theta_values), len(radial_values), 3), dtype=float)
     overlap = max(branch_radius * 1e-5, 1e-7)
