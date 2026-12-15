@@ -205,17 +205,6 @@ with fixed_tab:
                     "line": {"width": 2, "color": "#ffffff"}},
             hovertemplate=f"Selected joint: {selected_joint_id}<extra></extra>",
         ))
-        # Joint markers help distinguish the member intersections in the model.
-        fig.add_trace(go.Scatter3d(
-            x=[node.x for node in model.nodes],
-            y=[node.y for node in model.nodes],
-            z=[node.z for node in model.nodes],
-            mode="markers", name="Joints",
-            marker={"size": 3, "color": "#e5e7eb",
-                    "line": {"width": 1, "color": "#334155"}},
-            hovertext=[node.id for node in model.nodes],
-            hoverinfo="text",
-        ))
         fig.update_layout(
             height=760,
             scene={"xaxis_title": "X (m)", "yaxis_title": "Y (m)",
