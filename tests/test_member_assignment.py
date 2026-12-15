@@ -1,0 +1,54 @@
+import unittest
+
+from engineering_validation.geometry.member_assignment import (
+    MATERIALS, apply_member_assignments, default_profile_catalog,
+    validate_member_assignments, validate_profile_catalog,
+)
+
+
+class MemberAssignmentTests(unittest.TestCase):
+    def setUp(self):
+        self.members = [
+            {"member_id": "LEG_1", "start_joint": "N1", "end_joint": "N2",
+             "section_shape": "PIPE", "outer_diameter_m": 1.2, "wall_thickness_m": 0.04,
+             "material": "S355"},
+            {"member_id": "BRACE_1", "start_joint": "N2", "end_joint": "N3",
+             "section_shape": "PIPE", "outer_diameter_m": 0.8, "wall_thickness_m": 0.03,
+             "material": "S275"},
+        ]
+
+    def test_profile_catalog_has_pipe_and_box(self):
+        profiles = default_profile_catalog()
+        self.assertTrue(validate_profile_catalog(profiles)["valid"])
+
+    def test_assign_different_profiles_material_and_connections(self):
+        profiles = default_profile_catalog()
+        assignments = [
+            {**self.members[0], "profile_id": "CHS_1200x40", "material_grade": "S355",
+             "section_roll_deg": 15, "start_connection_type": "BOLTED"},
+            {**self.members[1], "profile_id": "RHS_600x400x25", "material_grade": "S275",
+             "section_roll_deg": 45, "end_connection_type": "WELDED"},
+        ]
+        result = validate_member_assignments(assignments, profiles)
+        self.assertTrue(result["valid"], result["issues"])
+        enriched = apply_member_assignments(assignments, profiles)
+        self.assertEqual(enriched[0]["section_shape"], "PIPE")
+        self.assertEqual(enriched[1]["section_shape"], "BOX")
+        self.assertEqual(enriched[0]["material_properties"]["fy_mpa"], MATERIALS["S355"]["fy_mpa"])
+        self.assertEqual(enriched[0]["start_connection_type"], "BOLTED")
+
+    def test_invalid_profile_and_connection_rejected(self):
+        profiles = default_profile_catalog()
+        bad = [{**self.members[0], "profile_id": "UNKNOWN", "start_connection_type": "MAGIC"}]
+        result = validate_member_assignments(bad, profiles)
+        self.assertFalse(result["valid"])
+        self.assertTrue(result["issues"])
+
+    def test_bad_section_dimensions_rejected(self):
+        profiles = default_profile_catalog()
+        profiles[0]["wall_thickness_m"] = 1.0
+        self.assertFalse(validate_profile_catalog(profiles)["valid"])
+
+
+if __name__ == "__main__":
+    unittest.main()
