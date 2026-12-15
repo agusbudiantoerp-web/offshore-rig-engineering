@@ -364,7 +364,24 @@ def build_watertight_tubular_joint(
     # Jacket legs are continuous through a brace node. Extend the cutter behind
     # the selected node so a finite segment endpoint does not create a false
     # half-saddle or leave a spurious branch end cap.
-    chord_extension = max(2.0 * m["diameter"] for m in parsed if m["member_id"] != chord["member_id"])
+    chord_radius = chord["diameter"] / 2.0
+    branch_members = [m for m in parsed if m["member_id"] != chord["member_id"]]
+    extension_candidates = []
+    for branch_member in branch_members:
+        branch_axis = branch_member["far"] - joint
+        branch_axis /= np.linalg.norm(branch_axis)
+        cosine = float(np.dot(branch_axis, chord_axis))
+        sine = math.sqrt(max(0.0, 1.0 - cosine * cosine))
+        if sine <= 1e-6:
+            raise ValueError("Near-parallel branch/chord axes cannot define a stable saddle trim.")
+        projected_intersection_extent = (
+            (chord_radius + branch_member["diameter"] / 2.0 + root_gap_m)
+            / sine * abs(cosine)
+            + branch_member["diameter"] / 2.0
+        )
+        extension_candidates.append(max(2.0 * branch_member["diameter"],
+                                        projected_intersection_extent))
+    chord_extension = max(extension_candidates)
     chord_cut_start = joint - chord_extension * chord_axis
     chord_cut_end = chord["far"]
     solids = []
