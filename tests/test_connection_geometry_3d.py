@@ -87,9 +87,10 @@ class ConnectionGeometry3DTests(unittest.TestCase):
         # Every returned point lies on both ideal cylinder surfaces.
         for x, y, z in curve["points_xyz_m"]:
             self.assertAlmostEqual((x*x + y*y) ** 0.5, 1.0, places=7)
-            self.assertAlmostEqual((x*x + y*y) ** 0.5, 1.0, places=7)
-            self.assertAlmostEqual((x*x + y*y) ** 0.5, 1.0, places=7)
+            self.assertAlmostEqual((y*y + z*z) ** 0.5, 0.5, places=7)
             self.assertLessEqual(x, 5.0 + 1e-8)
+            self.assertGreaterEqual(-z, -1e-8)
+            self.assertLessEqual(-z, 5.0 + 1e-8)
 
     def test_rejects_member_not_connected_to_selected_joint(self):
         from engineering_validation.connection_geometry_3d import build_tubular_joint_intersections
