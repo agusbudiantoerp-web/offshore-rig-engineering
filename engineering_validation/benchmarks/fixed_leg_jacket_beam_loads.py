@@ -67,6 +67,10 @@ def evaluate_fixed_leg_jacket_beam_loads(
     member_vectors = {}
     direct_force = np.zeros(3, dtype=float)
     direct_moment = np.zeros(3, dtype=float)
+    # Independently re-integrate the raw quadrature arrays rather than relying
+    # on the wrench totals returned by member_morison_wrench.
+    sampled_force = np.zeros(3, dtype=float)
+    sampled_moment = np.zeros(3, dtype=float)
 
     for member in model.members:
         start = node_xyz[member.start]
@@ -82,6 +86,18 @@ def evaluate_fixed_leg_jacket_beam_loads(
         distributed = np.asarray(wrench["distributed_forces_global"], dtype=float)
         weights = np.asarray(wrench["integration_weights_m"], dtype=float)
         if positions.shape[0]:
+            if (positions.ndim != 2 or positions.shape[1] != 3
+                    or distributed.shape != positions.shape
+                    or weights.shape != (positions.shape[0],)
+                    or not np.isfinite(positions).all()
+                    or not np.isfinite(distributed).all()
+                    or not np.isfinite(weights).all()):
+                raise ArithmeticError(f"invalid raw quadrature arrays for member {member.id}.")
+            raw_weighted_forces = distributed * weights[:, None]
+            raw_force = np.sum(raw_weighted_forces, axis=0)
+            raw_moment = np.sum(np.cross(positions, raw_weighted_forces), axis=0)
+            sampled_force += raw_force
+            sampled_moment += raw_moment
             projected = consistent_beam_load_vector_3d(
                 start, end, positions, distributed, weights,
             )
@@ -133,8 +149,11 @@ def evaluate_fixed_leg_jacket_beam_loads(
         assembled_force += force_at_node
         assembled_moment += couple_at_node + np.cross(node_xyz[node_id], force_at_node)
 
-    force_residual_vector = assembled_force - direct_force
-    moment_residual_vector = assembled_moment - direct_moment
+    # The raw-sample sums are the independent reference for nodal assembly.
+    wrench_sample_force_residual = direct_force - sampled_force
+    wrench_sample_moment_residual = direct_moment - sampled_moment
+    force_residual_vector = assembled_force - sampled_force
+    moment_residual_vector = assembled_moment - sampled_moment
     force_scale = max(float(np.linalg.norm(direct_force)), 1.0)
     moment_scale = max(float(np.linalg.norm(direct_moment)), 1.0)
     return {
@@ -146,8 +165,20 @@ def evaluate_fixed_leg_jacket_beam_loads(
         "member_load_vectors_global": member_vectors,
         "nodal_loads_global": node_loads,
         "direct_distributed_resultant": {
-            "force_N": direct_force,
-            "moment_about_global_origin_Nm": direct_moment,
+            "force_N": sampled_force,
+            "moment_about_global_origin_Nm": sampled_moment,
+            "integration_source": "independent_sum_of_raw_morison_quadrature_samples",
+        },
+        "member_wrench_cross_check": {
+            "force_residual_vector_N": wrench_sample_force_residual,
+            "moment_residual_vector_Nm": wrench_sample_moment_residual,
+            "force_residual_norm_N": float(np.linalg.norm(wrench_sample_force_residual)),
+            "moment_residual_norm_Nm": float(np.linalg.norm(wrench_sample_moment_residual)),
+            "status": (
+                "PASS" if np.linalg.norm(wrench_sample_force_residual) <= 1e-8 * max(float(np.linalg.norm(sampled_force)), 1.0)
+                and np.linalg.norm(wrench_sample_moment_residual) <= 1e-8 * max(float(np.linalg.norm(sampled_moment)), 1.0)
+                else "REVIEW_REQUIRED"
+            ),
         },
         "assembled_nodal_resultant": {
             "force_N": assembled_force,
@@ -170,6 +201,8 @@ def evaluate_fixed_leg_jacket_beam_loads(
         ),
         "load_projection_status": (
             "PASS" if all(row["projection_status"] == "PASS" for row in member_rows)
+            and np.linalg.norm(wrench_sample_force_residual) <= 1e-8 * force_scale
+            and np.linalg.norm(wrench_sample_moment_residual) <= 1e-8 * moment_scale
             and np.linalg.norm(force_residual_vector) <= 1e-8 * force_scale
             and np.linalg.norm(moment_residual_vector) <= 1e-8 * moment_scale
             else "REVIEW_REQUIRED"
