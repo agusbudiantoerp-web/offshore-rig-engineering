@@ -249,7 +249,7 @@ def build_tubular_joint_detail(
         "mesh_status": "SAMPLED TRIMMED VISUALIZATION — NOT CAD/FABRICATION READY",
         "design_status": "REVIEW REQUIRED",
         "limitations": [
-            "Triangle-centroid clipping approximates a Boolean cut; accuracy depends on mesh resolution.",
+            "Triangle polygon clipping with edge bisection approximates a Boolean cut; accuracy depends on mesh resolution.",
             "No watertight shell, exact intersection trimming or solid CAD Boolean is produced.",
             "Bevel is an offset guide, not a modeled groove or qualified weld preparation.",
             "Weld trace is the ideal saddle intersection; no weld throat, size, access or capacity check is made.",
