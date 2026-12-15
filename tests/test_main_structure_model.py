@@ -1,4 +1,6 @@
+import ast
 import unittest
+from pathlib import Path
 
 from engineering_validation.geometry.main_structure_model import build_manual_grid, build_template, to_legacy_geometry
 from engineering_validation.geometry.geometry_register import validate_geometry
@@ -10,6 +12,15 @@ class MainStructureModelTests(unittest.TestCase):
                      "wall_thickness_m": 0.05, "material": "S355"}
         self.box = {"section_shape": "BOX", "section_width_m": 0.6,
                     "section_depth_m": 0.4, "wall_thickness_m": 0.02, "material": "S355"}
+
+    def test_streamlit_page_and_home_parse_and_navigation(self):
+        root = Path(__file__).parents[1]
+        page = root / "ocean_intella" / "quacking_dolphin" / "pages" / "0_Main_Structure_Model_Builder.py"
+        home = root / "ocean_intella" / "quacking_dolphin" / "app.py"
+        ast.parse(page.read_text(encoding="utf-8"))
+        home_source = home.read_text(encoding="utf-8")
+        ast.parse(home_source)
+        self.assertIn("pages/0_Main_Structure_Model_Builder.py", home_source)
 
     def test_template_is_connected_and_legacy_compatible(self):
         joints, members = build_template("Fixed jacket (4-leg)", profile=self.pipe)
