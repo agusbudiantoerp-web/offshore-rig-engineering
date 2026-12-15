@@ -16,6 +16,7 @@ from engineering_validation.benchmarks.fixed_leg_reference_case import evaluate_
 from engineering_validation.benchmarks.fixed_leg_load_assembly_audit import audit_member_load_table
 from engineering_validation.benchmarks.fixed_leg_jacket_beam_loads import evaluate_fixed_leg_jacket_beam_loads
 from engineering_validation.benchmarks.tubular_member_mesh import hollow_tube_mesh
+from engineering_validation.connection_geometry_3d import place_connection_geometry_3d
 from engineering_validation.benchmarks.jackup_independent_spectral_benchmark import (
     independent_jackup_finite_depth_benchmark,
 )
@@ -188,36 +189,88 @@ with fixed_tab:
                     "<extra></extra>"
                 ),
             ))
-        # Highlight selected node and show a schematic connection symbol.
-        # A horizontal XY symbol is used solely for visual identification.
-        ring_angles = [2.0 * 3.141592653589793 * i / 48 for i in range(49)]
-        ring_x = [selected_node.x + symbol_radius * __import__("math").cos(a) for a in ring_angles]
-        ring_y = [selected_node.y + symbol_radius * __import__("math").sin(a) for a in ring_angles]
-        ring_z = [selected_node.z for _ in ring_angles]
-        if selected_connection_type == "Bolted connection":
+        # Render the saved connection-workbench geometry at this selected jacket joint.
+        # The local plate normal is aligned to the largest connected member axis.
+        saved_geometry = st.session_state.get("connection_context_geometry")
+        saved_joint_id = st.session_state.get("connection_context_geometry_joint_id")
+        geometry_is_linked = bool(saved_geometry) and saved_joint_id == selected_joint_id
+        if geometry_is_linked and connected_members:
+            primary_member = max(connected_members, key=lambda member: member.diameter_m)
+            other_node_id = (
+                primary_member.end if primary_member.start == selected_joint_id
+                else primary_member.start
+            )
+            other_node = node_map[other_node_id]
+            member_axis = (
+                other_node.x - selected_node.x,
+                other_node.y - selected_node.y,
+                other_node.z - selected_node.z,
+            )
+            placed = place_connection_geometry_3d(
+                saved_geometry,
+                (selected_node.x, selected_node.y, selected_node.z),
+                member_axis,
+            )
+            plate_vertices = placed["plate_vertices_m"]
+            plate_faces = [
+                (0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6),
+                (0, 4, 5), (0, 5, 1), (1, 5, 6), (1, 6, 2),
+                (2, 6, 7), (2, 7, 3), (3, 7, 4), (3, 4, 0),
+            ]
+            fig.add_trace(go.Mesh3d(
+                x=[p[0] for p in plate_vertices],
+                y=[p[1] for p in plate_vertices],
+                z=[p[2] for p in plate_vertices],
+                i=[face[0] for face in plate_faces],
+                j=[face[1] for face in plate_faces],
+                k=[face[2] for face in plate_faces],
+                color="#94a3b8", opacity=0.88, name="Parametric connection plate",
+                hovertemplate=(
+                    f"{saved_geometry['connection_type']} plate · "
+                    f"{saved_geometry['plate']['width_mm']:.0f} × "
+                    f"{saved_geometry['plate']['height_mm']:.0f} × "
+                    f"{saved_geometry['plate']['thickness_mm']:.1f} mm"
+                    "<extra></extra>"
+                ),
+            ))
+            if saved_geometry["connection_type"] == "BOLTED":
+                for index, ends in enumerate(placed["bolt_shank_ends_m"], start=1):
+                    fig.add_trace(go.Scatter3d(
+                        x=[ends[0][0], ends[1][0]],
+                        y=[ends[0][1], ends[1][1]],
+                        z=[ends[0][2], ends[1][2]],
+                        mode="lines", line={"color": "#eab308", "width": 8},
+                        name="Bolts" if index == 1 else None,
+                        showlegend=(index == 1),
+                        hovertemplate=f"Bolt {index} · Ø{saved_geometry['bolt_diameter_mm']:.1f} mm<extra></extra>",
+                    ))
+            else:
+                for index, path_xyz in enumerate(placed["weld_paths_m"], start=1):
+                    fig.add_trace(go.Scatter3d(
+                        x=[p[0] for p in path_xyz], y=[p[1] for p in path_xyz],
+                        z=[p[2] for p in path_xyz], mode="lines",
+                        line={"color": "#f97316", "width": max(5, saved_geometry["weld_leg_mm"])},
+                        name="Weld bead path" if index == 1 else None,
+                        showlegend=(index == 1),
+                        hovertemplate=f"Weld path {index} · leg {saved_geometry['weld_leg_mm']:.1f} mm<extra></extra>",
+                    ))
+            st.info(
+                "The selected joint is displaying the saved Connection Detail workbench geometry. "
+                "The plate normal is aligned to the largest connected member axis as a visualization "
+                "convention; actual tubular cut-outs, eccentricities, weld access and fabrication fit-up "
+                "are not solved."
+            )
+        else:
+            # No saved detail exists for this joint yet: retain a location-only marker.
+            ring_angles = [2.0 * 3.141592653589793 * i / 48 for i in range(49)]
+            ring_x = [selected_node.x + symbol_radius * __import__("math").cos(a) for a in ring_angles]
+            ring_y = [selected_node.y + symbol_radius * __import__("math").sin(a) for a in ring_angles]
+            ring_z = [selected_node.z for _ in ring_angles]
             fig.add_trace(go.Scatter3d(
                 x=ring_x, y=ring_y, z=ring_z, mode="lines",
                 line={"color": "#facc15", "width": 7},
-                name="Conceptual connection plate boundary",
-                hovertemplate="Conceptual plate boundary<extra></extra>",
-            ))
-            bolt_angles = [2.0 * 3.141592653589793 * i / 8 for i in range(8)]
-            bolt_radius = symbol_radius * 0.78
-            fig.add_trace(go.Scatter3d(
-                x=[selected_node.x + bolt_radius * __import__("math").cos(a) for a in bolt_angles],
-                y=[selected_node.y + bolt_radius * __import__("math").sin(a) for a in bolt_angles],
-                z=[selected_node.z for _ in bolt_angles],
-                mode="markers", name="Conceptual bolt positions",
-                marker={"size": 7, "color": "#f8fafc", "symbol": "circle",
-                        "line": {"width": 2, "color": "#92400e"}},
-                hovertemplate="Schematic bolt position — not a bolt specification<extra></extra>",
-            ))
-        else:
-            fig.add_trace(go.Scatter3d(
-                x=ring_x, y=ring_y, z=ring_z, mode="lines",
-                line={"color": "#f97316", "width": 10},
-                name="Conceptual weld path",
-                hovertemplate="Conceptual weld path<extra></extra>",
+                name="Joint location marker",
+                hovertemplate="No saved detail geometry for this joint<extra></extra>",
             ))
         fig.add_trace(go.Scatter3d(
             x=[selected_node.x], y=[selected_node.y], z=[selected_node.z],
