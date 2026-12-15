@@ -65,6 +65,17 @@ def evaluate_fixed_leg_reference_case(
     period = wave_period_s
     omega = 2.0 * math.pi / period
     k = finite_depth_wave_number_si(period_s=period, water_depth_m=water_depth_m)
+    wavelength = 2.0 * math.pi / k
+    wave_screening = {
+        "relative_wave_height_H_over_h": wave_height_m / water_depth_m,
+        "wave_steepness_H_over_L": wave_height_m / wavelength,
+        "relative_depth_kh": k * water_depth_m,
+        "wavelength_m": wavelength,
+        "interpretation": (
+            "Dimensionless screening indicators only; they do not establish "
+            "Airy-theory validity or wave-breaking limits."
+        ),
+    }
     amplitude = wave_height_m / 2.0
     time = 0.0 if phase == "crest" else period / 4.0
     node_map = {n.id: np.array([n.x, n.y, n.z], dtype=float) for n in model.nodes}
@@ -110,8 +121,10 @@ def evaluate_fixed_leg_reference_case(
             "endpoint_force_conservation_residual_N": float(np.linalg.norm(total["force_residual"])),
             "moment_reference_origin_m": origin.tolist(),
         },
+        "wave_screening": wave_screening,
         "model_class": "ILLUSTRATIVE_REFERENCE_ONLY",
         "limitations": [
+            "Dimensionless wave indicators are reported for review; no universal validity threshold is applied.",
             "No structural stiffness, support reactions, member stress or code check is calculated.",
             "Endpoint force interpolation is for resultant-force conservation, not consistent beam-end loads.",
             "Wave kinematics use linear Airy theory and a single regular wave phase.",
