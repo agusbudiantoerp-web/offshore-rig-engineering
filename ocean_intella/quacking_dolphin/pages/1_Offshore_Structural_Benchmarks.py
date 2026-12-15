@@ -140,8 +140,15 @@ with fixed_tab:
             beam_rows = []
             for row in beam_result["member_rows"]:
                 vector = beam_result["member_load_vectors_global"][row["member_id"]]
+                dof_labels = (
+                    "Fx_start_N", "Fy_start_N", "Fz_start_N",
+                    "Mx_start_Nm", "My_start_Nm", "Mz_start_Nm",
+                    "Fx_end_N", "Fy_end_N", "Fz_end_N",
+                    "Mx_end_Nm", "My_end_Nm", "Mz_end_Nm",
+                )
                 beam_rows.append({
                     **row,
+                    **{label: float(value) for label, value in zip(dof_labels, vector)},
                     "global_beam_vector_norm": float((vector @ vector) ** 0.5),
                 })
             beam_df = pd.DataFrame(beam_rows)
