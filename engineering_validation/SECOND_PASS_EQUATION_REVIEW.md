@@ -588,23 +588,60 @@ Thus a single `mp` cannot be accepted as both structural inertial mass and net s
 No values or solver terms were changed. This is a model-form blocker, not a conclusion that a particular replacement value is correct. The notebook remains unexecuted.
 
 
-## 38. Three-leg jack-up — wave-to-response spectral transfer dimensional audit
+## 38. Three-leg jack-up — corrected wave-to-Morison transfer derivation
 
-The reviewed notebook defines the Pierson–Moskowitz elevation spectrum as
-`S_eta(omega)=0.0081*g**2/omega**5*exp(-B/omega**4)`, with `g=32.2 ft/s²`. Its units are therefore `ft²·s` when angular frequency is in rad/s. The structural transfer denominator
-`(k1-m*omega**2)**2+c1**2*omega**2`
-has units `(lb/ft)² = slug²/s⁴` for the declared `m`, `k1`, and `c1`.
+The initial dimensional screen correctly identified that the inherited `G_omega2` is not a force-per-wave-elevation transfer, but its interpretation is now made more precise.
 
-However, the numerator multiplier is currently
-`G_omega2=(3*pi/8*(rho_g/g)*D**2*CM)**2`.
-With `rho_g/g` in slug/ft³ and `D` in ft, this multiplier has units `slug²/ft²`. Consequently, the integrand in the variance expression has units `s⁵`; after integration over `domega` the result has units `s⁴`, and its square root has units `s²`, not the declared displacement unit ft.
+For a fixed vertical circular member under linear Airy waves, the horizontal particle-acceleration amplitude per unit surface-elevation amplitude is
+`omega^2 cosh(k(z+h))/sinh(kh)`. The Morison inertia force per unit member length is
+`rho C_M (pi D^2/4) * particle_acceleration`. Integrating over the full water column gives:
 
-This is a source-backed dimensional inconsistency under the notebook's own parameter units. It indicates that the wave-elevation-to-hydrodynamic-force transfer is not fully represented or not documented in the current expression. A physically dimensioned transfer would need to account for the appropriate wave-particle acceleration mapping and the leg's distributed-load integration (or an explicitly derived equivalent); this audit does not prescribe the missing factors or assume a particular wave theory.
+`H_F_eta(omega) = N rho C_M (pi D^2/4) omega^2/k`
 
-The PM spectral form itself is consistent with the cited representation `S(omega)=A*omega^-5*exp(-B/omega^4)`, `A=0.0081*g²`, `B=3.11/Hs²` (see the source discussion at https://www.mdpi.com/1424-8220/23/7/3415). The unresolved issue is the separate hydrodynamic force-transfer multiplier and its units, not the algebraic PM spectrum form. The finite integration band 0.16–1.6 rad/s remains an additional open convergence question.
+because
+`integral[-h,0] cosh(k(z+h))/sinh(kh) dz = 1/k`.
 
-**Disposition:** high-priority model-form blocker for interpreting the jack-up `sigma`, deck displacement, per-leg shear and overturning moment. Do not use the current outputs as dimensionally established engineering quantities. Required evidence: derive the force PSD from the wave-elevation spectrum through the selected wave kinematics and Morison inertia model, integrate the distributed load over the modeled leg, and independently verify the resulting transfer-function units. No formula, parameter, or notebook output was changed; the reviewed notebook remains unexecuted.
+For the deep-water limit, `k=omega^2/g`, so:
 
+`H_F_eta = N rho C_M (pi D^2/4) g`.
+
+This is a force-per-wave-elevation transfer with units `lb/ft` in the notebook's FPS basis. It assumes constant diameter and `C_M`, full-depth member exposure, vertical members, fixed structure, and coherent in-phase force on all `N` legs. If leg positions create material phase differences, the leg contributions require their spatial phase factors rather than simple multiplication by `N`.
+
+The reviewed notebook's
+`G_omega2 = (3*pi/8 * (rho_g/g) * D**2 * CM)**2`
+uses mass density but lacks the acceleration factor required to produce force per elevation. It also contains a factor `1/2` relative to the three-leg transfer per unit surface elevation derived above. That half-factor could correspond to converting wave height to amplitude, but the input `S_eta` is already a surface-elevation spectrum; it must not be inserted again without an explicit change of spectral variable. Under the stated full-depth/deep-water assumptions, the current coefficient is therefore not the required transfer function.
+
+The PM spectrum form itself is not rejected on the basis of `Hs_m` being in metres while `g` is in ft/s²: `B=3.11/Hs_m**2` is a time-to-the-minus-fourth parameter, and `A=0.0081*g**2` gives an elevation spectrum in the selected length unit squared times seconds. The source describes the PM angular-frequency spectrum and its coefficients in Eqs. (6)–(8). The remaining spectral-convention issue is the notebook's leading factor `2` in the variance integral. The cited spectral construction gives harmonic amplitude `A_k=sqrt(2 S(omega_k) Delta omega)`, while the variance contribution of each cosine component is `A_k**2/2=S Delta omega`; for that one-sided convention the variance is `integral S(omega) d omega`, not `integral 2 S(omega) d omega`. The notebook must document a different two-sided convention if the factor 2 is retained.
+
+For the SDOF platform model, the consistent chain is:
+
+`S_x(omega) = |H_F_eta(omega) / (k1 - m omega**2 + i c1 omega)|**2 S_eta(omega)`
+
+`sigma_x**2 = integral[0,infinity] S_x(omega) d omega`
+
+The current finite band `0.16–1.6 rad/s` still requires tail/convergence checks. The conversion `v=3 sigma` is a three-standard-deviation response estimate, not a deterministic maximum. The later division `k1*v/3` assumes `k1` is the global platform stiffness and that total base shear is shared equally by three legs; the notebook does not document either assumption. The `265 ft` moment arm also needs a structural load-path reference.
+
+Added `engineering_validation/jackup_spectral_transfer.py` as an isolated reference implementation of the integrated Morison inertia transfer and the SDOF complex transfer. Tests cover the analytical depth integral, the deep-water limit, dynamic-stiffness form, and invalid input rejection. It is not wired into the notebook. No jack-up response was recomputed and no inherited formula or result was changed.
+
+## 39. Fixed-leg platform — response peak semantics and requested time horizon
+
+The reviewed fixed-leg notebook evaluates `for t in range(int(30/0.2))`, which produces 150 samples from 0.0 through 29.8 s. The nominal 30 s endpoint is not evaluated. This is a deterministic sampling-range fact; it does not establish that the response has converged or that the missing endpoint changes the reported peak.
+
+The same loop updates `max1=max(max1,xi1)` and `max2=max(max2,xi2)`, then reports `abs(max1)` and `abs(max2)`. This computes the magnitude of the largest signed (positive) sample, not the maximum absolute response over the full time history. If the intended metric is peak displacement magnitude, a larger negative excursion can be missed. If the intended metric is the largest positive excursion, the existing operation is consistent but should be labelled accordingly.
+
+**Disposition:** medium-priority post-processing clarification. Confirm whether the reported response is a positive peak or an absolute peak, then define the time grid to include the requested final time if 30 s is the intended horizon. No time history was executed, no peak value was recomputed, and no reviewed or original notebook was modified.
+
+## 40. Fixed-leg platform — modal normalization, wave-frequency load projection, and physical reconstruction
+
+The reviewed notebook's generalized eigenproblem is `(K - omega_r**2 M) phi_r = 0`. Its mass-normalization procedure divides each mode by `sqrt(phi_r.T M phi_r)`. For symmetric positive-definite `M` and symmetric `K), the two modes are mass-orthogonal; this normalization is therefore mathematically appropriate when the off-diagonal modal mass is zero (or numerically negligible). The intended checks are `Phi.T M Phi = I` and `Phi.T K Phi = diag(omega_r**2)`. Added `engineering_validation/fixed_leg_modal_audit.py` to provide independent normalization, generalized-force projection, and reconstruction references, with regression tests against the notebook's stated `M` and `K`.
+
+A material source defect was found in the load path. The notebook defines the physical wave angular frequency as `omega=0.408 rad/s` (consistent with `2*pi/T` for `T=15.4 s`), and the wave-acceleration helper `du(z,t,omega)` uses that frequency and its second harmonic. However, the two physical force components `p1` and `p2` were evaluated by passing the two structural natural frequencies `omega1` and `omega2` into the wave-kinematics function. This means the two components of one physical load vector were being generated from different artificial wave frequencies. The modal forcing must instead be `Q_r(t)=phi_r.T @ P(t)`, where the same physical load vector `P(t)=[p1(t),p2(t)]` is used for every mode and is generated at the actual wave frequency.
+
+A second source defect occurred after modal convolution. For mass-normalized modes, the physical displacement vector is `q(t)=Phi @ eta(t)`, where `eta=[eta1,eta2]` contains modal coordinates and the columns of `Phi` are the mode shapes. The inherited expressions `x1.T @ [y1,y2]` and `x2.T @ [y1,y2]` do not perform that reconstruction: they mix components of each mode vector with the two modal coordinates. The reviewed notebook was corrected to form `physical_response = X * Matrix([y1,y2])` and read the two physical DOFs from that vector.
+
+**Safe reviewed-copy corrections made:** all three wave-load evaluations now use the declared wave frequency `omega`; modal response reconstruction now uses the mode matrix `X`. The original notebook remains untouched. The reviewed notebook's previous outputs were cleared, and the notebook was not executed. New source regression tests require the common wave frequency and correct `Phi @ eta` reconstruction. Numerical helper tests check mass normalization, force projection, and reconstruction identities.
+
+**Still open:** confirm that the two modal damping ratios `zeta1,zeta2` represent a valid classical/proportional damping approximation; verify the physical meaning and units of `p1,p2` and their force integration limits; check whether the wave-load phase factors across the structural members are negligible; and correct the peak-response tracking/time-grid semantics from Section 39. The current notebook contains only the inertia component of Morison loading in `q_`; omission of drag must be an explicit modeling scope decision, not assumed valid for all sea states. No response history or engineering result was recalculated.
 ## 39. Fixed-leg platform — response peak semantics and requested time horizon
 
 The reviewed fixed-leg notebook evaluates `for t in range(int(30/0.2))`, which produces 150 samples from 0.0 through 29.8 s. The nominal 30 s endpoint is not evaluated. This is a deterministic sampling-range fact; it does not establish that the response has converged or that the missing endpoint changes the reported peak.
