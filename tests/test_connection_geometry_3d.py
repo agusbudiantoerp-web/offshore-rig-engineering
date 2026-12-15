@@ -108,5 +108,50 @@ class ConnectionGeometry3DTests(unittest.TestCase):
             )
 
 
+class TubularJointMeshTests(unittest.TestCase):
+    def _three_member_joint(self):
+        return [
+            {"member_id": "LEG-01", "kind": "LEG",
+             "start_xyz_m": (0, 0, -4), "end_xyz_m": (0, 0, 0),
+             "diameter_m": 2.0, "wall_thickness_m": 0.08},
+            {"member_id": "BRACE-01", "kind": "DIAGONAL",
+             "start_xyz_m": (0, 0, 0), "end_xyz_m": (4, 0, 0),
+             "diameter_m": 0.8, "wall_thickness_m": 0.04},
+            {"member_id": "HORZ-01", "kind": "HORIZONTAL",
+             "start_xyz_m": (0, 0, 0), "end_xyz_m": (0, 4, 0),
+             "diameter_m": 0.6, "wall_thickness_m": 0.03},
+        ]
+
+    def test_three_member_leg_brace_horizontal_joint_trims_all_connected_tubes(self):
+        from engineering_validation.benchmarks.tubular_joint_mesh import build_tubular_joint_detail
+        detail = build_tubular_joint_detail((0, 0, 0), self._three_member_joint())
+        self.assertEqual(detail["chord_member_id"], "LEG-01")
+        self.assertEqual(len(detail["member_meshes"]), 3)
+        self.assertEqual(len(detail["joint_curves"]), 2)
+        self.assertEqual(detail["design_status"], "REVIEW REQUIRED")
+        self.assertTrue(all(m["removed_triangle_count"] > 0 for m in detail["member_meshes"]))
+
+    def test_brace_only_joint_has_trimmed_mesh_and_bevel_weld_guides(self):
+        from engineering_validation.benchmarks.tubular_joint_mesh import build_tubular_joint_detail
+        members = self._three_member_joint()[:2]
+        detail = build_tubular_joint_detail((0, 0, 0), members, bevel_angle_deg=37.5)
+        curve = detail["joint_curves"][0]
+        self.assertEqual(curve["nominal_bevel_angle_deg"], 37.5)
+        self.assertGreater(curve["nominal_bevel_width_m"], 0)
+        self.assertEqual(len(curve["bevel_band_faces"]), 2 * curve["point_count"])
+        self.assertEqual(curve["saddle_weld_path_xyz_m"], curve["points_xyz_m"])
+        self.assertTrue(all(m["removed_triangle_count"] > 0 for m in detail["member_meshes"]))
+
+    def test_invalid_bevel_angle_is_rejected(self):
+        from engineering_validation.benchmarks.tubular_joint_mesh import build_tubular_joint_detail
+        with self.assertRaises(ValueError):
+            build_tubular_joint_detail((0, 0, 0), self._three_member_joint(), bevel_angle_deg=90)
+
+    def test_trimmed_mesh_rejects_nonpositive_wall_thickness(self):
+        from engineering_validation.benchmarks.tubular_joint_mesh import trimmed_tubular_member_mesh
+        with self.assertRaises(ValueError):
+            trimmed_tubular_member_mesh((0, 0, 0), (0, 0, 2), 1.0, 0.0, [])
+
+
 if __name__ == "__main__":
     unittest.main()
