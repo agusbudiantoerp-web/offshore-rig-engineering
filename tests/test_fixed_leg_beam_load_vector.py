@@ -6,6 +6,7 @@ from engineering_validation.benchmarks.fixed_leg_beam_load_vector import (
     consistent_beam_load_vector_3d,
     local_beam_frame_3d,
 )
+from engineering_validation.benchmarks.fixed_leg_member_loads import member_morison_wrench
 
 
 def quadrature_on_member(start, end, count=8):
@@ -82,6 +83,32 @@ class FixedLegBeamLoadVectorTests(unittest.TestCase):
                 a, b, np.array([[3., 0., 0.]]), np.array([[0., 1., 0.]]),
                 np.array([2.])
             )
+
+    def test_morison_quadrature_projects_to_consistent_beam_vector(self):
+        start = np.array([0.0, 0.0, -20.0])
+        end = np.array([0.0, 0.0, 0.0])
+        wrench = member_morison_wrench(
+            start, end, diameter=1.2, cd=1.0, cm=2.0, rho=1025.0,
+            water_depth=20.0, time=0.0, wave_amplitude=2.0,
+            omega=0.7, wave_number=0.04, quadrature_points=16,
+        )
+        self.assertEqual(wrench["sample_positions_global"].shape, (16, 3))
+        self.assertEqual(wrench["distributed_forces_global"].shape, (16, 3))
+        self.assertEqual(wrench["integration_weights_m"].shape, (16,))
+        projected = consistent_beam_load_vector_3d(
+            start, end, wrench["sample_positions_global"],
+            wrench["distributed_forces_global"], wrench["integration_weights_m"],
+        )
+        np.testing.assert_allclose(
+            projected["integrated_force_global_N"], wrench["force"],
+            rtol=1e-12, atol=1e-8,
+        )
+        np.testing.assert_allclose(
+            projected["force_equilibrium_residual_N"], 0.0, atol=1e-8,
+        )
+        np.testing.assert_allclose(
+            projected["moment_equilibrium_residual_Nm"], 0.0, atol=1e-7,
+        )
 
     def test_rejects_degenerate_member_and_invalid_weights(self):
         with self.assertRaises(ValueError):
