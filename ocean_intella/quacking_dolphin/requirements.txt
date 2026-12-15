@@ -1,6 +1,7 @@
 # Runtime dependencies for the Quacking Dolphin Streamlit application.
 streamlit>=1.40,<2
-langgraph>=0.2.60,<2
+langgraph>=1.0,<2
+langchain>=1.0,<2
 langchain-openai>=0.2.10,<2
 numpy>=1.26,<3
 pydantic>=2.6,<3
