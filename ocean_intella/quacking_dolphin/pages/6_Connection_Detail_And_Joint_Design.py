@@ -40,15 +40,17 @@ standards = list_standards()
 standard_options = [item["code"] for item in standards]
 basis_col1, basis_col2, basis_col3 = st.columns(3)
 with basis_col1:
-    design_basis = st.selectbox("Governing design / reference standard", standard_options)
+    design_basis = st.selectbox("Governing design / reference standard", standard_options, index=standard_options.index("API RP 2A-LRFD"))
 with basis_col2:
-    design_method = st.selectbox("Design method", list(METHODS), index=list(METHODS).index("LRFD"))
+    _method_options = ["LRFD"] if design_basis == "API RP 2A-LRFD" else (["WSD"] if design_basis == "API RP 2A-WSD" else list(METHODS))
+    design_method = st.selectbox("Design method", _method_options, index=0)
 with basis_col3:
     standard_edition = st.text_input("Contractually adopted edition / year", placeholder="Enter edition required by project")
 jurisdiction = st.text_input("Jurisdiction / project authority", placeholder="e.g. Indonesia / project-specific authority")
 basis = resolve_design_basis(design_basis, design_method, standard_edition, jurisdiction)
 selected_standard = basis["standard"]
 st.caption(f"{selected_standard['title']} · {selected_standard['discipline']} · {selected_standard['role']} · {selected_standard['scope']}")
+st.info("Default fixed-offshore basis is API RP 2A-LRFD. Select API RP 2A-WSD to use the WSD method. The selected basis is enforced as a paired standard/method and saved in the PDF/JSON calculation record.")
 st.warning(
     "STANDARD CATALOGUE / IMPLEMENTATION GATE: this selection is captured in the calculation record "
     "and classifies the required discipline, but the current connection equations are not yet "
