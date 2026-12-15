@@ -82,7 +82,7 @@ class PdeHydrodynamicDragAuditTests(unittest.TestCase):
     def test_reviewed_notebook_uses_source_backed_local_frame_drag(self):
         path = Path(__file__).resolve().parents[1] / "engineering_validation" / "reviewed_notebooks" / "pde_pipe_v33c_reviewed.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
-        code = "\\n".join("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code")
+        code = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code")
         drag = next("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code" and "def f_t_d(" in "".join(cell.get("source", [])))
         self.assertIn("anisotropic_drag_global", code)
         self.assertIn("current_global = np.array([dv1_curr, dv2_curr, dv3_curr])", drag)
