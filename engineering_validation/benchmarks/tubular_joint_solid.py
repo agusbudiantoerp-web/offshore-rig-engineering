@@ -61,13 +61,9 @@ def _hollow_tube_solid(start: np.ndarray, end: np.ndarray, outer_radius: float,
     if not (0.0 < wall < outer_radius):
         raise ValueError("Wall thickness must be positive and less than outer radius.")
     outer = _cylinder_mesh(start, end, outer_radius, sections)
-    axis = (end - start) / np.linalg.norm(end - start)
-    # Extend the inner cutter slightly beyond both ends to leave clean annular end faces.
-    extension = max(outer_radius * 1e-5, 1e-7)
-    inner = _cylinder_mesh(
-        start - extension * axis, end + extension * axis,
-        outer_radius - wall, sections,
-    )
+    # Keep the inner cutter co-terminous with the outer cylinder. The Boolean
+    # then retains annular end faces and closes the hollow shell at both ends.
+    inner = _cylinder_mesh(start, end, outer_radius - wall, sections)
     return _boolean_difference(outer, inner)
 
 
@@ -174,7 +170,9 @@ def build_watertight_tubular_joint(
     joint = _finite_vector(joint_xyz_m, "joint_xyz_m")
     if not isinstance(members, list) or len(members) < 2:
         raise ValueError("At least two connected members are required.")
-    if isinstance(circumferential_sections, bool) or circumferential_sections < 32:
+    if (isinstance(circumferential_sections, bool)
+            or not isinstance(circumferential_sections, int)
+            or circumferential_sections < 32):
         raise ValueError("circumferential_sections must be an integer >= 32.")
     parsed = []
     for member in members:
