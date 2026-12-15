@@ -69,18 +69,19 @@ def apply_member_assignments(members: list[dict], profiles: list[dict],
     for source in members:
         row = dict(source)
         pid = str(row.get("profile_id", "")).strip()
+        requested_grade = row.get("material_grade") or row.get("material")
+        profile = {}
         if pid:
             if pid not in catalog:
                 raise ValueError(f"Member {row.get('member_id')}: unknown profile_id {pid}.")
             profile = catalog[pid]
             row.update({k: v for k, v in profile.items() if k != "profile_id"})
             row["profile_id"] = pid
-        grade = str(row.get("material_grade") or row.get("material") or "S355")
+        grade = str(requested_grade or profile.get("material_grade") or "S355")
         if grade in MATERIALS:
             props = dict(MATERIALS[grade])
         else:
             props = {}
-        if grade not in MATERIALS:
             for field in ("fy_mpa", "fu_mpa", "elastic_modulus_mpa", "density_kg_m3"):
                 if profile.get(field) is not None:
                     props[field] = profile[field]
