@@ -100,6 +100,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y openscad
       - name: Install geometry validation dependencies
-        run: python -m pip install numpy trimesh manifold3d
+        run: python -m pip install numpy scipy trimesh manifold3d networkx
       - name: Compare Manifold solid with independent OpenSCAD CSG
         run: python -m unittest discover -s tests -p "test_tubular_joint_openscad.py" -v
