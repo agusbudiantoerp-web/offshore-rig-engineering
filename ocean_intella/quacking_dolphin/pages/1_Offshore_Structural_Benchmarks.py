@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -63,6 +64,30 @@ with fixed_tab:
         cols[2].metric("Endpoint force closure", f'{g["endpoint_force_conservation_residual_N"]:.3e} N')
         st.json(result["global_resultant"])
         df = pd.DataFrame(result["member_loads"])
+        st.markdown("#### 3D jacket reference geometry")
+        model = result["model"]
+        node_map = {n.id: n for n in model.nodes}
+        fig = go.Figure()
+        member_colors = {"LEG": "#2563eb", "HORIZONTAL": "#16a34a", "DIAGONAL": "#d97706"}
+        for member in model.members:
+            a, b = node_map[member.start], node_map[member.end]
+            fig.add_trace(go.Scatter3d(
+                x=[a.x, b.x], y=[a.y, b.y], z=[a.z, b.z],
+                mode="lines", name=member.kind,
+                legendgroup=member.kind,
+                showlegend=member.id == next(m.id for m in model.members if m.kind == member.kind),
+                line={"width": 5 if member.kind == "LEG" else 3, "color": member_colors[member.kind]},
+                hovertext=f"{member.id} · Ø{member.diameter_m:.2f} m",
+                hoverinfo="text",
+            ))
+        fig.update_layout(
+            height=620,
+            scene={"xaxis_title": "X (m)", "yaxis_title": "Y (m)",
+                   "zaxis_title": "Z (m)", "aspectmode": "data"},
+            margin={"l": 0, "r": 0, "t": 10, "b": 0},
+            legend_title="Member type",
+        )
+        st.plotly_chart(fig, use_container_width=True)
         st.markdown("#### Member-by-member load table")
         st.dataframe(df, use_container_width=True, hide_index=True)
         st.download_button("Download member load CSV", df.to_csv(index=False).encode("utf-8"), "fixed_leg_member_loads_illustrative.csv", "text/csv")
