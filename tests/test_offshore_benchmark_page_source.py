@@ -20,6 +20,10 @@ class OffshoreBenchmarkPageSourceTests(unittest.TestCase):
         self.assertIn("independent_jackup_finite_depth_benchmark", source)
         self.assertIn("Scatter3d", source)
         self.assertIn("Download member load CSV", source)
+        self.assertIn("evaluate_fixed_leg_jacket_beam_loads", source)
+        self.assertIn("Download beam projection diagnostics CSV", source)
+        self.assertIn("Download assembled nodal loads CSV", source)
+        self.assertIn("Global load projection equilibrium", source)
 
 
 if __name__ == "__main__":
