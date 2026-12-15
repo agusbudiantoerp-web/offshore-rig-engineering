@@ -75,7 +75,7 @@ def _load_demands(loads: ConnectionLoads) -> dict:
 
 def calculate_bolted_connection(loads: ConnectionLoads, data: BoltedConnection) -> dict:
     """Calculate preliminary bolt shear/tension and plate bearing screening ratios."""
-    _finite_positive(asdict(data))
+    _finite_positive({k: v for k, v in asdict(data).items() if v is not None})
     if data.bolt_count < 1 or int(data.bolt_count) != data.bolt_count:
         raise ValueError("bolt_count must be a positive integer.")
     if data.shear_planes < 1 or int(data.shear_planes) != data.shear_planes:
