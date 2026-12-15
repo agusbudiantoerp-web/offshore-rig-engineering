@@ -110,7 +110,7 @@ def trimmed_tubular_member_mesh(
 def build_tubular_joint_detail(
     joint_xyz_m: tuple[float, float, float],
     members: list[dict],
-    bevel_angle_deg: float =  bevel_default if False else 35.0,
+    bevel_angle_deg: float = 35.0,
     circumferential_samples: int = 180,
 ) -> dict:
     """Build trimmed tube meshes plus saddle, bevel-guide and weld-guide curves."""
@@ -144,7 +144,9 @@ def build_tubular_joint_detail(
         points = np.asarray(curve["points_xyz_m"], dtype=float)
         branch_start = np.asarray(branch["start_xyz_m"], dtype=float)
         branch_end = np.asarray(branch["end_xyz_m"], dtype=float)
-        axis = branch_end - branch_start
+        joint = np.asarray(joint_xyz_m, dtype=float)
+        far = branch_end if np.linalg.norm(branch_start - joint) <= 1e-7 else branch_start
+        axis = far - joint
         axis /= np.linalg.norm(axis)
         # A second guide curve offset axially along the branch surface. This
         # visualizes nominal bevel land/width; it is not a machined bevel face.
