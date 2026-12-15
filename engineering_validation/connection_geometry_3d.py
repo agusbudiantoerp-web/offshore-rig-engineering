@@ -118,3 +118,63 @@ def build_connection_geometry(
         result["available_weld_path_length_mm"] = perimeter
         result["weld_paths_xy_mm"] = paths
     return result
+
+
+
+def place_connection_geometry_3d(
+    geometry: dict,
+    origin_m: tuple[float, float, float] | list[float],
+    member_axis: tuple[float, float, float] | list[float],
+) -> dict:
+    """Place local connection geometry at a joint using a deterministic member-aligned frame.
+
+    The local plate normal is aligned with the supplied primary-member axis.
+    This is a visualization convention only; actual joint eccentricities,
+    tubular intersections, gusset planes and fabrication fit-up are not solved.
+    """
+    import numpy as np
+
+    origin = np.asarray(origin_m, dtype=float)
+    axis = np.asarray(member_axis, dtype=float)
+    if origin.shape != (3,) or axis.shape != (3,) or not np.all(np.isfinite(origin)) or not np.all(np.isfinite(axis)):
+        raise ValueError("origin_m and member_axis must be finite 3D vectors.")
+    norm = float(np.linalg.norm(axis))
+    if norm <= 1e-12:
+        raise ValueError("member_axis must have non-zero length.")
+    normal = axis / norm
+    reference = np.array([0.0, 0.0, 1.0])
+    if abs(float(np.dot(normal, reference))) > 0.95:
+        reference = np.array([0.0, 1.0, 0.0])
+    local_x = np.cross(reference, normal)
+    local_x /= np.linalg.norm(local_x)
+    local_y = np.cross(normal, local_x)
+
+    def transform(x_mm: float, y_mm: float, z_mm: float) -> list[float]:
+        point = origin + (x_mm / 1000.0) * local_x + (y_mm / 1000.0) * local_y + (z_mm / 1000.0) * normal
+        return [float(value) for value in point]
+
+    plate = geometry["plate"]
+    w, h, t = plate["width_mm"] / 2.0, plate["height_mm"] / 2.0, plate["thickness_mm"] / 2.0
+    local_vertices = [
+        (-w, -h, -t), (w, -h, -t), (w, h, -t), (-w, h, -t),
+        (-w, -h, t), (w, -h, t), (w, h, t), (-w, h, t),
+    ]
+    return {
+        "plate_vertices_m": [transform(*point) for point in local_vertices],
+        "bolt_centres_m": [transform(x, y, 0.0) for x, y in geometry.get("bolt_centres_xy_mm", [])],
+        "bolt_shank_ends_m": [
+            [transform(x, y, -t * 1.8), transform(x, y, t * 1.8)]
+            for x, y in geometry.get("bolt_centres_xy_mm", [])
+        ],
+        "weld_paths_m": [
+            [transform(point[0], point[1], t) for point in path]
+            for path in geometry.get("weld_paths_xy_mm", [])
+        ],
+        "local_frame": {
+            "x_axis_global": local_x.tolist(),
+            "y_axis_global": local_y.tolist(),
+            "normal_global": normal.tolist(),
+        },
+        "placement_basis": "plate normal aligned with selected primary member axis",
+        "visualization_only": True,
+    }
