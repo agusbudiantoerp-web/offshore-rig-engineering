@@ -5,3 +5,4 @@ langchain>=1.0,<2
 langchain-openai>=0.2.10,<2
 numpy>=1.26,<3
 pydantic>=2.6,<3
+scipy>=1.11,<2
