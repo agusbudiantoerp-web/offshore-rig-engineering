@@ -167,6 +167,11 @@ if joints_df is not None and members_df is not None:
             members_df[column] = default
         else:
             members_df[column] = members_df[column].where(members_df[column].notna(), default)
+    for row_index, row in members_df.iterrows():
+        if not str(row.get("start_connection_id", "")).strip():
+            members_df.at[row_index, "start_connection_id"] = f'CONN_{row.get("start_joint", "START")}'
+        if not str(row.get("end_connection_id", "")).strip():
+            members_df.at[row_index, "end_connection_id"] = f'CONN_{row.get("end_joint", "END")}'
     profile_ids = profiles_df["profile_id"].dropna().astype(str).tolist() if "profile_id" in profiles_df else []
     if "MODEL_DEFAULT" in profile_ids:
         pass
