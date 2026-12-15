@@ -11,6 +11,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.pdfgen import canvas
 
 from engineering_validation.connection_design import (
     BoltedConnection, ConnectionLoads, WeldedConnection,
@@ -29,14 +30,27 @@ st.warning(
 )
 
 kind = st.radio("Connection method", ["Bolted connection", "Welded connection — fixed"], horizontal=True)
+context_joint_id = st.session_state.get("connection_context_joint_id", "")
+context_member_ids = st.session_state.get("connection_context_member_ids", [])
+context_joint_xyz = st.session_state.get("connection_context_joint_xyz_m")
 st.subheader("0 · Project and joint traceability")
+if context_joint_id:
+    st.success(
+        f"3D jacket context loaded · Joint {context_joint_id} · "
+        f"{len(context_member_ids)} connected members."
+    )
+    if context_joint_xyz:
+        st.caption(
+            "Global joint coordinates (m): "
+            + ", ".join(f"{value:.3f}" for value in context_joint_xyz)
+        )
 meta1, meta2, meta3 = st.columns(3)
 with meta1:
     project_ref = st.text_input("Project / package reference", value="DEMO-PROJECT")
 with meta2:
-    joint_ref = st.text_input("Joint / connection ID", value="JNT-001")
+    joint_ref = st.text_input("Joint / connection ID", value=context_joint_id or "JNT-001")
 with meta3:
-    member_ref = st.text_input("Connected member IDs", value="MEMBER-A / MEMBER-B")
+    member_ref = st.text_input("Connected member IDs", value=" / ".join(context_member_ids) if context_member_ids else "MEMBER-A / MEMBER-B")
 standards = list_standards()
 standard_options = [item["code"] for item in standards]
 basis_col1, basis_col2, basis_col3 = st.columns(3)
@@ -86,7 +100,8 @@ if kind == "Bolted connection":
         plate_fu = st.number_input("Plate ultimate strength Fu (MPa)", min_value=1.0, value=450.0, step=10.0)
     with c3:
         edge = st.number_input("Bolt centre to edge distance (mm)", min_value=1.0, value=45.0, step=1.0)
-        pitch = st.number_input("Bolt pitch (mm)", min_value=1.0, value=70.0, step=1.0)
+        pitch = st.number_input("Bolt row pitch (mm)", min_value=1.0, value=70.0, step=1.0)
+        gauge = st.number_input("Bolt column gauge (mm)", min_value=1.0, value=70.0, step=1.0)
         bolt_columns = st.number_input("Bolt columns in schematic", min_value=1, max_value=12, value=2, step=1)
         bolt_rows = (int(bolt_count) + int(bolt_columns) - 1) // int(bolt_columns)
         st.caption(f"Displayed layout: {bolt_rows} row(s) × {int(bolt_columns)} column(s), with {int(bolt_count)} bolts. Layout is visual only; current capacity calculation still assumes equal load sharing.")
@@ -147,13 +162,14 @@ try:
         geometry = build_connection_geometry(
             "BOLTED", plate_width, plate_height, plate_t,
             bolt_rows=int(bolt_rows), bolt_columns=int(bolt_columns),
-            bolt_pitch_mm=pitch, bolt_gauge_mm=pitch,
+            bolt_pitch_mm=pitch, bolt_gauge_mm=gauge,
             bolt_edge_mm=edge, bolt_diameter_mm=bolt_d,
         )
     else:
         geometry = build_connection_geometry(
             "WELDED_FIXED", plate_width, plate_height, plate_t,
             weld_leg_mm=weld_leg, weld_end_return_mm=weld_return,
+            effective_weld_length_mm=weld_length,
         )
     w, h, t = plate_width / 2.0, plate_height / 2.0, plate_t / 2.0
     vertices = [
@@ -208,6 +224,12 @@ try:
         legend={"orientation": "h"},
     )
     st.plotly_chart(fig3d, use_container_width=True)
+    st.download_button(
+        "Export interactive 3D connection detail (HTML)",
+        data=fig3d.to_html(full_html=True, include_plotlyjs="cdn"),
+        file_name=f"{joint_ref or 'connection'}_3d_detail.html",
+        mime="text/html",
+    )
     st.json({
         "connection_type": geometry["connection_type"],
         "plate": geometry["plate"],
@@ -241,10 +263,18 @@ if st.button("Run connection screening calculation", type="primary"):
                 plate_fu_mpa=plate_fu,
             ))
         result["generated_utc"] = datetime.now(timezone.utc).isoformat()
+        result["connection_geometry"] = geometry
+        result["selected_joint_context"] = {
+            "joint_id": context_joint_id or joint_ref,
+            "global_coordinates_m": context_joint_xyz,
+            "connected_member_ids": context_member_ids,
+        }
         result["traceability"] = {
             "project_reference": project_ref,
             "joint_reference": joint_ref,
             "connected_member_ids": member_ref,
+            "selected_joint_context": result["selected_joint_context"],
+            "connection_geometry": geometry,
             "design_basis": basis,
             "design_standard": design_basis,
             "design_method": design_method,
@@ -331,6 +361,64 @@ if result:
         doc.build(story)
         return buffer.getvalue()
 
+    def make_detail_pdf(payload: dict, detail_geometry: dict) -> bytes:
+        buffer = BytesIO()
+        page = canvas.Canvas(buffer, pagesize=A4)
+        page.setTitle("Conceptual Offshore Connection Detail")
+        page.setFont("Helvetica-Bold", 15)
+        page.drawString(42, 800, "OFFSHORE RIG — CONNECTION DETAIL")
+        page.setFont("Helvetica-Bold", 10)
+        page.drawString(42, 780, "CONCEPTUAL DETAIL ONLY · REVIEW REQUIRED · NOT FOR FABRICATION")
+        page.setFont("Helvetica", 9)
+        page.drawString(42, 758, f"Joint: {payload['traceability']['joint_reference']}")
+        page.drawString(42, 744, f"Members: {payload['traceability']['connected_member_ids']}")
+        plate = detail_geometry["plate"]
+        pw, ph = float(plate["width_mm"]), float(plate["height_mm"])
+        scale = min(420.0 / pw, 390.0 / ph)
+        draw_w, draw_h = pw * scale, ph * scale
+        x0, y0 = (A4[0] - draw_w) / 2.0, 330.0 - draw_h / 2.0
+        page.setLineWidth(1.5)
+        page.rect(x0, y0, draw_w, draw_h, stroke=1, fill=0)
+        page.setFont("Helvetica", 9)
+        page.drawCentredString(A4[0] / 2.0, y0 - 22, f"Plate width = {pw:.1f} mm")
+        page.saveState()
+        page.translate(x0 - 22, y0 + draw_h / 2.0)
+        page.rotate(90)
+        page.drawCentredString(0, 0, f"Plate height = {ph:.1f} mm")
+        page.restoreState()
+        if detail_geometry["connection_type"] == "BOLTED":
+            page.setFillColor(colors.HexColor("#d6a843"))
+            for bx, by in detail_geometry["bolt_centres_xy_mm"]:
+                page.circle(x0 + bx * scale, y0 + by * scale, max(3.0, detail_geometry["bolt_diameter_mm"] * scale / 2.0), stroke=1, fill=1)
+            page.setFillColor(colors.black)
+            page.drawString(42, 220, f"BOLTED · {detail_geometry['bolt_rows']} rows × {detail_geometry['bolt_columns']} columns · Ø{detail_geometry['bolt_diameter_mm']:.1f} mm")
+            page.drawString(42, 204, f"Pitch {pitch:.1f} mm · Gauge {gauge:.1f} mm · Edge distance {edge:.1f} mm")
+        else:
+            page.setStrokeColor(colors.HexColor("#f97316"))
+            page.setLineWidth(max(2.0, detail_geometry["weld_leg_mm"] * 0.45))
+            for path_xy in detail_geometry["weld_paths_xy_mm"]:
+                page.line(
+                    x0 + path_xy[0][0] * scale, y0 + path_xy[0][1] * scale,
+                    x0 + path_xy[1][0] * scale, y0 + path_xy[1][1] * scale,
+                )
+            page.setStrokeColor(colors.black)
+            page.setLineWidth(1)
+            page.drawString(42, 220, f"WELDED FILLET · leg {detail_geometry['weld_leg_mm']:.1f} mm")
+            page.drawString(42, 204, f"Effective weld path length = {detail_geometry['effective_weld_length_mm']:.1f} mm")
+        page.drawString(42, 174, f"Plate thickness = {plate['thickness_mm']:.1f} mm")
+        page.drawString(42, 150, "This drawing is generated from the current workbench inputs.")
+        page.drawString(42, 134, "It is not a fabrication drawing, code check, or engineering approval.")
+        page.drawString(42, 118, "Verify actual member intersection, eccentricity, tolerances, access and load path.")
+        page.showPage()
+        page.save()
+        return buffer.getvalue()
+
+    st.download_button(
+        "Download conceptual connection detail drawing PDF",
+        data=make_detail_pdf(result, result["connection_geometry"]),
+        file_name="offshore_connection_detail_conceptual.pdf",
+        mime="application/pdf",
+    )
     st.download_button("Download calculation report PDF", data=make_pdf(result),
                        file_name="offshore_connection_calculation_report.pdf", mime="application/pdf")
     st.download_button("Download full calculation record JSON", data=json.dumps(result, indent=2),
