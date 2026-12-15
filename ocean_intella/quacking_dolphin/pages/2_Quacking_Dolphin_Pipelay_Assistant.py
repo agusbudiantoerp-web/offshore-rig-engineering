@@ -79,6 +79,55 @@ def get_agent():
 st.title("🐬 Quacking Dolphin")
 st.caption("Preliminary static pipelay analysis · Human engineering review required")
 
+
+def run_groq_tool_smoke_test():
+    """Exercise Groq tool calling against preflight only; never execute the solver."""
+    sample = {
+        "ODs": 323.9, "ts": 14.2, "Es": 207.0, "SMYS": 358.0,
+        "rho_s": 7850.0, "tFBE": 0.5, "rhoFBE": 1300.0,
+        "tconc": 50.0, "rho_conc": 2250.0, "d": 50.0,
+        "rho_sea": 1025.0, "mu_roller": 0.1, "thetaPT": 3.0,
+        "LFL": 116.0, "RB": 150.0, "ELPT": 8.0, "LPT": 10.0,
+        "ELWL": 6.0, "LMP": 5.0, "RS": 135.0, "CL": 60.0,
+    }
+    request = (
+        "This is a Groq tool-calling connectivity test using illustrative values only. "
+        "Call preflight_static_pipelay_inputs exactly once with this complete parameter "
+        "set, report its raw result, and stop. Do not call get_static_pipelay_res or "
+        "any other calculation tool. Parameters: "
+        + str(sample)
+    )
+    result = get_agent().invoke({"messages": [{"role": "user", "content": request}]})
+    messages = result.get("messages", []) if isinstance(result, dict) else []
+    for message in messages:
+        name = getattr(message, "name", None)
+        content = getattr(message, "content", None)
+        if isinstance(message, dict):
+            name = message.get("name", name)
+            content = message.get("content", content)
+        if name == "preflight_static_pipelay_inputs":
+            return isinstance(content, str) and "INPUT_CHECKS_PASSED_ONLY" in content
+    return False
+
+
+if MODEL is not None:
+    with st.expander("Groq integration diagnostics", expanded=False):
+        st.caption(
+            "Live test sends one illustrative input set to Groq and verifies that "
+            "the AI agent calls the pre-flight tool. It never executes the pipelay solver."
+        )
+        if st.button("Run Groq + tool-calling smoke test"):
+            with st.spinner("Testing Groq connection and pre-flight tool calling..."):
+                try:
+                    if run_groq_tool_smoke_test():
+                        st.success("Groq responded and pre-flight tool calling succeeded. Solver was not executed.")
+                    else:
+                        st.error("Agent responded, but the expected pre-flight tool call/result was not confirmed.")
+                except Exception:
+                    st.error("Groq/tool-call smoke test failed. Check Streamlit deployment logs and Groq configuration.")
+
+
+
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
