@@ -16,7 +16,9 @@ from engineering_validation.benchmarks.fixed_leg_reference_case import evaluate_
 from engineering_validation.benchmarks.fixed_leg_load_assembly_audit import audit_member_load_table
 from engineering_validation.benchmarks.fixed_leg_jacket_beam_loads import evaluate_fixed_leg_jacket_beam_loads
 from engineering_validation.benchmarks.tubular_member_mesh import hollow_tube_mesh
-from engineering_validation.connection_geometry_3d import (\n    place_connection_geometry_3d, build_tubular_joint_intersections,\n)
+from engineering_validation.connection_geometry_3d import (
+    place_connection_geometry_3d, build_tubular_joint_intersections,
+)
 from engineering_validation.benchmarks.jackup_independent_spectral_benchmark import (
     independent_jackup_finite_depth_benchmark,
 )
