@@ -206,20 +206,29 @@ def _bevel_wedge_mesh(
         for j, radius in enumerate(radial_values):
             radial = radius * radial_direction
             b = 2.0 * float(u @ projection @ radial)
-            cc = float(radial @ projection @ radial - chord_radius * chord_radius)
-            discriminant = b*b - 4.0*a*cc
-            if discriminant < 0:
-                raise RuntimeError("Saddle intersection is absent at a bevel section.")
-            root = math.sqrt(max(discriminant, 0.0))
-            roots = sorted(((-b-root)/(2*a), (-b+root)/(2*a)))
-            candidates = [station for station in roots
-                          if station >= -1e-8 and station <= branch_length + 1e-8]
-            if not candidates:
-                raise RuntimeError("Saddle intersection falls outside the branch member.")
-            saddle_station = max(0.0, candidates[0])
+            cc_saddle = float(radial @ projection @ radial - chord_radius * chord_radius)
+            cc_gap = float(
+                radial @ projection @ radial - (chord_radius + root_gap_m) ** 2
+            )
+            discriminant_saddle = b*b - 4.0*a*cc_saddle
+            discriminant_gap = b*b - 4.0*a*cc_gap
+            if discriminant_saddle < 0 or discriminant_gap < 0:
+                raise RuntimeError("Saddle/root-gap intersection is absent at a bevel section.")
+            root_saddle = math.sqrt(max(discriminant_saddle, 0.0))
+            root_gap = math.sqrt(max(discriminant_gap, 0.0))
+            saddle_roots = sorted(((-b-root_saddle)/(2*a), (-b+root_saddle)/(2*a)))
+            gap_roots = sorted(((-b-root_gap)/(2*a), (-b+root_gap)/(2*a)))
+            saddle_candidates = [station for station in saddle_roots
+                                 if station >= -1e-8 and station <= branch_length + 1e-8]
+            gap_candidates = [station for station in gap_roots
+                              if station >= -1e-8 and station <= branch_length + 1e-8]
+            if not saddle_candidates or not gap_candidates:
+                raise RuntimeError("Saddle/root-gap intersection falls outside the branch member.")
+            saddle_station = max(0.0, saddle_candidates[0])
+            gap_station = max(0.0, gap_candidates[0])
             radial_depth = radius - inner_radius
             bevel_offset = max(0.0, radial_depth - root_face_m) / tan_angle
-            bevel_station = saddle_station + root_gap_m + bevel_offset
+            bevel_station = gap_station + bevel_offset
             points[0, i, j] = joint + (saddle_station - overlap) * u + radial
             points[1, i, j] = joint + (bevel_station + overlap) * u + radial
 
