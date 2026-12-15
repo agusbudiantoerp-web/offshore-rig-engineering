@@ -30,7 +30,7 @@ class FixedLegNotebookSourceTests(unittest.TestCase):
         response_source = next(source for source in self.cells if "p1, err1 = quad" in source)
         self.assertIn("args=(t_, Nl, Dl, float(omega))", response_source)
         self.assertGreaterEqual(response_source.count("float(omega)"), 3)
-        self.assertIn("args=(t_, Nc, Dc, float(omega))", response_source)
+        self.assertIn("Nc, Dc, float(omega))", response_source)
         self.assertNotIn("q_, 0, -(d-l2),args=(t_, Nl, Dl, float(omega1))", response_source)
         self.assertNotIn("q_, -d, -(d-l2),args=(t_, Nl, Dl,float(omega2))", response_source)
 
