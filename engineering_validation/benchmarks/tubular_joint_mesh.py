@@ -20,16 +20,88 @@ def _basis(axis: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return e1, np.cross(axis, e1)
 
 
-def _inside_finite_cylinder(points: np.ndarray, start: np.ndarray, end: np.ndarray,
-                            radius: float, tolerance: float = 0.0) -> np.ndarray:
+def _finite_cylinder_signed_distance(point: np.ndarray, start: np.ndarray,
+                                      end: np.ndarray, radius: float) -> float:
+    """Signed distance to a capped finite cylinder; negative means inside."""
     axis_vec = end - start
     length = float(np.linalg.norm(axis_vec))
     axis = axis_vec / length
-    rel = points - start
-    station = rel @ axis
-    radial = rel - station[:, None] * axis
-    return ((station >= -1e-9) & (station <= length + 1e-9)
-            & (np.linalg.norm(radial, axis=1) < radius - tolerance))
+    rel = point - start
+    station = float(np.dot(rel, axis))
+    radial = float(np.linalg.norm(rel - station * axis))
+    q0 = radial - radius
+    q1 = abs(station - length / 2.0) - length / 2.0
+    outside = math.hypot(max(q0, 0.0), max(q1, 0.0))
+    return outside + min(max(q0, q1), 0.0)
+
+
+def _clip_triangle_mesh_against_cylinder(vertices: list, faces: list,
+                                          start: np.ndarray, end: np.ndarray,
+                                          radius: float) -> tuple[list, list]:
+    """Clip triangle polygons to the outside of a finite peer cylinder.
+
+    Edge/cylinder intersections are located by bisection on the signed-distance
+    function, then each surviving polygon is fan-triangulated.
+    """
+    output_faces = []
+    intersection_cache = {}
+    distances = {}
+
+    def signed(index):
+        if index not in distances:
+            distances[index] = _finite_cylinder_signed_distance(
+                np.asarray(vertices[index], dtype=float), start, end, radius
+            )
+        return distances[index]
+
+    def crossing(a, b):
+        key = (min(a, b), max(a, b))
+        if key in intersection_cache:
+            return intersection_cache[key]
+        pa = np.asarray(vertices[a], dtype=float)
+        pb = np.asarray(vertices[b], dtype=float)
+        da, db = signed(a), signed(b)
+        lo, hi = 0.0, 1.0
+        for _ in range(36):
+            mid = (lo + hi) / 2.0
+            pm = pa + mid * (pb - pa)
+            dm = _finite_cylinder_signed_distance(pm, start, end, radius)
+            if (dm >= 0.0) == (da >= 0.0):
+                lo = mid
+            else:
+                hi = mid
+        point = pa + ((lo + hi) / 2.0) * (pb - pa)
+        index = len(vertices)
+        vertices.append(point.tolist())
+        intersection_cache[key] = index
+        distances[index] = _finite_cylinder_signed_distance(point, start, end, radius)
+        return index
+
+    for face in faces:
+        polygon = list(face)
+        clipped = []
+        for index, current in enumerate(polygon):
+            previous = polygon[index - 1]
+            prev_in = signed(previous) >= -1e-12
+            curr_in = signed(current) >= -1e-12
+            if curr_in:
+                if not prev_in:
+                    clipped.append(crossing(previous, current))
+                clipped.append(current)
+            elif prev_in:
+                clipped.append(crossing(previous, current))
+        # Remove consecutive duplicate indices caused by a vertex on boundary.
+        compact = []
+        for index in clipped:
+            if not compact or compact[-1] != index:
+                compact.append(index)
+        if len(compact) > 1 and compact[0] == compact[-1]:
+            compact.pop()
+        for i in range(1, len(compact) - 1):
+            tri = (compact[0], compact[i], compact[i + 1])
+            if len(set(tri)) == 3:
+                output_faces.append(tri)
+    return vertices, output_faces
 
 
 def trimmed_tubular_member_mesh(
@@ -80,9 +152,9 @@ def trimmed_tubular_member_mesh(
                 c = base + (i + 1) * circumferential_segments + jn
                 d = base + (i + 1) * circumferential_segments + j
                 faces.extend(((a, b, c), (a, c, d)))
-    vertices = np.asarray(vertices, dtype=float)
-    faces = np.asarray(faces, dtype=int)
-    keep = np.ones(len(faces), dtype=bool)
+    vertices_list = np.asarray(vertices, dtype=float).tolist()
+    faces_list = np.asarray(faces, dtype=int).tolist()
+    original_face_count = len(faces_list)
     for peer in peer_cylinders:
         p0 = np.asarray(peer["start_xyz_m"], dtype=float)
         p1 = np.asarray(peer["end_xyz_m"], dtype=float)
@@ -91,18 +163,19 @@ def trimmed_tubular_member_mesh(
             raise ValueError("Peer cylinder endpoints must be finite 3D coordinates.")
         if diameter <= 0 or np.linalg.norm(p1 - p0) <= 1e-10:
             raise ValueError("Peer cylinder diameter and length must be positive.")
-        centroids = vertices[faces].mean(axis=1)
-        keep &= ~_inside_finite_cylinder(centroids, p0, p1, diameter / 2.0)
-    trimmed_faces = faces[keep]
+        vertices_list, faces_list = _clip_triangle_mesh_against_cylinder(
+            vertices_list, faces_list, p0, p1, diameter / 2.0
+        )
     return {
-        "vertices_xyz_m": vertices.tolist(),
-        "faces": trimmed_faces.tolist(),
+        "vertices_xyz_m": vertices_list,
+        "faces": faces_list,
         "outer_diameter_m": float(outer_diameter_m),
         "wall_thickness_m": float(wall_thickness_m),
         "axial_segments": int(axial_segments),
         "circumferential_segments": int(circumferential_segments),
-        "removed_triangle_count": int((~keep).sum()),
-        "trim_method": "sampled triangle-centroid clipping against finite peer cylinders",
+        "removed_triangle_count": int(max(0, original_face_count - len(faces_list))),
+        "generated_face_count": len(faces_list),
+        "trim_method": "triangle polygon clipping with bisection at finite-cylinder surface intersections",
         "visualization_only": True,
     }
 
