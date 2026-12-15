@@ -128,11 +128,11 @@ def get_static_pipelay_res(ODs, ts, Es, SMYS, rho_s, tFBE, rhoFBE, tconc, rho_co
                             rho_sea, mu_roller, thetaPT, LFL, RB, ELPT, LPT, ELWL, LMP, RS, CL):
     """Preliminary static pipelay analysis; friction travel-direction applicability is unverified."""
     preflight_inputs = _build_inputs({
-        ODs=ODs, ts=ts, Es=Es, SMYS=SMYS, rho_s=rho_s,
-        tFBE=tFBE, rhoFBE=rhoFBE, tconc=tconc, rho_conc=rho_conc,
-        d=d, rho_sea=rho_sea, mu_roller=mu_roller, thetaPT=thetaPT,
-        LFL=LFL, RB=RB, ELPT=ELPT, LPT=LPT, ELWL=ELWL, LMP=LMP,
-        "RS": RS, "CL": CL,
+        "ODs": ODs, "ts": ts, "Es": Es, "SMYS": SMYS, "rho_s": rho_s,
+        "tFBE": tFBE, "rhoFBE": rhoFBE, "tconc": tconc, "rho_conc": rho_conc,
+        "d": d, "rho_sea": rho_sea, "mu_roller": mu_roller,
+        "thetaPT": thetaPT, "LFL": LFL, "RB": RB, "ELPT": ELPT,
+        "LPT": LPT, "ELWL": ELWL, "LMP": LMP, "RS": RS, "CL": CL,
     })
     result = run_validated_static_pipelay(preflight_inputs)
     return {
