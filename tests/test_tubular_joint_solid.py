@@ -65,7 +65,7 @@ class TubularJointSolidTests(unittest.TestCase):
         self.assertGreater(bevel["bevel_surface_point_count"], 100)
         self.assertIn("difference()", result["openscad_reference_scad"])
         self.assertIn("polyhedron(", result["openscad_reference_scad"])
-        self.assertIn("LEG_01", result["openscad_reference_scad"])
+        self.assertIn("BRACE_01_reference", result["openscad_reference_scad"])
         self.assertEqual(result["design_status"], "REVIEW REQUIRED")
 
     def test_multiple_brace_angles_keep_geometry_checks_and_cad_reference(self):
