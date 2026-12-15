@@ -136,3 +136,80 @@ def independent_jackup_benchmark(
         "grid_points": float(points),
         "leg_count_assumption": float(leg_count),
     }
+
+
+def finite_depth_wave_number(
+    omega: np.ndarray | float, *, water_depth: float, gravity: float = 32.2,
+    tolerance: float = 1e-12, max_iterations: int = 100,
+) -> np.ndarray | float:
+    """Solve omega²=g*k*tanh(k*h) for positive k by bisection.
+
+    All inputs use one consistent length/time system (FPS for this module).
+    water_depth is mandatory: no deep-water substitution is made.
+    """
+    w = np.asarray(omega, dtype=float)
+    if not np.isfinite(w).all() or np.any(w <= 0):
+        raise ValueError("omega must be finite and positive.")
+    if not math.isfinite(water_depth) or water_depth <= 0:
+        raise ValueError("water_depth must be finite and positive.")
+    if not math.isfinite(gravity) or gravity <= 0 or tolerance <= 0 or max_iterations < 1:
+        raise ValueError("invalid dispersion solver controls.")
+    flat = w.reshape(-1)
+    roots = np.empty_like(flat)
+    for i, wi in enumerate(flat):
+        target = wi * wi / gravity
+        lo = 0.0
+        hi = max(target + 1.0 / water_depth, 2.0 * target, 1.0 / water_depth)
+        while math.tanh(hi * water_depth) * hi < target:
+            hi *= 2.0
+        for _ in range(max_iterations):
+            mid = 0.5 * (lo + hi)
+            residual = mid * math.tanh(mid * water_depth) - target
+            if abs(residual) <= tolerance * max(target, 1.0):
+                break
+            if residual > 0:
+                hi = mid
+            else:
+                lo = mid
+        else:
+            raise RuntimeError("finite-depth dispersion solver did not converge.")
+        roots[i] = mid
+    result = roots.reshape(w.shape)
+    return float(result) if np.ndim(omega) == 0 else result
+
+
+def independent_jackup_finite_depth_benchmark(
+    *, water_depth_ft: float, hs_parameter_m: float = 15.0,
+    gravity: float = 32.2, rho_weight: float = 64.3,
+    diameter: float = 12.0, cm: float = 2.0,
+    mass: float = 4.42e5, stiffness: float = 8.18e5,
+    damping: float = 6.01e4, omega_min: float = 0.16,
+    omega_max: float = 1.6, points: int = 20001, leg_count: int = 1,
+) -> dict[str, float]:
+    """Finite-depth PM/Morison/SDOF benchmark; requires water depth in ft."""
+    if not math.isfinite(water_depth_ft) or water_depth_ft <= 0:
+        raise ValueError("water_depth_ft is mandatory and must be positive.")
+    if points < 3 or omega_min <= 0 or omega_max <= omega_min:
+        raise ValueError("invalid integration grid.")
+    w = np.linspace(omega_min, omega_max, points)
+    k = finite_depth_wave_number(w, water_depth=water_depth_ft, gravity=gravity)
+    s_eta = pm_elevation_spectrum(w, gravity=gravity, hs_parameter_m=hs_parameter_m)
+    rho_mass = rho_weight / gravity
+    hf_eta = full_depth_morison_force_per_elevation(
+        w, wave_number=k, rho_mass=rho_mass, diameter=diameter, cm=cm,
+        leg_count=leg_count,
+    )
+    h_x_eta = sdof_x_over_eta(w, hf_eta, mass=mass, stiffness=stiffness, damping=damping)
+    s_x = np.abs(h_x_eta)**2 * s_eta
+    variance = integrate_spectral_variance(w, s_x)
+    return {
+        "water_depth_ft": float(water_depth_ft),
+        "variance_x_ft2": variance,
+        "sigma_x_ft": math.sqrt(variance),
+        "three_sigma_x_ft": 3.0 * math.sqrt(variance),
+        "frequency_band_rad_s": omega_max - omega_min,
+        "grid_points": float(points),
+        "wave_number_min_ft_inv": float(k.min()),
+        "wave_number_max_ft_inv": float(k.max()),
+        "dispersion_max_abs_residual": float(np.max(np.abs(gravity*k*np.tanh(k*water_depth_ft)-w*w))),
+    }
