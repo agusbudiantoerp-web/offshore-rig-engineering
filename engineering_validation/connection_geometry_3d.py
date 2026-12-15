@@ -81,13 +81,6 @@ def build_connection_geometry(
         if weld_leg_mm <= 0 or weld_end_return_mm < 0:
             raise ValueError("Weld leg must be positive and end return cannot be negative.")
         offset = min(weld_end_return_mm, half_w, half_h)
-        perimeter = 2.0 * ((plate_width_mm - 2.0 * offset) + (plate_height_mm - 2.0 * offset))
-        target_length = perimeter if effective_weld_length_mm is None else float(effective_weld_length_mm)
-        if target_length <= 0 or target_length > perimeter + 1e-9:
-            raise ValueError(
-                f"Effective weld length must be > 0 and no greater than the available "
-                f"rectangular path length ({perimeter:.3f} mm)."
-            )
         corners_path = [
             (-half_w + offset, -half_h), (half_w - offset, -half_h),
             (half_w, -half_h + offset), (half_w, half_h - offset),
@@ -95,6 +88,16 @@ def build_connection_geometry(
             (-half_w, half_h - offset), (-half_w, -half_h + offset),
             (-half_w + offset, -half_h),
         ]
+        perimeter = sum(
+            math.hypot(end[0] - start[0], end[1] - start[1])
+            for start, end in zip(corners_path[:-1], corners_path[1:])
+        )
+        target_length = perimeter if effective_weld_length_mm is None else float(effective_weld_length_mm)
+        if target_length <= 0 or target_length > perimeter + 1e-9:
+            raise ValueError(
+                f"Effective weld length must be > 0 and no greater than the available "
+                f"weld path length ({perimeter:.3f} mm)."
+            )
         remaining = target_length
         paths = []
         for start, end in zip(corners_path[:-1], corners_path[1:]):
