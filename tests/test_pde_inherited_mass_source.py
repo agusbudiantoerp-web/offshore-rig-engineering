@@ -35,6 +35,7 @@ class PdeInheritedMassSourceTests(unittest.TestCase):
         self.assertIn("fe_g = np.array([0,0, -mp*9.81])", self.source)
 
     def test_net_submerged_mass_parameter_is_reused_as_inertial_mass(self):
+        """Eq. 28 uses physical mass; Eq. 33 applies buoyancy separately."""
         # Source-paper Eq. 28 uses physical pipe mass in translational inertia;
         # Eq. 33 applies buoyancy separately in the restoring-force term.
         inertia_assignment = "A=mp*1/2*(1-x_int)*1/2*(1+x_int)*np.identity(3)"
