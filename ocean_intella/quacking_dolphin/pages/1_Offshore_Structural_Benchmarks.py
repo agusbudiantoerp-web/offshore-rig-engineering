@@ -106,6 +106,35 @@ with fixed_tab:
         model = result["model"]
         node_map = {n.id: n for n in model.nodes}
         fig = go.Figure()
+        # Interactive conceptual connection overlay at a selected 3D jacket node.
+        # Symbols are intentionally schematic and do not represent fabricated details.
+        node_ids = [node.id for node in model.nodes]
+        connection_col1, connection_col2 = st.columns(2)
+        with connection_col1:
+            selected_joint_id = st.selectbox(
+                "Select 3D connection / joint",
+                node_ids,
+                key="jacket_3d_selected_joint",
+            )
+        with connection_col2:
+            selected_connection_type = st.selectbox(
+                "Connection visualization",
+                ["Bolted connection", "Welded fixed connection"],
+                key="jacket_3d_connection_type",
+            )
+        selected_node = node_map[selected_joint_id]
+        connected_members = [
+            member for member in model.members
+            if member.start == selected_joint_id or member.end == selected_joint_id
+        ]
+        local_diameter = max((member.diameter_m for member in connected_members), default=leg_d)
+        symbol_radius = max(local_diameter * 0.72, 0.25)
+        st.info(
+            f"Selected joint: {selected_joint_id} · connected members: "
+            f"{len(connected_members)} · largest connected member OD: {local_diameter:.3f} m. "
+            "Connection symbols are conceptual overlays in the global XY plane; "
+            "they are not shop drawings, joint cans, gusset sizing, or code-checked geometry."
+        )
         member_colors = {"LEG": "#2563eb", "HORIZONTAL": "#16a34a", "DIAGONAL": "#d97706"}
         legend_seen = set()
         for member in model.members:
@@ -133,6 +162,45 @@ with fixed_tab:
                     "<extra></extra>"
                 ),
             ))
+        # Highlight selected node and show a schematic connection symbol.
+        # A horizontal XY symbol is used solely for visual identification.
+        ring_angles = [2.0 * 3.141592653589793 * i / 48 for i in range(49)]
+        ring_x = [selected_node.x + symbol_radius * __import__("math").cos(a) for a in ring_angles]
+        ring_y = [selected_node.y + symbol_radius * __import__("math").sin(a) for a in ring_angles]
+        ring_z = [selected_node.z for _ in ring_angles]
+        if selected_connection_type == "Bolted connection":
+            fig.add_trace(go.Scatter3d(
+                x=ring_x, y=ring_y, z=ring_z, mode="lines",
+                line={"color": "#facc15", "width": 7},
+                name="Conceptual connection plate boundary",
+                hovertemplate="Conceptual plate boundary<extra></extra>",
+            ))
+            bolt_angles = [2.0 * 3.141592653589793 * i / 8 for i in range(8)]
+            bolt_radius = symbol_radius * 0.78
+            fig.add_trace(go.Scatter3d(
+                x=[selected_node.x + bolt_radius * __import__("math").cos(a) for a in bolt_angles],
+                y=[selected_node.y + bolt_radius * __import__("math").sin(a) for a in bolt_angles],
+                z=[selected_node.z for _ in bolt_angles],
+                mode="markers", name="Conceptual bolt positions",
+                marker={"size": 7, "color": "#f8fafc", "symbol": "circle",
+                        "line": {"width": 2, "color": "#92400e"}},
+                hovertemplate="Schematic bolt position — not a bolt specification<extra></extra>",
+            ))
+        else:
+            fig.add_trace(go.Scatter3d(
+                x=ring_x, y=ring_y, z=ring_z, mode="lines",
+                line={"color": "#f97316", "width": 10},
+                name="Conceptual weld path",
+                hovertemplate="Conceptual weld path<extra></extra>",
+            ))
+        fig.add_trace(go.Scatter3d(
+            x=[selected_node.x], y=[selected_node.y], z=[selected_node.z],
+            mode="markers+text", name="Selected connection",
+            text=[selected_joint_id], textposition="top center",
+            marker={"size": 10, "color": "#ef4444", "symbol": "diamond",
+                    "line": {"width": 2, "color": "#ffffff"}},
+            hovertemplate=f"Selected joint: {selected_joint_id}<extra></extra>",
+        ))
         # Joint markers help distinguish the member intersections in the model.
         fig.add_trace(go.Scatter3d(
             x=[node.x for node in model.nodes],
@@ -156,7 +224,21 @@ with fixed_tab:
             legend_title="Structural member",
         )
         st.plotly_chart(fig, use_container_width=True)
-        st.caption(f"3D hollow tubular profile: {len(model.members)} members rendered as shaded meshes. Display wall thickness = {wall_ratio:.0%} of outer diameter (visual assumption only; not a section specification). Rotate, zoom, and hover over members to inspect their profiles and IDs.")
+        st.caption(f"3D hollow tubular profile: {len(model.members)} members rendered as shaded meshes. Display wall thickness = {wall_ratio:.0%} of outer diameter (visual assumption only; not a section specification). Rotate, zoom, and hover over members and connection symbols to inspect them.")
+        st.markdown("#### Selected connection detail — conceptual 3D view")
+        if selected_connection_type == "Bolted connection":
+            st.write(
+                "The selected node is highlighted with a schematic plate boundary and eight bolt-position markers. "
+                "Actual plate shape, bolt count, diameter, grade, hole type, spacing, edge distances, grip length, "
+                "and installation requirements must be defined in Connection Detail & Joint Design."
+            )
+        else:
+            st.write(
+                "The selected node is highlighted with a schematic weld-path ring. "
+                "Actual weld type, size, effective throat, length, electrode classification, access, "
+                "weld procedure, inspection and fatigue detail must be defined and verified separately."
+            )
+        st.warning("3D connection overlay is a location/selection aid only. It is not a geometrically resolved joint model, fabrication drawing, weld representation, or API RP 2A capacity check.")
         st.markdown("#### Member-by-member load table")
         st.dataframe(df, use_container_width=True, hide_index=True)
         st.download_button("Download member load CSV", df.to_csv(index=False).encode("utf-8"), "fixed_leg_member_loads_illustrative.csv", "text/csv")
