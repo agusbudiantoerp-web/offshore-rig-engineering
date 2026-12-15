@@ -111,7 +111,7 @@ def build_four_leg_jacket_reference(
         for i, (corner, _, _) in enumerate(corners):
             next_corner = corners[(i + 1) % 4][0]
             members.append(Member(
-                f"水平_{level}_{corner}_{next_corner}",
+                f"HORIZ_{level}_{corner}_{next_corner}",
                 lookup[(corner, level)], lookup[(next_corner, level)],
                 "HORIZONTAL", brace_diameter_m))
 
