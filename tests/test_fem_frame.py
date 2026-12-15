@@ -1,4 +1,6 @@
 import unittest
+import ast
+from pathlib import Path
 import numpy as np
 from engineering_validation.geometry.fem_frame import (
     section_properties, local_axes, element_local_stiffness,
@@ -6,6 +8,14 @@ from engineering_validation.geometry.fem_frame import (
 )
 
 class FrameFEMFoundationTests(unittest.TestCase):
+    def test_streamlit_page_syntax_and_canonical_model_handoff(self):
+        page = Path(__file__).parents[1] / "ocean_intella" / "quacking_dolphin" / "pages" / "7_FEM_Structural_Analysis_Foundation.py"
+        source = page.read_text(encoding="utf-8")
+        ast.parse(source)
+        self.assertIn('st.session_state.get("main_structure_model")', source)
+        self.assertIn("assemble_global_stiffness", source)
+        self.assertIn("solve_displacements", source)
+
     def test_pipe_section_properties_match_closed_form(self):
         p={"section_shape":"PIPE","outer_diameter_m":1.0,"wall_thickness_m":0.02}
         r=section_properties(p)
@@ -52,6 +62,16 @@ class FrameFEMFoundationTests(unittest.TestCase):
         expected=10000*2/(200e9*A)
         self.assertAlmostEqual(out["joint_displacements"]["B"][0],expected,places=11)
         self.assertAlmostEqual(out["free_equilibrium_residual_ratio"],0.0,places=10)
+
+    def test_cantilever_transverse_displacement_matches_euler_bernoulli(self):
+        joints=[{"joint_id":"A","x_m":0,"y_m":0,"z_m":0},{"joint_id":"B","x_m":2,"y_m":0,"z_m":0}]
+        p={"profile_id":"P1","section_shape":"PIPE","outer_diameter_m":.2,"wall_thickness_m":.01,"elastic_modulus_mpa":200000}
+        m=[{"member_id":"M1","start_joint":"A","end_joint":"B","profile_id":"P1","material_properties":{"elastic_modulus_mpa":200000},"local_y_reference":"GLOBAL_Z"}]
+        a=assemble_global_stiffness({"joints":joints,"members":m,"profile_catalog":[p]})
+        out=solve_displacements(a,{"B":[0,1000,0,0,0,0]},{"A":[True]*6})
+        I=section_properties(p)["Iz_m4"]
+        expected=1000*2**3/(3*200e9*I)
+        self.assertAlmostEqual(out["joint_displacements"]["B"][1],expected,places=10)
 
     def test_unrestrained_model_reports_singularity(self):
         joints=[{"joint_id":"A","x_m":0,"y_m":0,"z_m":0},{"joint_id":"B","x_m":1,"y_m":0,"z_m":0}]
