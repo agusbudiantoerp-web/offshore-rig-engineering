@@ -226,3 +226,27 @@ benchmark page itself does not require `GROQ_API_KEY`; the separate chat
 agent requires that secret to answer chat requests. Use Python 3.11 for parity
 with the CI environment. All displayed reference-case outputs remain
 illustrative and are not project design results.
+
+
+## 14. Independent fixed-leg load assembly audit — 2026-12-15
+
+Added `engineering_validation/benchmarks/fixed_leg_load_assembly_audit.py`.
+This audit independently sums the six force/moment components from the member
+load table using `math.fsum`; it does not call the reference case's
+`assemble_member_wrenches` routine. It compares each component with the
+declared global resultant using explicit absolute and relative tolerances.
+
+The audit also checks required fields, finite numeric values, positive member
+diameters, nonnegative submerged lengths, per-row force-magnitude consistency,
+duplicate IDs, and expected-vs-actual member IDs. The Streamlit fixed-leg page
+now displays the audit status and component-by-component calculated value,
+expected value, residual, and tolerance.
+
+Unit tests cover the 52-member reference case, global resultant mismatch,
+duplicate/missing IDs, corrupt force magnitude, and invalid tolerances.
+A passing result verifies independent arithmetic closure of the exported
+member resultant table only. It does not validate wave theory, hydrodynamic
+coefficients, geometry against a real platform, member-end load vectors,
+structural stiffness, support reactions, stresses, fatigue, or design code
+compliance. The current linearly interpolated endpoint forces are still not
+consistent beam-element loads.
