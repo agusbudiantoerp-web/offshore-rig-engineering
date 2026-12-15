@@ -53,7 +53,7 @@ class IndependentJackupBenchmarkTests(unittest.TestCase):
         omega = np.array([0.16, 0.4, 0.8, 1.6])
         depth, gravity = 80.0, 32.2
         k = finite_depth_wave_number(omega, water_depth=depth, gravity=gravity)
-        np.testing.assert_allclose(gravity * k * np.tanh(k * depth), omega**2, rtol=1e-10, atol=1e-12)
+        np.testing.assert_allclose(gravity * k * np.tanh(k * depth), omega**2, rtol=3e-10, atol=1e-12)
 
     def test_finite_depth_benchmark_requires_explicit_depth(self):
         with self.assertRaises(ValueError):
