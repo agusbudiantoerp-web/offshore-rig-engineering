@@ -13,6 +13,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from engineering_validation.benchmarks.fixed_leg_reference_case import evaluate_fixed_leg_reference_case
+from engineering_validation.benchmarks.fixed_leg_load_assembly_audit import audit_member_load_table
 from engineering_validation.benchmarks.jackup_independent_spectral_benchmark import (
     independent_jackup_finite_depth_benchmark,
 )
