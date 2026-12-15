@@ -87,8 +87,10 @@ def apply_member_assignments(members: list[dict], profiles: list[dict],
         row.setdefault("section_roll_deg", 0.0)
         row.setdefault("start_connection_type", "WELDED")
         row.setdefault("end_connection_type", "WELDED")
-        row.setdefault("start_connection_id", f'{row.get("member_id")}_START')
-        row.setdefault("end_connection_id", f'{row.get("member_id")}_END')
+        if not str(row.get("start_connection_id", "")).strip():
+            row["start_connection_id"] = f'CONN_{row.get("start_joint", "START")}'
+        if not str(row.get("end_connection_id", "")).strip():
+            row["end_connection_id"] = f'CONN_{row.get("end_joint", "END")}'
         row.setdefault("start_bolt_count", 4)
         row.setdefault("start_bolt_diameter_mm", 20.0)
         row.setdefault("start_weld_leg_mm", 8.0)
@@ -120,6 +122,8 @@ def validate_member_assignments(members: list[dict], profiles: list[dict]) -> di
         if str(m.get("local_y_reference", "GLOBAL_Z")) not in ("GLOBAL_Z", "GLOBAL_Y", "GLOBAL_X"):
             issues.append(f"{mid}: invalid local-y reference axis.")
         for end in ("start", "end"):
+            if not str(m.get(f"{end}_connection_id", "")).strip():
+                issues.append(f"{mid}: {end} connection ID cannot be blank.")
             kind = str(m.get(f"{end}_connection_type", "NONE")).upper()
             if kind not in ("NONE", "BOLTED", "WELDED"):
                 issues.append(f"{mid}: {end} connection must be NONE, BOLTED or WELDED.")
