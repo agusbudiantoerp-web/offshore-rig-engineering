@@ -69,3 +69,10 @@ The reviewed fixed-leg notebook's repeated `fsolve` calls for wavelength used a 
 ## Davit lift nonlinear-solver output guards
 
 Static inspection of the reviewed davit notebook found that `fsolve` convergence status and `solve_bvp` status were checked, but the returned parameters, residual vectors, BVP mesh/state/parameters and interval residual estimates were not explicitly checked for finiteness. The reviewed copy now rejects non-finite outputs after both `fsolve` formulations and after each BVP solve. The checks do not impose a new engineering tolerance, change initial guesses, modify equations, or alter finite converged solutions. Regression coverage verifies that the guard clauses remain present and that the reviewed notebook remains unexecuted with cleared outputs.
+
+
+## Jack-up spectral-transfer dimensional audit and fixed-leg response sampling review — 2026-12-15
+
+A source-level dimensional audit of the reviewed three-leg jack-up notebook found that its PM elevation spectrum has units ft²·s, while the declared `G_omega2` multiplier and structural transfer denominator make the integrated variance have units s⁴ (so its square root has units s², not ft). The wave-elevation-to-Morison-force transfer and distributed leg-load integration therefore require a documented derivation before `sigma`, deck displacement, shear, or overturning moment can be interpreted as engineering quantities. No missing factor was guessed or inserted; the notebook and equations remain unchanged.
+
+The reviewed fixed-leg notebook also samples 0–29.8 s for a nominal 30 s horizon and tracks the largest signed response before applying absolute value. This is only the absolute value of the positive signed maximum, not necessarily the maximum absolute response. The intended peak definition and endpoint inclusion must be confirmed before changing post-processing. No notebook was executed or modified.
