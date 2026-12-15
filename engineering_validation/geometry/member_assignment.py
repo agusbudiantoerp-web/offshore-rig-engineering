@@ -19,9 +19,9 @@ MATERIALS = {
 def default_profile_catalog() -> list[dict[str, Any]]:
     return [
         {"profile_id": "CHS_1200x40", "section_shape": "PIPE", "outer_diameter_m": 1.2,
-         "section_width_m": None, "section_depth_m": None, "wall_thickness_m": 0.04, "material_grade": "S355"},
+         "section_width_m": None, "section_depth_m": None, "wall_thickness_m": 0.04, "material_grade": "S355", **MATERIALS["S355"]},
         {"profile_id": "RHS_600x400x25", "section_shape": "BOX", "outer_diameter_m": None,
-         "section_width_m": 0.6, "section_depth_m": 0.4, "wall_thickness_m": 0.025, "material_grade": "S355"},
+         "section_width_m": 0.6, "section_depth_m": 0.4, "wall_thickness_m": 0.025, "material_grade": "S355", **MATERIALS["S355"]},
     ]
 
 def _finite_positive(value: Any) -> bool:
@@ -80,6 +80,10 @@ def apply_member_assignments(members: list[dict], profiles: list[dict],
             props = dict(MATERIALS[grade])
         else:
             props = {}
+        if grade not in MATERIALS:
+            for field in ("fy_mpa", "fu_mpa", "elastic_modulus_mpa", "density_kg_m3"):
+                if profile.get(field) is not None:
+                    props[field] = profile[field]
         props.update(overrides.get(str(row.get("member_id")), {}))
         row["material_grade"] = grade
         row["material_properties"] = props
