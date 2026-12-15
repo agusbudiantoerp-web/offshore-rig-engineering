@@ -178,3 +178,117 @@ def place_connection_geometry_3d(
         "placement_basis": "plate normal aligned with selected primary member axis",
         "visualization_only": True,
     }
+
+
+def build_tubular_joint_intersections(
+    joint_xyz_m: tuple[float, float, float] | list[float],
+    members: list[dict],
+    circumferential_samples: int = 180,
+) -> dict:
+    """Calculate cylinder-cylinder surface intersection curves at a tubular joint.
+
+    Each member dictionary requires member_id, kind, start_xyz_m, end_xyz_m,
+    and diameter_m. The chord is selected from LEG members first, otherwise
+    the largest-OD member. Returned curves are exact analytical intersections
+    of ideal, straight, circular, *infinite* cylinder surfaces, clipped to the
+    finite axial extents of both members. This does not trim shell meshes or
+    model weld preparation, wall thickness, offsets, ovality or fabrication.
+    """
+    import numpy as np
+
+    joint = np.asarray(joint_xyz_m, dtype=float)
+    if joint.shape != (3,) or not np.all(np.isfinite(joint)):
+        raise ValueError("joint_xyz_m must be a finite 3D coordinate.")
+    if not isinstance(members, list) or len(members) < 2:
+        raise ValueError("At least two connected tubular members are required.")
+    if isinstance(circumferential_samples, bool) or not isinstance(circumferential_samples, int) or circumferential_samples < 24:
+        raise ValueError("circumferential_samples must be an integer >= 24.")
+
+    parsed = []
+    for item in members:
+        try:
+            start = np.asarray(item["start_xyz_m"], dtype=float)
+            end = np.asarray(item["end_xyz_m"], dtype=float)
+            diameter = float(item["diameter_m"])
+            member_id = str(item["member_id"])
+            kind = str(item["kind"]).upper()
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Each member needs id, kind, endpoints and diameter.") from exc
+        if start.shape != (3,) or end.shape != (3,) or not np.all(np.isfinite([start, end])):
+            raise ValueError(f"Member {member_id} endpoints must be finite 3D coordinates.")
+        if not math.isfinite(diameter) or diameter <= 0:
+            raise ValueError(f"Member {member_id} diameter must be positive and finite.")
+        distances = (np.linalg.norm(start - joint), np.linalg.norm(end - joint))
+        if min(distances) > 1e-7:
+            raise ValueError(f"Member {member_id} does not terminate at the selected joint.")
+        far = end if distances[0] <= distances[1] else start
+        vector = far - joint
+        length = float(np.linalg.norm(vector))
+        if length <= 1e-10:
+            raise ValueError(f"Member {member_id} has zero length at the selected joint.")
+        parsed.append({
+            "member_id": member_id, "kind": kind, "far": far,
+            "axis": vector / length, "length": length, "radius": diameter / 2.0,
+        })
+
+    chord = next((m for m in parsed if m["kind"] == "LEG"),
+                 max(parsed, key=lambda m: m["radius"]))
+    chord_axis = chord["axis"]
+    projection = np.eye(3) - np.outer(chord_axis, chord_axis)
+    angles = np.linspace(0.0, 2.0 * math.pi, circumferential_samples, endpoint=False)
+    curves = []
+    for branch in parsed:
+        if branch["member_id"] == chord["member_id"]:
+            continue
+        u = branch["axis"]
+        # Stable orthonormal basis normal to the branch centreline.
+        reference = np.array([0.0, 0.0, 1.0])
+        if abs(float(np.dot(u, reference))) > 0.95:
+            reference = np.array([0.0, 1.0, 0.0])
+        e1 = np.cross(u, reference)
+        e1 /= np.linalg.norm(e1)
+        e2 = np.cross(u, e1)
+        points = []
+        for angle in angles:
+            radial = branch["radius"] * (math.cos(angle) * e1 + math.sin(angle) * e2)
+            # Point = joint + s*u + radial; solve distance-to-chord-axis = R_chord.
+            a = float(u @ projection @ u)
+            b = 2.0 * float(u @ projection @ radial)
+            c = float(radial @ projection @ radial - chord["radius"] ** 2)
+            if a <= 1e-12:
+                continue  # Parallel cylinder axes: no isolated intersection curve.
+            discriminant = b*b - 4.0*a*c
+            if discriminant < -1e-10:
+                continue
+            root = math.sqrt(max(0.0, discriminant))
+            candidates = sorted(((-b-root)/(2*a), (-b+root)/(2*a)))
+            chosen = None
+            for distance in candidates:
+                if distance < -1e-8 or distance > branch["length"] + 1e-8:
+                    continue
+                point = joint + max(0.0, distance) * u + radial
+                chord_station = float(np.dot(point - joint, chord_axis))
+                if -1e-8 <= chord_station <= chord["length"] + 1e-8:
+                    chosen = point
+                    break
+            if chosen is not None:
+                points.append(chosen.tolist())
+        if len(points) >= 12:
+            curves.append({
+                "branch_member_id": branch["member_id"],
+                "chord_member_id": chord["member_id"],
+                "points_xyz_m": points,
+                "point_count": len(points),
+            })
+    return {
+        "joint_xyz_m": joint.tolist(),
+        "chord_member_id": chord["member_id"],
+        "intersection_curves": curves,
+        "geometry_basis": "ideal circular cylinder surface intersection, finite member extents",
+        "visualization_only": True,
+        "limitations": [
+            "No shell surface trimming or Boolean cut-out is performed.",
+            "No weld preparation, weld throat, local strength or code check is calculated.",
+            "No member eccentricity, wall thickness, ovality, taper or fabrication tolerance is included.",
+        ],
+    }
