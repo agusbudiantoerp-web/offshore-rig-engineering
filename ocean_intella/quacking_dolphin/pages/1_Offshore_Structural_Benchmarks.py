@@ -277,7 +277,7 @@ with fixed_tab:
         saved_geometry = st.session_state.get("connection_context_geometry")
         saved_joint_id = st.session_state.get("connection_context_geometry_joint_id")
         geometry_is_linked = bool(saved_geometry) and saved_joint_id == selected_joint_id
-        if geometry_is_linked and connected_members:
+        if geometry_is_linked and connected_members and not tubular_detail:
             primary_member = max(connected_members, key=lambda member: member.diameter_m)
             other_node_id = (
                 primary_member.end if primary_member.start == selected_joint_id
