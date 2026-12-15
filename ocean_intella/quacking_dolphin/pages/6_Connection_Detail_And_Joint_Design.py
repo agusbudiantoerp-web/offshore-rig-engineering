@@ -36,6 +36,12 @@ kind = st.radio(
     index=0 if _context_connection_type == "BOLTED" else 1,
     horizontal=True,
 )
+st.session_state["connection_context_type"] = (
+    "BOLTED" if kind == "Bolted connection" else "WELDED_FIXED"
+)
+st.session_state["jacket_3d_connection_type"] = (
+    "Bolted connection" if kind == "Bolted connection" else "Welded fixed connection"
+)
 context_joint_id = st.session_state.get("connection_context_joint_id", "")
 context_member_ids = st.session_state.get("connection_context_member_ids", [])
 context_joint_xyz = st.session_state.get("connection_context_joint_xyz_m")
@@ -180,6 +186,8 @@ try:
             weld_leg_mm=weld_leg, weld_end_return_mm=weld_return,
             effective_weld_length_mm=weld_length,
         )
+    st.session_state["connection_context_geometry"] = geometry
+    st.session_state["connection_context_geometry_joint_id"] = context_joint_id or joint_ref
     w, h, t = plate_width / 2.0, plate_height / 2.0, plate_t / 2.0
     vertices = [
         (-w, -h, -t), (w, -h, -t), (w, h, -t), (-w, h, -t),
