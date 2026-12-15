@@ -1,0 +1,7 @@
+# Runtime dependencies for the Quacking Dolphin Streamlit app.
+# Install with: python -m pip install -r requirements.txt
+streamlit>=1.40
+langgraph>=0.2
+langchain-openai>=0.2
+pydantic>=2.6
+numpy>=1.26
