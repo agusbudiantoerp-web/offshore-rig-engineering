@@ -29,15 +29,16 @@ st.subheader("Project design basis register")
 _catalog = list_standards()
 basis_cols = st.columns(4)
 with basis_cols[0]:
-    _code = st.selectbox("Governing standard", [x["code"] for x in _catalog], key="benchmark_code")
+    _code = st.selectbox("Governing standard", [x["code"] for x in _catalog], index=[x["code"] for x in _catalog].index("API RP 2A-LRFD"), key="benchmark_code")
 with basis_cols[1]:
-    _method = st.selectbox("Design method", list(METHODS), index=list(METHODS).index("LRFD"), key="benchmark_method")
+    _method_options = ["LRFD"] if _code == "API RP 2A-LRFD" else (["WSD"] if _code == "API RP 2A-WSD" else list(METHODS))
+    _method = st.selectbox("Design method", _method_options, index=0, key="benchmark_method")
 with basis_cols[2]:
     _edition = st.text_input("Adopted edition / year", key="benchmark_edition")
 with basis_cols[3]:
     _jurisdiction = st.text_input("Jurisdiction / authority", key="benchmark_jurisdiction")
 _project_basis = resolve_design_basis(_code, _method, _edition, _jurisdiction)
-st.warning("This benchmark page computes hydrodynamic loads and spectral reference quantities, not member design resistance. The selected code basis is recorded for traceability; no code-specific load combinations or structural resistance checks are active.")
+st.info(f"Default project basis: {_code} / {_method}. Select API RP 2A-WSD to switch to the WSD basis. This page computes hydrodynamic loads and spectral reference quantities; it does not yet apply API load combinations or member resistance provisions.")
 
 fixed_tab, jackup_tab = st.tabs(["Fixed-leg jacket", "Jack-up finite-depth scenarios"])
 
