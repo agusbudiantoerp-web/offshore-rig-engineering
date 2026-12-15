@@ -67,7 +67,10 @@ def member_morison_wrench(
         if not (-water_depth <= a[2] <= 0):
             return {"force": np.zeros(3), "moment": np.zeros(3),
                     "submerged_length": 0.0, "end_force_start": np.zeros(3),
-                    "end_force_end": np.zeros(3)}
+                    "end_force_end": np.zeros(3),
+                    "sample_positions_global": np.empty((0, 3)),
+                    "distributed_forces_global": np.empty((0, 3)),
+                    "integration_weights_m": np.empty(0)}
     else:
         sa = (-water_depth - a[2]) / dz
         sb = (0.0 - a[2]) / dz
@@ -76,7 +79,10 @@ def member_morison_wrench(
         if s1 <= s0:
             return {"force": np.zeros(3), "moment": np.zeros(3),
                     "submerged_length": 0.0, "end_force_start": np.zeros(3),
-                    "end_force_end": np.zeros(3)}
+                    "end_force_end": np.zeros(3),
+                    "sample_positions_global": np.empty((0, 3)),
+                    "distributed_forces_global": np.empty((0, 3)),
+                    "integration_weights_m": np.empty(0)}
     nodes, weights = leggauss(quadrature_points)
     ss = s0 + (nodes + 1.0) * 0.5 * (s1 - s0)
     ds_weights = weights * 0.5 * (s1 - s0) * length
@@ -105,6 +111,10 @@ def member_morison_wrench(
         "submerged_length": float((s1 - s0) * length),
         "end_force_start": (n_start * weighted_q).sum(axis=0),
         "end_force_end": (n_end * weighted_q).sum(axis=0),
+        # Preserve actual quadrature data for work-conjugate beam load projection.
+        "sample_positions_global": xyz,
+        "distributed_forces_global": q,
+        "integration_weights_m": ds_weights,
     }
 
 
