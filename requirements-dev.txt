@@ -7,3 +7,5 @@ deap>=1.4.3
 pydantic>=2.6
 # SciPy is required for the reviewed bracketed wave-dispersion root and tests.
 scipy>=1.11
+# Import and contract-test the Quacking Dolphin Groq tool schemas offline.
+langchain-openai>=0.2.10,<2
