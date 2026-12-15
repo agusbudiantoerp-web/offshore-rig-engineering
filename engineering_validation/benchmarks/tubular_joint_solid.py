@@ -239,9 +239,10 @@ def build_watertight_tubular_joint(
             })
         else:
             saddle_status = "NOT_APPLICABLE — chord"
-        bevel = evaluate_bevel_reference(member["wall"], bevel_angle_deg)
-        bevel["member_id"] = member["member_id"]
-        bevel_checks.append(bevel)
+        if not is_chord:
+            bevel = evaluate_bevel_reference(member["wall"], bevel_angle_deg)
+            bevel["member_id"] = member["member_id"]
+            bevel_checks.append(bevel)
         solids.append({
             "member_id": member["member_id"],
             "vertices_xyz_m": solid.vertices.tolist(),
