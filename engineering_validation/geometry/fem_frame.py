@@ -1,0 +1,214 @@
+"""Linear 3D Euler-Bernoulli frame FEM foundation (SI units).
+
+This is a first-order elastic frame solver. It does not model shear deformation,
+plasticity, geometric nonlinearity, buckling, fatigue, joint flexibility, or
+code resistance. Member ends are rigid in this foundation; connection labels
+are carried as metadata only.
+"""
+from __future__ import annotations
+import math
+from typing import Any
+import numpy as np
+
+DOF_PER_NODE = 6
+DOF_NAMES = ("UX", "UY", "UZ", "RX", "RY", "RZ")
+
+
+def _positive(value: Any, label: str) -> float:
+    try:
+        result = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{label} must be finite and positive.") from exc
+    if not math.isfinite(result) or result <= 0:
+        raise ValueError(f"{label} must be finite and positive.")
+    return result
+
+
+def section_properties(profile: dict) -> dict:
+    """Return gross elastic section properties in SI units."""
+    shape = str(profile.get("section_shape", "")).upper()
+    t = _positive(profile.get("wall_thickness_m"), "wall_thickness_m")
+    if shape == "PIPE":
+        do = _positive(profile.get("outer_diameter_m"), "outer_diameter_m")
+        di = do - 2.0 * t
+        if di <= 0:
+            raise ValueError("PIPE requires OD > 2t.")
+        area = math.pi / 4.0 * (do**2 - di**2)
+        inertia = math.pi / 64.0 * (do**4 - di**4)
+        iy = iz = inertia
+        torsion = 2.0 * inertia
+    elif shape in ("BOX", "RHS", "SHS"):
+        b = _positive(profile.get("section_width_m"), "section_width_m")
+        h = _positive(profile.get("section_depth_m"), "section_depth_m")
+        bi, hi = b - 2*t, h - 2*t
+        if bi <= 0 or hi <= 0:
+            raise ValueError("BOX/RHS/SHS requires both outer dimensions > 2t.")
+        area = b*h - bi*hi
+        iy = (b*h**3 - bi*hi**3) / 12.0
+        iz = (h*b**3 - hi*bi**3) / 12.0
+        bm, hm = b-t, h-t
+        median_area = bm*hm
+        torsion = 4.0 * median_area**2 / (2.0*(bm+hm)/t)
+    else:
+        raise ValueError(f"Unsupported section_shape: {shape!r}.")
+    if not all(math.isfinite(v) and v > 0 for v in (area, iy, iz, torsion)):
+        raise ValueError("Derived section properties are not finite and positive.")
+    return {"area_m2": area, "Iy_m4": iy, "Iz_m4": iz,
+            "J_m4": torsion, "torsion_method": "EXACT_CIRCULAR" if shape == "PIPE" else "THIN_WALLED_BREdT_APPROX"}
+
+
+def local_axes(start_xyz, end_xyz, reference="GLOBAL_Z", roll_deg=0.0) -> np.ndarray:
+    """Rows of returned matrix are local x,y,z unit vectors expressed globally."""
+    p0, p1 = np.asarray(start_xyz, dtype=float), np.asarray(end_xyz, dtype=float)
+    if p0.shape != (3,) or p1.shape != (3,) or not np.all(np.isfinite([*p0, *p1])):
+        raise ValueError("Element end coordinates must be finite 3-vectors.")
+    delta = p1-p0
+    length = float(np.linalg.norm(delta))
+    if length <= 1e-12:
+        raise ValueError("Zero-length element is not permitted.")
+    ex = delta/length
+    refs = {"GLOBAL_X": np.array([1.,0.,0.]), "GLOBAL_Y": np.array([0.,1.,0.]),
+            "GLOBAL_Z": np.array([0.,0.,1.])}
+    if reference not in refs:
+        raise ValueError("local_y_reference must be GLOBAL_X, GLOBAL_Y or GLOBAL_Z.")
+    ref = refs[reference]
+    ey_raw = ref - np.dot(ref, ex)*ex
+    norm = float(np.linalg.norm(ey_raw))
+    if norm <= 1e-10:
+        raise ValueError("Selected local-y reference is parallel to the member; choose another axis.")
+    ey = ey_raw/norm
+    ez = np.cross(ex, ey)
+    angle = math.radians(float(roll_deg))
+    if not math.isfinite(angle):
+        raise ValueError("Section roll angle must be finite.")
+    ey, ez = math.cos(angle)*ey + math.sin(angle)*ez, -math.sin(angle)*ey + math.cos(angle)*ez
+    return np.vstack((ex, ey, ez))
+
+
+def element_local_stiffness(length: float, props: dict, elastic_modulus_pa: float,
+                            poisson_ratio: float = 0.3) -> np.ndarray:
+    """12x12 Euler-Bernoulli 3D frame stiffness, local DOF order per node UX,UY,UZ,RX,RY,RZ."""
+    L = _positive(length, "element length")
+    E = _positive(elastic_modulus_pa, "elastic_modulus_pa")
+    nu = float(poisson_ratio)
+    if not math.isfinite(nu) or not (-0.99 < nu < 0.49):
+        raise ValueError("Poisson ratio must be finite and between -0.99 and 0.49.")
+    A, Iy, Iz, J = (props[k] for k in ("area_m2", "Iy_m4", "Iz_m4", "J_m4"))
+    G = E/(2*(1+nu))
+    k = np.zeros((12,12), dtype=float)
+    def pair(indices, block):
+        k[np.ix_(indices, indices)] += block
+    pair([0,6], E*A/L*np.array([[1.,-1.],[-1.,1.]]))
+    pair([3,9], G*J/L*np.array([[1.,-1.],[-1.,1.]]))
+    # Local-y translation and local-z rotation: bending about local z.
+    c = E*Iz/L**3
+    pair([1,5,7,11], c*np.array([
+        [12,6*L,-12,6*L], [6*L,4*L**2,-6*L,2*L**2],
+        [-12,-6*L,12,-6*L], [6*L,2*L**2,-6*L,4*L**2]]))
+    # Local-z translation and local-y rotation: bending about local y.
+    c = E*Iy/L**3
+    pair([2,4,8,10], c*np.array([
+        [12,-6*L,-12,-6*L], [-6*L,4*L**2,6*L,2*L**2],
+        [-12,6*L,12,6*L], [-6*L,2*L**2,6*L,4*L**2]]))
+    return k
+
+
+def element_transformation(rotation: np.ndarray) -> np.ndarray:
+    r = np.asarray(rotation, dtype=float)
+    if r.shape != (3,3) or not np.all(np.isfinite(r)):
+        raise ValueError("Rotation matrix must be finite 3x3.")
+    if not np.allclose(r@r.T, np.eye(3), atol=1e-9) or np.linalg.det(r) < 0.999999:
+        raise ValueError("Local axes must form a right-handed orthonormal basis.")
+    T = np.zeros((12,12))
+    for offset in (0,3,6,9):
+        T[offset:offset+3, offset:offset+3] = r
+    return T
+
+
+def assemble_global_stiffness(model: dict, poisson_ratio: float = 0.3) -> dict:
+    """Assemble K for canonical joint/member/profile model. All members are rigid-ended."""
+    joints = model.get("joints", [])
+    members = model.get("members", [])
+    profiles = {str(p.get("profile_id")): p for p in model.get("profile_catalog", [])}
+    if not joints or not members:
+        raise ValueError("Canonical model must contain joints and members.")
+    ids = [str(j.get("joint_id", "")) for j in joints]
+    if len(ids) != len(set(ids)) or any(not x for x in ids):
+        raise ValueError("Joint IDs must be nonblank and unique.")
+    node_index = {jid:i for i,jid in enumerate(ids)}
+    xyz = {str(j["joint_id"]): np.array([j["x_m"],j["y_m"],j["z_m"]], dtype=float) for j in joints}
+    ndof = len(joints)*6
+    K = np.zeros((ndof,ndof), dtype=float)
+    element_data = []
+    member_ids = set()
+    for m in members:
+        mid = str(m.get("member_id", ""))
+        if not mid or mid in member_ids:
+            raise ValueError("Member IDs must be nonblank and unique.")
+        member_ids.add(mid)
+        a,b = str(m.get("start_joint","")),str(m.get("end_joint",""))
+        if a not in node_index or b not in node_index or a == b:
+            raise ValueError(f"{mid}: invalid start/end joint references.")
+        profile = profiles.get(str(m.get("profile_id","")))
+        if profile is None:
+            # Allow canonical members carrying explicit section dimensions without profile_id.
+            profile = m
+        props = section_properties(profile)
+        mat = m.get("material_properties") or {}
+        E_mpa = mat.get("elastic_modulus_mpa", profile.get("elastic_modulus_mpa", 200000.0))
+        E = _positive(E_mpa, f"{mid} elastic modulus")*1e6
+        rot = local_axes(xyz[a], xyz[b], m.get("local_y_reference","GLOBAL_Z"), m.get("section_roll_deg",0.0))
+        L = float(np.linalg.norm(xyz[b]-xyz[a]))
+        kl = element_local_stiffness(L, props, E, poisson_ratio)
+        T = element_transformation(rot)
+        kg = T.T@kl@T
+        dofs = [node_index[a]*6+i for i in range(6)] + [node_index[b]*6+i for i in range(6)]
+        K[np.ix_(dofs,dofs)] += kg
+        element_data.append({"member_id":mid,"length_m":L,"dofs":dofs,"rotation_local_from_global":rot,
+                             "section_properties":props,"E_pa":E,"local_stiffness":kl,"global_stiffness":kg,
+                             "connection_metadata":{"start":m.get("start_connection_type"),"end":m.get("end_connection_type")}})
+    return {"K_global_N_per_m":K,"node_index":node_index,"element_data":element_data,
+            "dof_count":ndof,"assembly":"DIRECT_STIFFNESS_3D_FRAME","member_end_assumption":"RIGID"}
+
+
+def solve_displacements(assembly: dict, nodal_loads: dict, restraints: dict,
+                        residual_tolerance: float = 1e-8) -> dict:
+    """Solve static linear equilibrium with prescribed zero-displacement restraints."""
+    K = np.asarray(assembly["K_global_N_per_m"], dtype=float)
+    n = int(assembly["dof_count"])
+    if K.shape != (n,n) or not np.all(np.isfinite(K)):
+        raise ValueError("Global stiffness matrix has invalid shape or nonfinite entries.")
+    F = np.zeros(n)
+    node_index = assembly["node_index"]
+    for jid, values in nodal_loads.items():
+        if jid not in node_index:
+            raise ValueError(f"Load references unknown joint {jid}.")
+        if len(values) != 6 or not np.all(np.isfinite(np.asarray(values,dtype=float))):
+            raise ValueError(f"{jid}: load must contain six finite values [Fx,Fy,Fz,Mx,My,Mz] in N/Nm.")
+        F[node_index[jid]*6:node_index[jid]*6+6] += np.asarray(values,dtype=float)
+    fixed = set()
+    for jid, flags in restraints.items():
+        if jid not in node_index or len(flags) != 6:
+            raise ValueError(f"{jid}: restraint must reference a joint and six Boolean flags.")
+        if any(not isinstance(v,(bool,np.bool_)) for v in flags):
+            raise ValueError(f"{jid}: restraint flags must be Boolean.")
+        fixed.update(node_index[jid]*6+i for i,v in enumerate(flags) if v)
+    free = np.array([i for i in range(n) if i not in fixed], dtype=int)
+    fixed_arr = np.array(sorted(fixed),dtype=int)
+    U = np.zeros(n)
+    if free.size:
+        Kff = K[np.ix_(free,free)]
+        try:
+            U[free] = np.linalg.solve(Kff,F[free])
+        except np.linalg.LinAlgError as exc:
+            raise ValueError("Singular free stiffness matrix: model is unstable or insufficiently restrained.") from exc
+    R = K@U-F
+    scale = max(1.0,float(np.linalg.norm(F)))
+    free_residual = float(np.linalg.norm(R[free])/scale) if free.size else 0.0
+    if free_residual > residual_tolerance:
+        raise ValueError(f"Equilibrium residual {free_residual:.3e} exceeds tolerance.")
+    return {"joint_displacements":{jid:U[i*6:(i+1)*6].tolist() for jid,i in node_index.items()},
+            "reactions":{jid:R[i*6:(i+1)*6].tolist() for jid,i in node_index.items() if any(i*6+j in fixed for j in range(6))},
+            "free_dof_count":int(free.size),"restrained_dof_count":int(fixed_arr.size),
+            "free_equilibrium_residual_ratio":free_residual,"solver":"NUMPY_DENSE_LINEAR_STATIC",
+            "engineering_status":"REVIEW REQUIRED"}
