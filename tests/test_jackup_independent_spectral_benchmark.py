@@ -28,7 +28,7 @@ class IndependentJackupBenchmarkTests(unittest.TestCase):
 
     def test_sdof_transfer_matches_complex_dynamic_stiffness(self):
         actual = sdof_x_over_eta(2.0, 1200.0, mass=10, stiffness=100, damping=4)
-        self.assertEqual(actual, 1200 / complex(60, 8))
+        self.assertAlmostEqual(abs(actual - 1200 / complex(60, 8)), 0.0, places=12)
 
     def test_spectral_integral_refines_for_constant_spectrum(self):
         w = np.linspace(0.1, 2.1, 101)
