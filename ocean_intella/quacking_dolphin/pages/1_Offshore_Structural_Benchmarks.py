@@ -266,8 +266,12 @@ with fixed_tab:
                 "member_id": item["member_id"],
                 "bevel_angle_deg": item["bevel_angle_deg"],
                 "wall_thickness_m": item["wall_thickness_m"],
-                "reference_bevel_run_m": item["nominal_bevel_run_m"],
+                "root_face_m": item["root_face_m"],
+                "root_gap_m": item["root_gap_m"],
+                "bevel_run_m": item["bevel_run_m"],
+                "bevel_cutter_watertight": item["bevel_cutter_is_watertight"],
                 "reference_residual_m": item["absolute_residual_m"],
+                "CAD_reference": item["cad_reference_engine"],
                 "validation_status": item["validation_status"],
             } for item in tubular_detail["independent_bevel_checks"]]
             st.caption(
