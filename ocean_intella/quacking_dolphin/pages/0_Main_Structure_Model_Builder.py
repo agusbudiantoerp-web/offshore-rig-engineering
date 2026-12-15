@@ -82,8 +82,8 @@ if mode == "Template structure":
             "section_depth_m": profile.get("section_depth_m"), "wall_thickness_m": profile["wall_thickness_m"],
             "material_grade": material}
         catalog = st.session_state["main_structure_profiles"].copy()
-        if "MODEL_DEFAULT" not in catalog["profile_id"].astype(str).tolist():
-            catalog = pd.concat([catalog, pd.DataFrame([profile_row])], ignore_index=True)
+        catalog = catalog[catalog["profile_id"].astype(str) != "MODEL_DEFAULT"]
+        catalog = pd.concat([catalog, pd.DataFrame([profile_row])], ignore_index=True)
         st.session_state["main_structure_profiles"] = catalog
         for row in members:
             row["profile_id"] = "MODEL_DEFAULT"
@@ -110,8 +110,8 @@ else:
                 "section_depth_m": profile.get("section_depth_m"), "wall_thickness_m": profile["wall_thickness_m"],
                 "material_grade": material}
             catalog = st.session_state["main_structure_profiles"].copy()
-            if "MODEL_DEFAULT" not in catalog["profile_id"].astype(str).tolist():
-                catalog = pd.concat([catalog, pd.DataFrame([profile_row])], ignore_index=True)
+            catalog = catalog[catalog["profile_id"].astype(str) != "MODEL_DEFAULT"]
+            catalog = pd.concat([catalog, pd.DataFrame([profile_row])], ignore_index=True)
             st.session_state["main_structure_profiles"] = catalog
             for row in members:
                 row["profile_id"] = "MODEL_DEFAULT"
