@@ -63,6 +63,16 @@ with fixed_tab:
         cols[1].metric("Moment about seabed origin", f'{g["moment_magnitude_Nm"]/1e6:.4f} MN·m')
         cols[2].metric("Endpoint force closure", f'{g["endpoint_force_conservation_residual_N"]:.3e} N')
         st.json(result["global_resultant"])
+        screening = result["wave_screening"]
+        st.markdown("#### Dimensionless wave screening")
+        s1, s2, s3 = st.columns(3)
+        s1.metric("H / h", f'{screening["relative_wave_height_H_over_h"]:.4f}')
+        s2.metric("H / L", f'{screening["wave_steepness_H_over_L"]:.5f}')
+        s3.metric("k h", f'{screening["relative_depth_kh"]:.4f}')
+        st.caption(
+            "Screening indicators only—not a pass/fail test of Airy linear-wave "
+            "validity or wave breaking. Confirm wave theory suitability separately."
+        )
         df = pd.DataFrame(result["member_loads"])
         st.markdown("#### 3D jacket reference geometry")
         model = result["model"]
