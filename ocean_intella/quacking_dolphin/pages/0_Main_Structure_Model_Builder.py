@@ -22,10 +22,10 @@ from engineering_validation.geometry.member_assignment import (
     validate_member_assignments, validate_profile_catalog,
 )
 
+st.set_page_config(page_title="Main Structure Model Builder", page_icon="🏗️", layout="wide")
+
 if "main_structure_profiles" not in st.session_state:
     st.session_state["main_structure_profiles"] = pd.DataFrame(default_profile_catalog())
-
-st.set_page_config(page_title="Main Structure Model Builder", page_icon="🏗️", layout="wide")
 st.title("Main Structure Model Builder")
 st.caption("CANONICAL STRUCTURE GEOMETRY · TEMPLATE OR MANUAL GRID · FEM-READY DATA CONTRACT")
 
