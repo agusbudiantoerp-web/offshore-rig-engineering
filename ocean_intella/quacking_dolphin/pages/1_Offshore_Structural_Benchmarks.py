@@ -123,6 +123,10 @@ with fixed_tab:
                 key="jacket_3d_connection_type",
             )
         selected_node = node_map[selected_joint_id]
+        st.session_state["connection_context_joint_id"] = selected_joint_id
+        st.session_state["connection_context_joint_xyz_m"] = [
+            float(selected_node.x), float(selected_node.y), float(selected_node.z)
+        ]
         connected_members = [
             member for member in model.members
             if member.start == selected_joint_id or member.end == selected_joint_id
@@ -223,7 +227,55 @@ with fixed_tab:
             margin={"l": 0, "r": 0, "t": 10, "b": 0},
             legend_title="Structural member",
         )
-        st.plotly_chart(fig, use_container_width=True)
+        # Click a joint marker to pass its identity and connected members to the
+        # dedicated connection workbench. Plotly point selection triggers rerun.
+        joint_trace = go.Scatter3d(
+            x=[node.x for node in model.nodes],
+            y=[node.y for node in model.nodes],
+            z=[node.z for node in model.nodes],
+            mode="markers", name="Selectable joints",
+            customdata=[[node.id] for node in model.nodes],
+            marker={"size": 6, "color": "#e5e7eb",
+                    "line": {"width": 1, "color": "#334155"}},
+            hovertemplate="Joint %{customdata[0]}<br>Click to select<extra></extra>",
+        )
+        fig.add_trace(joint_trace)
+        plot_event = st.plotly_chart(
+            fig, use_container_width=True, key="jacket_joint_selection_plot",
+            on_select="rerun", selection_mode="points",
+        )
+        selected_points = (
+            plot_event.selection.points
+            if plot_event and hasattr(plot_event, "selection") else []
+        )
+        if selected_points:
+            point = selected_points[-1]
+            custom = point.get("customdata")
+            if custom:
+                chosen_joint = custom[0] if isinstance(custom, (list, tuple)) else custom
+                st.session_state["connection_context_joint_id"] = str(chosen_joint)
+                chosen_node = node_map[str(chosen_joint)]
+                st.session_state["connection_context_joint_xyz_m"] = [
+                    float(chosen_node.x), float(chosen_node.y), float(chosen_node.z)
+                ]
+                st.session_state["connection_context_member_ids"] = [
+                    member.id for member in model.members
+                    if member.start == str(chosen_joint) or member.end == str(chosen_joint)
+                ]
+                st.session_state["connection_context_member_data"] = [
+                    {
+                        "member_id": member.id, "kind": member.kind,
+                        "diameter_m": float(member.diameter_m),
+                        "start_node": member.start, "end_node": member.end,
+                    }
+                    for member in model.members
+                    if member.start == str(chosen_joint) or member.end == str(chosen_joint)
+                ]
+                st.success(
+                    f"Joint {chosen_joint} selected. "
+                    f"{len(st.session_state['connection_context_member_ids'])} connected members "
+                    "have been passed to the connection workbench."
+                )
         st.caption(f"3D hollow tubular profile: {len(model.members)} members rendered as shaded meshes. Display wall thickness = {wall_ratio:.0%} of outer diameter (visual assumption only; not a section specification). Rotate, zoom, and hover over members and connection symbols to inspect them.")
         st.markdown("#### Selected connection detail — conceptual 3D view")
         if selected_connection_type == "Bolted connection":
