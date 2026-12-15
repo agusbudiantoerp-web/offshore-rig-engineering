@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 
 import trimesh
+import numpy as np
+from scipy.spatial import cKDTree
 
 from engineering_validation.benchmarks.tubular_joint_solid import build_watertight_tubular_joint
 
@@ -47,10 +49,17 @@ class OpenSCADReferenceTests(unittest.TestCase):
                     circumferential_sections=128, root_face_m=0.002,
                     root_gap_m=0.003,
                 )
-                expected_volume = sum(
-                    item["volume_m3"] for item in result["member_solids"]
+                expected_parts = [
+                    trimesh.Trimesh(
+                        vertices=item["vertices_xyz_m"],
+                        faces=item["faces"],
+                        process=False,
+                    )
+                    for item in result["member_solids"]
                     if item["trimmed_against_chord"]
-                )
+                ]
+                expected_mesh = trimesh.util.concatenate(expected_parts)
+                expected_volume = float(expected_mesh.volume)
                 scad_path = temp / f"{label}.scad"
                 stl_path = temp / f"{label}.stl"
                 scad_path.write_text(
@@ -76,6 +85,36 @@ class OpenSCADReferenceTests(unittest.TestCase):
                 self.assertLessEqual(
                     relative_volume_error, 0.03,
                     msg=f"{label}: relative volume error={relative_volume_error:.4%}",
+                )
+                relative_area_error = abs(
+                    float(cad_mesh.area) - float(expected_mesh.area)
+                ) / float(expected_mesh.area)
+                self.assertLessEqual(
+                    relative_area_error, 0.05,
+                    msg=f"{label}: relative surface-area error={relative_area_error:.4%}",
+                )
+                cad_to_manifold = cKDTree(expected_mesh.vertices).query(
+                    cad_mesh.vertices, k=1
+                )[0]
+                manifold_to_cad = cKDTree(cad_mesh.vertices).query(
+                    expected_mesh.vertices, k=1
+                )[0]
+                vertex_cloud_p95_m = max(
+                    float(np.percentile(cad_to_manifold, 95)),
+                    float(np.percentile(manifold_to_cad, 95)),
+                )
+                branch_od = min(
+                    member["diameter_m"] for member in members
+                    if member["kind"] != "LEG"
+                )
+                vertex_cloud_tolerance_m = max(0.01 * branch_od, 0.001)
+                self.assertLessEqual(
+                    vertex_cloud_p95_m, vertex_cloud_tolerance_m,
+                    msg=(
+                        f"{label}: bidirectional vertex-cloud p95 deviation "
+                        f"{vertex_cloud_p95_m:.6g} m exceeds "
+                        f"{vertex_cloud_tolerance_m:.6g} m"
+                    ),
                 )
 
 
