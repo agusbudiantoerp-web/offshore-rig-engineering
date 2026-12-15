@@ -5,6 +5,8 @@ from engineering_validation.benchmarks.jackup_independent_spectral_benchmark imp
     full_depth_morison_force_per_elevation,
     integrate_spectral_variance,
     independent_jackup_benchmark,
+    finite_depth_wave_number,
+    independent_jackup_finite_depth_benchmark,
     pm_elevation_spectrum,
     sdof_x_over_eta,
 )
@@ -46,6 +48,19 @@ class IndependentJackupBenchmarkTests(unittest.TestCase):
             full_depth_morison_force_per_elevation(1, wave_number=0, rho_mass=1, diameter=1, cm=2)
         with self.assertRaises(ValueError):
             integrate_spectral_variance(np.array([0, 1]), np.array([1, 1]))
+
+    def test_finite_depth_dispersion_satisfies_governing_equation(self):
+        omega = np.array([0.16, 0.4, 0.8, 1.6])
+        depth, gravity = 80.0, 32.2
+        k = finite_depth_wave_number(omega, water_depth=depth, gravity=gravity)
+        np.testing.assert_allclose(gravity * k * np.tanh(k * depth), omega**2, rtol=1e-10, atol=1e-12)
+
+    def test_finite_depth_benchmark_requires_explicit_depth(self):
+        with self.assertRaises(ValueError):
+            independent_jackup_finite_depth_benchmark(water_depth_ft=0)
+        result = independent_jackup_finite_depth_benchmark(water_depth_ft=265, points=4001)
+        self.assertGreater(result["sigma_x_ft"], 0)
+        self.assertLess(result["dispersion_max_abs_residual"], 1e-10)
 
 
 if __name__ == "__main__":
