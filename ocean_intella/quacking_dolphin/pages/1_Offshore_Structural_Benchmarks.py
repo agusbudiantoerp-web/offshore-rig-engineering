@@ -130,6 +130,13 @@ with fixed_tab:
             b1.metric("Member vectors", f'{beam_result["member_count"]} × 12 DOF')
             b2.metric("Global force residual", f'{equilibrium["force_residual_norm_N"]:.3e} N')
             b3.metric("Global moment residual", f'{equilibrium["moment_residual_norm_Nm"]:.3e} N·m')
+            st.caption(
+                "Member-level relative residual maxima — force: "
+                f'{beam_result["maximum_member_force_relative_residual"]:.3e}; '
+                "moment: "
+                f'{beam_result["maximum_member_moment_relative_residual"]:.3e}; '
+                f'tolerance: {beam_result["load_projection_tolerance_relative"]:.1e}.'
+            )
             st.json({
                 "direct_distributed_resultant": beam_result["direct_distributed_resultant"],
                 "assembled_nodal_resultant": beam_result["assembled_nodal_resultant"],
