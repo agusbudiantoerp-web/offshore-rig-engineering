@@ -586,3 +586,29 @@ Conversely, if `mp` is intended to be actual structural mass per unit length for
 Thus a single `mp` cannot be accepted as both structural inertial mass and net submerged weight without a documented modeling assumption or separate derivation. Required resolution is to trace the original input and separate, as applicable, (1) structural mass per length, (2) displaced-fluid buoyancy, (3) hydrodynamic added mass, and (4) any internal contents/coating contributions. Added mass must not be conflated with static buoyancy.
 
 No values or solver terms were changed. This is a model-form blocker, not a conclusion that a particular replacement value is correct. The notebook remains unexecuted.
+
+
+## 38. Three-leg jack-up — wave-to-response spectral transfer dimensional audit
+
+The reviewed notebook defines the Pierson–Moskowitz elevation spectrum as
+`S_eta(omega)=0.0081*g**2/omega**5*exp(-B/omega**4)`, with `g=32.2 ft/s²`. Its units are therefore `ft²·s` when angular frequency is in rad/s. The structural transfer denominator
+`(k1-m*omega**2)**2+c1**2*omega**2`
+has units `(lb/ft)² = slug²/s⁴` for the declared `m`, `k1`, and `c1`.
+
+However, the numerator multiplier is currently
+`G_omega2=(3*pi/8*(rho_g/g)*D**2*CM)**2`.
+With `rho_g/g` in slug/ft³ and `D` in ft, this multiplier has units `slug²/ft²`. Consequently, the integrand in the variance expression has units `s⁵`; after integration over `domega` the result has units `s⁴`, and its square root has units `s²`, not the declared displacement unit ft.
+
+This is a source-backed dimensional inconsistency under the notebook's own parameter units. It indicates that the wave-elevation-to-hydrodynamic-force transfer is not fully represented or not documented in the current expression. A physically dimensioned transfer would need to account for the appropriate wave-particle acceleration mapping and the leg's distributed-load integration (or an explicitly derived equivalent); this audit does not prescribe the missing factors or assume a particular wave theory.
+
+The PM spectral form itself is consistent with the cited representation `S(omega)=A*omega^-5*exp(-B/omega^4)`, `A=0.0081*g²`, `B=3.11/Hs²` (see the source discussion at https://www.mdpi.com/1424-8220/23/7/3415). The unresolved issue is the separate hydrodynamic force-transfer multiplier and its units, not the algebraic PM spectrum form. The finite integration band 0.16–1.6 rad/s remains an additional open convergence question.
+
+**Disposition:** high-priority model-form blocker for interpreting the jack-up `sigma`, deck displacement, per-leg shear and overturning moment. Do not use the current outputs as dimensionally established engineering quantities. Required evidence: derive the force PSD from the wave-elevation spectrum through the selected wave kinematics and Morison inertia model, integrate the distributed load over the modeled leg, and independently verify the resulting transfer-function units. No formula, parameter, or notebook output was changed; the reviewed notebook remains unexecuted.
+
+## 39. Fixed-leg platform — response peak semantics and requested time horizon
+
+The reviewed fixed-leg notebook evaluates `for t in range(int(30/0.2))`, which produces 150 samples from 0.0 through 29.8 s. The nominal 30 s endpoint is not evaluated. This is a deterministic sampling-range fact; it does not establish that the response has converged or that the missing endpoint changes the reported peak.
+
+The same loop updates `max1=max(max1,xi1)` and `max2=max(max2,xi2)`, then reports `abs(max1)` and `abs(max2)`. This computes the magnitude of the largest signed (positive) sample, not the maximum absolute response over the full time history. If the intended metric is peak displacement magnitude, a larger negative excursion can be missed. If the intended metric is the largest positive excursion, the existing operation is consistent but should be labelled accordingly.
+
+**Disposition:** medium-priority post-processing clarification. Confirm whether the reported response is a positive peak or an absolute peak, then define the time grid to include the requested final time if 30 s is the intended horizon. No time history was executed, no peak value was recomputed, and no reviewed or original notebook was modified.
