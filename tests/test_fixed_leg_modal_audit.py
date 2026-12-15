@@ -11,7 +11,9 @@ from engineering_validation.fixed_leg_modal_audit import (
 class FixedLegModalAuditTests(unittest.TestCase):
     def setUp(self):
         self.mass = np.diag([4.69e6, 3.13e6])
-        self.modes = np.array([[1.0, 0.3], [-0.4, 1.0]])
+        self.stiffness = np.array([[7.35e7, -1.15e8], [-1.15e8, 3.59e8]])
+        eigvals, eigvecs = np.linalg.eig(np.linalg.solve(self.mass, self.stiffness))
+        self.modes = eigvecs[:, np.argsort(eigvals)]
 
     def test_mass_normalization(self):
         phi = mass_normalize_modes(self.mass, self.modes)
