@@ -49,15 +49,15 @@ def evaluate_fixed_leg_jacket_beam_loads(
         for node in model.nodes
     }
     node_loads = {node_id: np.zeros(6, dtype=float) for node_id in node_xyz}
-    omega = 2.0 * math.pi / wave_period_m
+    omega = 2.0 * math.pi / wave_period_s
     # Wave number is supplied by the same finite-depth dispersion relation
     # used by the jacket reference-case benchmark.
     from .fixed_leg_reference_case import finite_depth_wave_number_si
     wave_number = finite_depth_wave_number_si(
-        period_s=wave_period_m, water_depth_m=model.water_depth_m,
+        period_s=wave_period_s, water_depth_m=model.water_depth_m,
         gravity=gravity_m_s2,
     )
-    time_s = 0.0 if phase == "crest" else wave_period_m / 4.0
+    time_s = 0.0 if phase == "crest" else wave_period_s / 4.0
     origin = np.zeros(3, dtype=float)
     member_rows = []
     member_vectors = {}
@@ -152,7 +152,7 @@ def evaluate_fixed_leg_jacket_beam_loads(
         "wave": {
             "water_depth_m": model.water_depth_m,
             "wave_height_m": wave_height_m,
-            "wave_period_s": wave_period_m,
+            "wave_period_s": wave_period_s,
             "wave_number_m_inv": wave_number,
             "phase": phase,
             "time_s": time_s,
