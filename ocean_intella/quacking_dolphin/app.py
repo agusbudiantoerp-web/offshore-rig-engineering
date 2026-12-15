@@ -5,7 +5,7 @@ This UI hardening does not change the legacy engineering solver or its equations
 import streamlit as st
 from langgraph.prebuilt import create_react_agent
 
-from logic import MODEL, get_static_pipelay_res
+from logic import GROQ_MODEL, MODEL, get_static_pipelay_res
 from engineering_validation.chat_response import extract_assistant_text
 
 
@@ -34,7 +34,7 @@ When reporting the live static-pipelay tool result:
   singularities; it does not validate the friction law or travel direction.
 - Never infer PASS, SAFE, FIT FOR PURPOSE, or operational approval from a
   finite solver result or from the PRELIMINARY_ONLY status.
-- If a requested input is absent or ambiguous, ask for it instead of assuming it.
+- If a requested input is absent or ambiguous, ask for it instead of assuming.
 """
 
 
@@ -43,7 +43,7 @@ def get_agent():
     # The chat history is passed explicitly on each turn. Avoid a process-global
     # MemorySaver with a hard-coded thread ID shared by all users.
     if MODEL is None:
-        raise RuntimeError("OPENAI_API_KEY is not configured.")
+        raise RuntimeError("GROQ_API_KEY is not configured.")
     return create_react_agent(MODEL.openai_client, tools=[get_static_pipelay_res])
 
 
@@ -59,13 +59,14 @@ for message in st.session_state.messages:
             st.markdown(message["content"])
 
 if MODEL is None:
-    st.warning("LLM API key belum dikonfigurasi. Aplikasi berhasil dimuat, tetapi chat agent belum dapat digunakan.")
+    st.warning("Groq API key belum dikonfigurasi. Aplikasi berhasil dimuat, tetapi chat agent belum dapat digunakan.")
     st.caption(
-        "Tambahkan OPENAI_API_KEY pada Streamlit Secrets atau environment variable, "
+        "Tambahkan GROQ_API_KEY pada Streamlit Secrets atau environment variable, "
         "kemudian restart aplikasi. Jangan menyimpan API key di repository."
     )
     prompt = None
 else:
+    st.caption(f"LLM provider: Groq · Model: {GROQ_MODEL}")
     prompt = st.chat_input("Describe the pipelay case or ask a question")
 
 if prompt:
@@ -86,4 +87,4 @@ if prompt:
             )
         except Exception:
             st.error("The analysis agent could not complete this request.")
-            st.caption("Check the deployment logs and API-key configuration, then retry.")
+            st.caption("Check the deployment logs and Groq API-key configuration, then retry.")
