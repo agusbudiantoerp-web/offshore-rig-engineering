@@ -1,26 +1,26 @@
-import langchain_openai
-from pydantic import BaseModel, ConfigDict, Field
-from langchain_core.tools import tool
+"""Groq-backed LLM configuration and validated static pipelay tool."""
 import os
+from pathlib import Path
+import sys
 
-# Keep local config.py support, but also allow secure deployment configuration
-# through an environment variable or Streamlit Community Cloud secrets.
+import langchain_openai
+from langchain_core.tools import tool
+from pydantic import BaseModel, ConfigDict, Field
+
+# Keep local config.py support while making Groq the sole configured provider.
 try:
-    from config import OPENAI_API_KEY
+    from config import GROQ_API_KEY
 except ImportError:
-    OPENAI_API_KEY = None
+    GROQ_API_KEY = None
 
-if not OPENAI_API_KEY:
-    OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
-if not OPENAI_API_KEY:
+if not GROQ_API_KEY:
+    GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
+if not GROQ_API_KEY:
     try:
         import streamlit as st
-        OPENAI_API_KEY = st.secrets.get("OPENAI_API_KEY")
+        GROQ_API_KEY = st.secrets.get("GROQ_API_KEY")
     except Exception:
-        OPENAI_API_KEY = None
-
-import sys
-from pathlib import Path
+        GROQ_API_KEY = None
 
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPOSITORY_ROOT) not in sys.path:
@@ -28,6 +28,11 @@ if str(_REPOSITORY_ROOT) not in sys.path:
 
 from engineering_validation.pipelay_guardrails import StaticPipelayInputs
 from engineering_validation.static_pipelay_adapter import run_validated_static_pipelay
+
+
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+# GPT-OSS 120B is listed by Groq as a production model with tool-use support.
+GROQ_MODEL = "openai/gpt-oss-120b"
 
 
 class DialogModel:
@@ -38,7 +43,9 @@ class DialogModel:
         self._model = model
         self._key = api_key_
         self.openai_client = langchain_openai.ChatOpenAI(
-            model=self._model, openai_api_key=self._key
+            model=self._model,
+            api_key=self._key,
+            base_url=GROQ_BASE_URL,
         )
 
 
@@ -97,11 +104,7 @@ def get_static_pipelay_res(ODs, ts, Es, SMYS, rho_s, tFBE, rhoFBE, tconc, rho_co
     }
 
 
-# Treat whitespace-only secret values as missing configuration instead of
-# allowing a misleading 'configured' state followed by an authentication error.
-if isinstance(OPENAI_API_KEY, str):
-    OPENAI_API_KEY = OPENAI_API_KEY.strip() or None
+if isinstance(GROQ_API_KEY, str):
+    GROQ_API_KEY = GROQ_API_KEY.strip() or None
 
-# Keep the UI importable when credentials are not configured. The application
-# can then display setup guidance instead of crashing during module import.
-MODEL = DialogModel("gpt-4o-mini", OPENAI_API_KEY) if OPENAI_API_KEY else None
+MODEL = DialogModel(GROQ_MODEL, GROQ_API_KEY) if GROQ_API_KEY else None
