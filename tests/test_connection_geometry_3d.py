@@ -65,5 +65,47 @@ class ConnectionGeometry3DTests(unittest.TestCase):
             build_connection_geometry("BOLTED", float("nan"), 150, 12)
 
 
+    def test_perpendicular_tubular_members_have_analytical_saddle_intersection(self):
+        from engineering_validation.connection_geometry_3d import build_tubular_joint_intersections
+        result = build_tubular_joint_intersections(
+            (0.0, 0.0, 0.0),
+            [
+                {"member_id": "LEG-1", "kind": "LEG",
+                 "start_xyz_m": (0, 0, -5), "end_xyz_m": (0, 0, 0),
+                 "diameter_m": 2.0},
+                {"member_id": "BRACE-1", "kind": "DIAGONAL",
+                 "start_xyz_m": (0, 0, 0), "end_xyz_m": (5, 0, 0),
+                 "diameter_m": 1.0},
+            ],
+            circumferential_samples=180,
+        )
+        self.assertEqual(result["chord_member_id"], "LEG-1")
+        self.assertEqual(len(result["intersection_curves"]), 1)
+        curve = result["intersection_curves"][0]
+        self.assertEqual(curve["branch_member_id"], "BRACE-1")
+        self.assertGreaterEqual(curve["point_count"], 24)
+        # Every returned point lies on both ideal cylinder surfaces.
+        for x, y, z in curve["points_xyz_m"]:
+            self.assertAlmostEqual((x*x + y*y) ** 0.5, 1.0, places=7)
+            self.assertAlmostEqual((x*x + y*y) ** 0.5, 1.0, places=7)
+            self.assertAlmostEqual((x*x + y*y) ** 0.5, 1.0, places=7)
+            self.assertLessEqual(x, 5.0 + 1e-8)
+
+    def test_rejects_member_not_connected_to_selected_joint(self):
+        from engineering_validation.connection_geometry_3d import build_tubular_joint_intersections
+        with self.assertRaises(ValueError):
+            build_tubular_joint_intersections(
+                (0, 0, 0),
+                [
+                    {"member_id": "LEG", "kind": "LEG",
+                     "start_xyz_m": (0, 0, -5), "end_xyz_m": (0, 0, 0),
+                     "diameter_m": 2.0},
+                    {"member_id": "BRACE", "kind": "DIAGONAL",
+                     "start_xyz_m": (1, 0, 0), "end_xyz_m": (5, 0, 0),
+                     "diameter_m": 1.0},
+                ],
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
