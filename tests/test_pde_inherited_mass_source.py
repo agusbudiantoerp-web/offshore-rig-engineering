@@ -34,6 +34,17 @@ class PdeInheritedMassSourceTests(unittest.TestCase):
         self.assertIn("A=mp*1/2*(1-x_int)*1/2*(1+x_int)*np.identity(3)", self.source)
         self.assertIn("fe_g = np.array([0,0, -mp*9.81])", self.source)
 
+    def test_net_submerged_mass_parameter_is_reused_as_inertial_mass(self):
+        # Source-paper Eq. 28 uses physical pipe mass in translational inertia;
+        # Eq. 33 applies buoyancy separately in the restoring-force term.
+        inertia_assignment = "A=mp*1/2*(1-x_int)*1/2*(1+x_int)*np.identity(3)"
+        gravity_assignment = "fe_g = np.array([0,0, -mp*9.81])"
+        self.assertIn(inertia_assignment, self.source)
+        self.assertIn(gravity_assignment, self.source)
+        self.assertIn("qw = 1025", self.source)
+        self.assertIn("d0 = 0.762", self.source)
+        self.assertIn("dI = (762-33*2)/1000", self.source)
+
     def test_rotary_inertia_uses_homogeneous_annular_line_mass_formulas(self):
         self.assertIn("I1=(1/2)*mp*((d0/2)**2+(dI/2)**2)", self.source)
         self.assertIn("I2 = (1/12)*mp*(3*(d0/2)**2+3*(dI/2)**2)", self.source)
