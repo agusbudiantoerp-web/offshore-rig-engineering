@@ -80,7 +80,7 @@ if mode == "Template structure":
         profile_row = {"profile_id": "MODEL_DEFAULT", "section_shape": profile["section_shape"],
             "outer_diameter_m": profile.get("outer_diameter_m"), "section_width_m": profile.get("section_width_m"),
             "section_depth_m": profile.get("section_depth_m"), "wall_thickness_m": profile["wall_thickness_m"],
-            "material_grade": material}
+            "material_grade": material, **MATERIALS.get(material, {})}
         catalog = st.session_state["main_structure_profiles"].copy()
         catalog = catalog[catalog["profile_id"].astype(str) != "MODEL_DEFAULT"]
         catalog = pd.concat([catalog, pd.DataFrame([profile_row])], ignore_index=True)
@@ -108,7 +108,7 @@ else:
             profile_row = {"profile_id": "MODEL_DEFAULT", "section_shape": profile["section_shape"],
                 "outer_diameter_m": profile.get("outer_diameter_m"), "section_width_m": profile.get("section_width_m"),
                 "section_depth_m": profile.get("section_depth_m"), "wall_thickness_m": profile["wall_thickness_m"],
-                "material_grade": material}
+                "material_grade": material, **MATERIALS.get(material, {})}
             catalog = st.session_state["main_structure_profiles"].copy()
             catalog = catalog[catalog["profile_id"].astype(str) != "MODEL_DEFAULT"]
             catalog = pd.concat([catalog, pd.DataFrame([profile_row])], ignore_index=True)
@@ -144,6 +144,10 @@ if joints_df is not None and members_df is not None:
             "section_depth_m": st.column_config.NumberColumn("Box depth H (m)", format="%.4f"),
             "wall_thickness_m": st.column_config.NumberColumn("Wall (m)", format="%.4f", required=True),
             "material_grade": st.column_config.SelectboxColumn("Default material", options=list(MATERIALS) + ["Other / user-defined"]),
+            "fy_mpa": st.column_config.NumberColumn("Yield fy (MPa)", min_value=1.0),
+            "fu_mpa": st.column_config.NumberColumn("Tensile fu (MPa)", min_value=1.0),
+            "elastic_modulus_mpa": st.column_config.NumberColumn("Elastic modulus E (MPa)", min_value=1.0),
+            "density_kg_m3": st.column_config.NumberColumn("Density (kg/m³)", min_value=1.0),
         })
     st.session_state["main_structure_profiles"] = profiles_df
     profile_check = validate_profile_catalog(profiles_df.to_dict("records"))
