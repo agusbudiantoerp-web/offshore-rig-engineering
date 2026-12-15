@@ -21,10 +21,12 @@ def build_connection_geometry(
     bolt_diameter_mm: float = 20.0,
     weld_leg_mm: float = 8.0,
     weld_end_return_mm: float = 0.0,
+    effective_weld_length_mm: float | None = None,
 ) -> dict:
     values = (plate_width_mm, plate_height_mm, plate_thickness_mm,
               bolt_pitch_mm, bolt_gauge_mm, bolt_edge_mm, bolt_diameter_mm,
-              weld_leg_mm, weld_end_return_mm)
+              weld_leg_mm, weld_end_return_mm,
+              effective_weld_length_mm if effective_weld_length_mm is not None else 0.0)
     if not all(math.isfinite(float(v)) for v in values):
         raise ValueError("All connection geometry values must be finite.")
     if min(plate_width_mm, plate_height_mm, plate_thickness_mm) <= 0:
@@ -79,11 +81,37 @@ def build_connection_geometry(
         if weld_leg_mm <= 0 or weld_end_return_mm < 0:
             raise ValueError("Weld leg must be positive and end return cannot be negative.")
         offset = min(weld_end_return_mm, half_w, half_h)
-        result["weld_leg_mm"] = weld_leg_mm
-        result["weld_paths_xy_mm"] = [
-            [(-half_w + offset, -half_h), (half_w - offset, -half_h)],
-            [(half_w, -half_h + offset), (half_w, half_h - offset)],
-            [(half_w - offset, half_h), (-half_w + offset, half_h)],
-            [(-half_w, half_h - offset), (-half_w, -half_h + offset)],
+        perimeter = 2.0 * ((plate_width_mm - 2.0 * offset) + (plate_height_mm - 2.0 * offset))
+        target_length = perimeter if effective_weld_length_mm is None else float(effective_weld_length_mm)
+        if target_length <= 0 or target_length > perimeter + 1e-9:
+            raise ValueError(
+                f"Effective weld length must be > 0 and no greater than the available "
+                f"rectangular path length ({perimeter:.3f} mm)."
+            )
+        corners_path = [
+            (-half_w + offset, -half_h), (half_w - offset, -half_h),
+            (half_w, -half_h + offset), (half_w, half_h - offset),
+            (half_w - offset, half_h), (-half_w + offset, half_h),
+            (-half_w, half_h - offset), (-half_w, -half_h + offset),
+            (-half_w + offset, -half_h),
         ]
+        remaining = target_length
+        paths = []
+        for start, end in zip(corners_path[:-1], corners_path[1:]):
+            if remaining <= 1e-9:
+                break
+            segment_length = math.hypot(end[0] - start[0], end[1] - start[1])
+            used = min(remaining, segment_length)
+            fraction = used / segment_length if segment_length else 0.0
+            clipped_end = (
+                start[0] + fraction * (end[0] - start[0]),
+                start[1] + fraction * (end[1] - start[1]),
+            )
+            if used > 0:
+                paths.append([start, clipped_end])
+            remaining -= used
+        result["weld_leg_mm"] = weld_leg_mm
+        result["effective_weld_length_mm"] = target_length
+        result["available_weld_path_length_mm"] = perimeter
+        result["weld_paths_xy_mm"] = paths
     return result
