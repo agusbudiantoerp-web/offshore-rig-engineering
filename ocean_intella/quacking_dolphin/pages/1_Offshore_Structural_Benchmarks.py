@@ -14,6 +14,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from engineering_validation.benchmarks.fixed_leg_reference_case import evaluate_fixed_leg_reference_case
 from engineering_validation.benchmarks.fixed_leg_load_assembly_audit import audit_member_load_table
+from engineering_validation.benchmarks.fixed_leg_jacket_beam_loads import evaluate_fixed_leg_jacket_beam_loads
 from engineering_validation.benchmarks.jackup_independent_spectral_benchmark import (
     independent_jackup_finite_depth_benchmark,
 )
@@ -52,7 +53,13 @@ with fixed_tab:
                 brace_diameter_m=brace_d, cd=cd, cm=cm, rho_kg_m3=density,
                 phase=phase, current_velocity_m_s=current,
             )
+            beam_result = evaluate_fixed_leg_jacket_beam_loads(
+                result["model"], wave_height_m=height, wave_period_s=period,
+                cd=cd, cm=cm, rho_kg_m3=density, phase=phase,
+                current_velocity_m_s=current,
+            )
             st.session_state["fixed_leg_reference_result"] = result
+            st.session_state["fixed_leg_beam_load_result"] = beam_result
         except Exception as exc:
             st.error(f"Calculation failed: {exc}")
     result = st.session_state.get("fixed_leg_reference_result")
@@ -103,7 +110,65 @@ with fixed_tab:
         st.dataframe(df, use_container_width=True, hide_index=True)
         st.download_button("Download member load CSV", df.to_csv(index=False).encode("utf-8"), "fixed_leg_member_loads_illustrative.csv", "text/csv")
         st.bar_chart(df.set_index("member_id")["force_magnitude_N"])
-        st.caption("The force/moment columns are hydrodynamic resultants about the stated origin. No structural reactions or beam-end moments are inferred.")
+        st.caption("The force/moment columns are hydrodynamic resultants about the stated origin. The endpoint-force interpolation above is not used as a substitute for beam-end moments.")
+
+        beam_result = st.session_state.get("fixed_leg_beam_load_result")
+        if beam_result:
+            st.markdown("#### Consistent 3D beam-load projection — all jacket members")
+            st.warning(
+                "This is external load-vector projection and equilibrium accounting only. "
+                "It does not solve stiffness, restraints, reactions, stresses, fatigue, "
+                "or code checks. The reference jacket remains illustrative."
+            )
+            equilibrium = beam_result["global_equilibrium"]
+            status = beam_result["load_projection_status"]
+            if status == "PASS":
+                st.success("Global load projection equilibrium: PASS")
+            else:
+                st.error("Global load projection equilibrium: REVIEW REQUIRED")
+            b1, b2, b3 = st.columns(3)
+            b1.metric("Member vectors", f'{beam_result["member_count"]} × 12 DOF')
+            b2.metric("Global force residual", f'{equilibrium["force_residual_norm_N"]:.3e} N')
+            b3.metric("Global moment residual", f'{equilibrium["moment_residual_norm_Nm"]:.3e} N·m')
+            st.json({
+                "direct_distributed_resultant": beam_result["direct_distributed_resultant"],
+                "assembled_nodal_resultant": beam_result["assembled_nodal_resultant"],
+                "global_equilibrium": equilibrium,
+                "formulation": beam_result["formulation"],
+                "scope": beam_result["scope"],
+            })
+            beam_rows = []
+            for row in beam_result["member_rows"]:
+                vector = beam_result["member_load_vectors_global"][row["member_id"]]
+                beam_rows.append({
+                    **row,
+                    "global_beam_vector_norm": float((vector @ vector) ** 0.5),
+                })
+            beam_df = pd.DataFrame(beam_rows)
+            st.markdown("#### Member-level projection diagnostics")
+            st.dataframe(beam_df, use_container_width=True, hide_index=True)
+            st.download_button(
+                "Download beam projection diagnostics CSV",
+                beam_df.to_csv(index=False).encode("utf-8"),
+                "fixed_leg_beam_projection_diagnostics_illustrative.csv",
+                "text/csv",
+            )
+            nodal_rows = []
+            for node_id, values in beam_result["nodal_loads_global"].items():
+                nodal_rows.append({
+                    "node_id": node_id,
+                    "Fx_N": values[0], "Fy_N": values[1], "Fz_N": values[2],
+                    "Mx_Nm": values[3], "My_Nm": values[4], "Mz_Nm": values[5],
+                })
+            nodal_df = pd.DataFrame(nodal_rows)
+            st.markdown("#### Assembled global nodal loads")
+            st.dataframe(nodal_df, use_container_width=True, hide_index=True)
+            st.download_button(
+                "Download assembled nodal loads CSV",
+                nodal_df.to_csv(index=False).encode("utf-8"),
+                "fixed_leg_assembled_nodal_loads_illustrative.csv",
+                "text/csv",
+            )
 
 with jackup_tab:
     st.subheader("Jack-up — finite-depth spectral sensitivity")
