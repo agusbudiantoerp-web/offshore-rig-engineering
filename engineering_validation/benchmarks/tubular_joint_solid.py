@@ -92,10 +92,13 @@ def _independent_saddle_reference(branch: dict, chord: dict,
     joint = _finite_vector(branch["joint_xyz_m"], "joint_xyz_m")
     b_far = _finite_vector(branch["far_xyz_m"], "branch far endpoint")
     c_far = _finite_vector(chord["far_xyz_m"], "chord far endpoint")
+    c_near = _finite_vector(chord["near_xyz_m"], "extended chord near endpoint")
     u = b_far - joint
     u /= np.linalg.norm(u)
-    v = c_far - joint
-    v /= np.linalg.norm(v)
+    v = c_far - c_near
+    chord_length = float(np.linalg.norm(v))
+    v /= chord_length
+    chord_origin_station = float(np.dot(joint - c_near, v))
     rb = float(branch["diameter_m"]) / 2.0
     rc = float(chord["diameter_m"]) / 2.0
     if abs(float(np.dot(u, v))) > 1.0 - 1e-9:
@@ -123,8 +126,8 @@ def _independent_saddle_reference(branch: dict, chord: dict,
             if station < -1e-9 or station > np.linalg.norm(b_far-joint) + 1e-9:
                 continue
             point = joint + max(0.0, station) * u + radial
-            chord_station = float(np.dot(point-joint, v))
-            if -1e-9 <= chord_station <= np.linalg.norm(c_far-joint) + 1e-9:
+            chord_station = float(np.dot(point-c_near, v))
+            if -1e-9 <= chord_station <= chord_length + 1e-9:
                 points.append(point)
                 break
     if len(points) < 24:
@@ -191,6 +194,14 @@ def build_watertight_tubular_joint(
                        "diameter": d, "wall": t})
     chord = next((m for m in parsed if str(m["kind"]).upper() == "LEG"),
                  max(parsed, key=lambda m: m["diameter"]))
+    chord_axis = chord["far"] - joint
+    chord_axis /= np.linalg.norm(chord_axis)
+    # Jacket legs are continuous through a brace node. Extend the cutter behind
+    # the selected node so a finite segment endpoint does not create a false
+    # half-saddle or leave a spurious branch end cap.
+    chord_extension = max(2.0 * m["diameter"] for m in parsed if m["member_id"] != chord["member_id"])
+    chord_cut_start = joint - chord_extension * chord_axis
+    chord_cut_end = chord["far"]
     solids = []
     saddle_checks = []
     bevel_checks = []
@@ -203,16 +214,17 @@ def build_watertight_tubular_joint(
         is_chord = member["member_id"] == chord["member_id"]
         if not is_chord:
             cutter = _cylinder_mesh(
-                chord["start"], chord["end"], chord["diameter"] / 2.0,
+                chord_cut_start, chord_cut_end, chord["diameter"] / 2.0,
                 circumferential_sections,
             )
             solid = _boolean_difference(solid, cutter)
             reference = _independent_saddle_reference(
                 {"joint_xyz_m": joint, "far_xyz_m": member["far"],
                  "diameter_m": member["diameter"]},
-                {"far_xyz_m": chord["far"], "diameter_m": chord["diameter"]},
+                {"near_xyz_m": chord_cut_start, "far_xyz_m": chord_cut_end,
+                 "diameter_m": chord["diameter"]},
             )
-            sdf = _cylinder_sdf(reference, chord["start"], chord["end"],
+            sdf = _cylinder_sdf(reference, chord_cut_start, chord_cut_end,
                                 chord["diameter"] / 2.0)
             max_saddle_residual = float(np.max(np.abs(sdf)))
             tolerance = max(outer_radius * 0.02, 1e-4)
