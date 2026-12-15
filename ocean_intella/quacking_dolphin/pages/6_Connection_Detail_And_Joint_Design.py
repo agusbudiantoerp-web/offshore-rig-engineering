@@ -44,6 +44,9 @@ if context_joint_id:
             "Global joint coordinates (m): "
             + ", ".join(f"{value:.3f}" for value in context_joint_xyz)
         )
+    if st.session_state.get("connection_context_member_data"):
+        st.markdown("**Members connected at selected jacket joint**")
+        st.json(st.session_state["connection_context_member_data"])
 meta1, meta2, meta3 = st.columns(3)
 with meta1:
     project_ref = st.text_input("Project / package reference", value="DEMO-PROJECT")
@@ -209,7 +212,7 @@ try:
         for index, path_xy in enumerate(geometry["weld_paths_xy_mm"], start=1):
             fig3d.add_trace(go.Scatter3d(
                 x=[p[0] for p in path_xy], y=[p[1] for p in path_xy],
-                z=[t, t + weld_leg * 0.35], mode="lines",
+                z=[t + weld_leg * 0.35, t + weld_leg * 0.35], mode="lines",
                 line={"color": "#f97316", "width": max(5, weld_leg)},
                 name="Weld bead path" if index == 1 else None,
                 showlegend=(index == 1),
@@ -243,6 +246,8 @@ except ValueError as exc:
 
 if st.button("Run connection screening calculation", type="primary"):
     try:
+        if geometry is None:
+            raise ValueError("Correct the connection geometry before running the calculation.")
         loads = ConnectionLoads(
             axial_tension_N=axial * 1000.0,
             shear_N=shear * 1000.0,
