@@ -5,6 +5,8 @@ from engineering_validation.fixed_leg_modal_audit import (
     mass_normalize_modes,
     project_generalized_force,
     reconstruct_physical_response,
+    classical_damping_matrix,
+    modal_damping_projection,
 )
 
 
@@ -36,6 +38,21 @@ class FixedLegModalAuditTests(unittest.TestCase):
     def test_invalid_modal_shapes_are_rejected(self):
         with self.assertRaises(ValueError):
             reconstruct_physical_response(self.modes, np.array([1.0]))
+
+    def test_classical_damping_matrix_projects_to_declared_modal_damping(self):
+        phi = mass_normalize_modes(self.mass, self.modes)
+        wn = np.sqrt(np.sort(np.linalg.eigvals(np.linalg.solve(self.mass, self.stiffness)).real))
+        zeta = np.array([0.05, 0.05])
+        c = classical_damping_matrix(self.mass, phi, wn, zeta)
+        projected = modal_damping_projection(phi, c)
+        np.testing.assert_allclose(projected, np.diag(2 * zeta * wn), rtol=1e-10, atol=1e-12)
+        np.testing.assert_allclose(c, c.T, atol=1e-10)
+
+    def test_classical_damping_rejects_nonorthogonal_modes(self):
+        bad_modes = self.modes.copy()
+        bad_modes[:, 1] = bad_modes[:, 0]
+        with self.assertRaises(ValueError):
+            classical_damping_matrix(self.mass, bad_modes, np.array([1.0, 2.0]), np.array([0.05, 0.05]))
 
 
 if __name__ == "__main__":
