@@ -3,7 +3,7 @@
 This UI hardening does not change the legacy engineering solver or its equations.
 """
 import streamlit as st
-from langgraph.prebuilt import create_react_agent
+from langchain.agents import create_agent
 
 from logic import GROQ_MODEL, MODEL, get_static_pipelay_res
 from engineering_validation.chat_response import extract_assistant_text
@@ -44,14 +44,18 @@ def get_agent():
     # MemorySaver with a hard-coded thread ID shared by all users.
     if MODEL is None:
         raise RuntimeError("GROQ_API_KEY is not configured.")
-    return create_react_agent(MODEL.openai_client, tools=[get_static_pipelay_res])
+    return create_agent(
+        MODEL.openai_client,
+        tools=[get_static_pipelay_res],
+        system_prompt=SYSTEM_PROMPT,
+    )
 
 
 st.title("🐬 Quacking Dolphin")
 st.caption("Preliminary static pipelay analysis · Human engineering review required")
 
 if "messages" not in st.session_state:
-    st.session_state.messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    st.session_state.messages = []
 
 for message in st.session_state.messages:
     if message["role"] in ("user", "assistant"):
