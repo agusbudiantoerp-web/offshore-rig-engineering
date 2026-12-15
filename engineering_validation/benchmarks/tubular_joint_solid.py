@@ -412,6 +412,7 @@ def build_watertight_tubular_joint(
             bevel = evaluate_bevel_reference(member["wall"] - root_face_m, bevel_angle_deg)
             bevel.update(bevel_geometry)
             bevel["member_id"] = member["member_id"]
+            bevel["cad_reference_engine"] = "OpenSCAD CSG (independent Boolean engine; render validation in CI)"
             bevel["validation_status"] = (
                 "PASS" if bevel["bevel_cutter_is_watertight"]
                 and bevel["absolute_residual_m"] <= max(1e-12, member["wall"] * 1e-10)
@@ -428,7 +429,7 @@ def build_watertight_tubular_joint(
             "euler_number": int(solid.euler_number),
             "trimmed_against_chord": not is_chord,
             "saddle_validation_status": saddle_status,
-            "solid_method": "Trimesh solid tube minus finite chord cylinder using Manifold Boolean",
+            "solid_method": "Trimesh hollow tube minus finite chord and saddle-following bevel cutter using Manifold Boolean",
         })
     all_checks_pass = (
         all(item["validation_status"] == "PASS" for item in saddle_checks)
