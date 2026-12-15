@@ -17,6 +17,7 @@ from engineering_validation.connection_design import (
     calculate_bolted_connection, calculate_welded_connection,
 )
 from engineering_validation.standards_registry import METHODS, list_standards, resolve_design_basis
+from engineering_validation.connection_geometry_3d import build_connection_geometry
 
 st.set_page_config(page_title="Connection Detail & Joint Design", page_icon="🔩", layout="wide")
 st.title("🔩 Connection Detail & Joint Design")
@@ -101,7 +102,17 @@ else:
         plate_fu = st.number_input("Plate ultimate strength Fu (MPa)", min_value=1.0, value=450.0, step=10.0)
         st.caption("Schematic: continuous fillet weld, uniform throat stress idealisation.")
 
-st.subheader("3 · Dimensioned connection schematic")
+st.subheader("3 · Parametric connection dimensions")
+dim1, dim2, dim3 = st.columns(3)
+with dim1:
+    plate_width = st.number_input("Connection plate width (mm)", min_value=50.0, value=180.0 if kind == "Bolted connection" else 240.0, step=10.0)
+with dim2:
+    plate_height = st.number_input("Connection plate height (mm)", min_value=50.0, value=300.0 if kind == "Bolted connection" else 180.0, step=10.0)
+with dim3:
+    weld_return = st.number_input("Weld end return (mm)", min_value=0.0, value=0.0, step=5.0, disabled=(kind == "Bolted connection"))
+st.caption("The local 3D model is generated from these dimensions and the bolt/weld inputs. It is a conceptual geometry preview, not a fabrication or certified joint model.")
+
+st.subheader("4 · Dimensioned connection schematic")
 fig = go.Figure()
 fig.add_shape(type="rect", x0=0, y0=0, x1=10, y1=4, line=dict(width=2), fillcolor="rgba(80,130,180,0.15)")
 fig.add_shape(type="rect", x0=4.2, y0=0.5, x1=5.8, y1=3.5, line=dict(width=2), fillcolor="rgba(150,150,150,0.35)")
@@ -128,7 +139,85 @@ fig.add_annotation(x=1.0, y=3.5, text="Connected member", showarrow=False)
 fig.add_annotation(x=9.0, y=0.5, text="Support / gusset", showarrow=False)
 fig.update_layout(height=330, margin=dict(l=10, r=10, t=30, b=10), xaxis=dict(visible=False, range=[0, 10]), yaxis=dict(visible=False, range=[0, 4]), showlegend=False)
 st.plotly_chart(fig, use_container_width=True)
-st.caption("Schematic is conceptual and not a fabrication drawing. Bolt layout and weld path must be defined from the actual joint geometry.")
+st.caption("2D schematic is conceptual. The 3D preview below uses the entered plate, bolt and weld dimensions.")
+
+st.subheader("5 · Parametric 3D connection detail")
+try:
+    if kind == "Bolted connection":
+        geometry = build_connection_geometry(
+            "BOLTED", plate_width, plate_height, plate_t,
+            bolt_rows=int(bolt_rows), bolt_columns=int(bolt_columns),
+            bolt_pitch_mm=pitch, bolt_gauge_mm=pitch,
+            bolt_edge_mm=edge, bolt_diameter_mm=bolt_d,
+        )
+    else:
+        geometry = build_connection_geometry(
+            "WELDED_FIXED", plate_width, plate_height, plate_t,
+            weld_leg_mm=weld_leg, weld_end_return_mm=weld_return,
+        )
+    w, h, t = plate_width / 2.0, plate_height / 2.0, plate_t / 2.0
+    vertices = [
+        (-w, -h, -t), (w, -h, -t), (w, h, -t), (-w, h, -t),
+        (-w, -h, t), (w, -h, t), (w, h, t), (-w, h, t),
+    ]
+    faces = [
+        (0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6),
+        (0, 4, 5), (0, 5, 1), (1, 5, 6), (1, 6, 2),
+        (2, 6, 7), (2, 7, 3), (3, 7, 4), (3, 4, 0),
+    ]
+    fig3d = go.Figure()
+    fig3d.add_trace(go.Mesh3d(
+        x=[v[0] for v in vertices], y=[v[1] for v in vertices], z=[v[2] for v in vertices],
+        i=[f[0] for f in faces], j=[f[1] for f in faces], k=[f[2] for f in faces],
+        color="#64748b", opacity=0.72, name="Connection plate",
+        hovertemplate=f"Plate {plate_width:.0f} × {plate_height:.0f} × {plate_t:.1f} mm<extra></extra>",
+    ))
+    if kind == "Bolted connection":
+        for index, (bx, by) in enumerate(geometry["bolt_centres_xy_mm"], start=1):
+            fig3d.add_trace(go.Scatter3d(
+                x=[bx, bx], y=[by, by], z=[-t * 1.8, t * 1.8],
+                mode="lines", line={"color": "#d6a843", "width": 9},
+                name="Bolt shank" if index == 1 else None,
+                showlegend=(index == 1),
+                hovertemplate=f"Bolt {index} · Ø{bolt_d:.1f} mm<extra></extra>",
+            ))
+            fig3d.add_trace(go.Scatter3d(
+                x=[bx], y=[by], z=[t * 1.8], mode="markers",
+                marker={"size": 9, "color": "#e5e7eb", "symbol": "circle",
+                        "line": {"color": "#334155", "width": 2}},
+                name="Bolt head" if index == 1 else None,
+                showlegend=(index == 1),
+                hovertemplate=f"Bolt head {index}<extra></extra>",
+            ))
+    else:
+        for index, path_xy in enumerate(geometry["weld_paths_xy_mm"], start=1):
+            fig3d.add_trace(go.Scatter3d(
+                x=[p[0] for p in path_xy], y=[p[1] for p in path_xy],
+                z=[t, t + weld_leg * 0.35], mode="lines",
+                line={"color": "#f97316", "width": max(5, weld_leg)},
+                name="Weld bead path" if index == 1 else None,
+                showlegend=(index == 1),
+                hovertemplate=f"Weld path {index} · leg {weld_leg:.1f} mm<extra></extra>",
+            ))
+    fig3d.update_layout(
+        height=520, margin=dict(l=0, r=0, t=30, b=0),
+        scene={
+            "xaxis_title": "Width X (mm)", "yaxis_title": "Height Y (mm)",
+            "zaxis_title": "Thickness Z (mm)", "aspectmode": "data",
+        },
+        legend={"orientation": "h"},
+    )
+    st.plotly_chart(fig3d, use_container_width=True)
+    st.json({
+        "connection_type": geometry["connection_type"],
+        "plate": geometry["plate"],
+        "bolt_centres_xy_mm": geometry["bolt_centres_xy_mm"],
+        "weld_paths_xy_mm": geometry["weld_paths_xy_mm"],
+        "visualization_only": True,
+    })
+except ValueError as exc:
+    geometry = None
+    st.error(f"3D geometry validation: {exc}")
 
 if st.button("Run connection screening calculation", type="primary"):
     try:
