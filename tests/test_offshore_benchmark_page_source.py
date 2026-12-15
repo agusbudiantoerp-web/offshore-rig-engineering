@@ -26,6 +26,8 @@ class OffshoreBenchmarkPageSourceTests(unittest.TestCase):
         self.assertIn("Global load projection equilibrium", source)
         self.assertIn("Fx_start_N", source)
         self.assertIn("Mz_end_Nm", source)
+        self.assertIn("maximum_member_force_relative_residual", source)
+        self.assertIn("load_projection_tolerance_relative", source)
 
 
 if __name__ == "__main__":
