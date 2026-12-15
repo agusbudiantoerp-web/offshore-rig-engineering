@@ -25,13 +25,9 @@ class SeabedPenaltyLawTests(unittest.TestCase):
         weight = 1234.0
         transition = diameter / 20.0
         step = diameter * 1e-8
-        value_left = seabed_penalty_magnitude(
-            transition - step, diameter, weight
-        )
+        value_left = seabed_penalty_magnitude(transition - step, diameter, weight)
         value_at = seabed_penalty_magnitude(transition, diameter, weight)
-        value_right = seabed_penalty_magnitude(
-            transition + step, diameter, weight
-        )
+        value_right = seabed_penalty_magnitude(transition + step, diameter, weight)
         slope_left = (value_at - value_left) / step
         slope_right = (value_right - value_at) / step
         expected_slope = 10.0 * weight / diameter
@@ -47,6 +43,34 @@ class SeabedPenaltyLawTests(unittest.TestCase):
         ]
         self.assertTrue(all(value >= 0.0 for value in samples))
         self.assertEqual(samples, sorted(samples))
+
+    def test_dimensionless_form_matches_inherited_formula_over_scales(self):
+        for diameter, fraction, weight in (
+            (0.762, 0.01, 1234.0),
+            (0.762, 0.05, 1234.0),
+            (1e100, 0.02, 1e100),
+            (1e-100, 0.08, 1e-100),
+        ):
+            k = diameter * fraction
+            actual = seabed_penalty_magnitude(k, diameter, weight)
+            if fraction <= 0.05:
+                expected = 100.0 * weight * fraction**2
+            else:
+                expected = 10.0 * weight * (fraction - 0.025)
+            self.assertTrue(math.isclose(actual, expected, rel_tol=1e-14))
+
+    def test_large_finite_geometry_does_not_overflow_intermediate_squares(self):
+        actual = seabed_penalty_magnitude(1e307, 1e308, 1e100)
+        self.assertTrue(math.isfinite(actual))
+        self.assertAlmostEqual(actual, 1e98, delta=1e84)
+
+    def test_rejects_unrepresentable_normalized_penetration(self):
+        with self.assertRaises(FloatingPointError):
+            seabed_penalty_magnitude(1e308, 1e-308, 1.0)
+
+    def test_rejects_unrepresentable_penalty_output(self):
+        with self.assertRaises(FloatingPointError):
+            seabed_penalty_magnitude(1e308, 1.0, 1e308)
 
     def test_invalid_inputs_are_rejected(self):
         for args in (
