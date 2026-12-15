@@ -117,6 +117,13 @@ def validate_member_assignments(members: list[dict], profiles: list[dict]) -> di
         pid = str(m.get("profile_id", "")).strip()
         if pid not in catalog:
             issues.append(f"{mid}: select an existing profile_id.")
+        grade = str(m.get("material_grade") or catalog.get(pid, {}).get("material_grade", "S355"))
+        if grade not in MATERIALS and grade != "Other / user-defined":
+            issues.append(f"{mid}: unsupported material grade {grade!r}.")
+        if grade == "Other / user-defined" and pid in catalog:
+            for field in ("fy_mpa", "fu_mpa", "elastic_modulus_mpa", "density_kg_m3"):
+                if not _finite_positive(catalog[pid].get(field)):
+                    issues.append(f"{mid}: custom material requires positive {field} in the profile library.")
         try:
             roll = float(m.get("section_roll_deg", 0.0))
             if not math.isfinite(roll):
