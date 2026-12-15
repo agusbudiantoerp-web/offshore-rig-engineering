@@ -43,7 +43,7 @@ class MemberAssignmentTests(unittest.TestCase):
             {**self.members[1], "profile_id": "RHS_600x400x25", "material_grade": "S275",
              "section_roll_deg": 45, "end_connection_type": "WELDED",
              "start_connection_id": "CONN_N2", "end_connection_id": "CONN_N3",
-             "end_weld_leg_mm": 8},
+             "start_weld_leg_mm": 8, "end_weld_leg_mm": 8},
         ]
         result = validate_member_assignments(assignments, profiles)
         self.assertTrue(result["valid"], result["issues"])
