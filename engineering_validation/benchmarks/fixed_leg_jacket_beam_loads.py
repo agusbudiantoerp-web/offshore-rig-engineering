@@ -84,10 +84,25 @@ def evaluate_fixed_leg_jacket_beam_loads(
             element_vector = np.asarray(projected["global_load_vector"], dtype=float)
             force_residual = float(np.linalg.norm(projected["force_equilibrium_residual_N"]))
             moment_residual = float(np.linalg.norm(projected["moment_equilibrium_residual_Nm"]))
+            force_scale_member = max(
+                float(np.linalg.norm(projected["integrated_force_global_N"])), 1.0
+            )
+            moment_scale_member = max(
+                float(np.linalg.norm(projected["integrated_moment_about_start_global_Nm"])), 1.0
+            )
         else:
             element_vector = np.zeros(12, dtype=float)
             force_residual = 0.0
             moment_residual = 0.0
+            force_scale_member = 1.0
+            moment_scale_member = 1.0
+
+        force_relative_member = force_residual / force_scale_member
+        moment_relative_member = moment_residual / moment_scale_member
+        member_status = (
+            "PASS" if force_relative_member <= 1e-8
+            and moment_relative_member <= 1e-8 else "REVIEW_REQUIRED"
+        )
 
         node_loads[member.start] += element_vector[:6]
         node_loads[member.end] += element_vector[6:]
@@ -101,6 +116,9 @@ def evaluate_fixed_leg_jacket_beam_loads(
             "quadrature_count": int(positions.shape[0]),
             "force_equilibrium_residual_N": force_residual,
             "moment_equilibrium_residual_Nm": moment_residual,
+            "force_relative_residual": force_relative_member,
+            "moment_relative_residual": moment_relative_member,
+            "projection_status": member_status,
         })
 
     assembled_force = np.zeros(3, dtype=float)
@@ -139,8 +157,16 @@ def evaluate_fixed_leg_jacket_beam_loads(
             "force_relative_residual": float(np.linalg.norm(force_residual_vector) / force_scale),
             "moment_relative_residual": float(np.linalg.norm(moment_residual_vector) / moment_scale),
         },
+        "load_projection_tolerance_relative": 1e-8,
+        "maximum_member_force_relative_residual": max(
+            (row["force_relative_residual"] for row in member_rows), default=0.0
+        ),
+        "maximum_member_moment_relative_residual": max(
+            (row["moment_relative_residual"] for row in member_rows), default=0.0
+        ),
         "load_projection_status": (
-            "PASS" if np.linalg.norm(force_residual_vector) <= 1e-8 * force_scale
+            "PASS" if all(row["projection_status"] == "PASS" for row in member_rows)
+            and np.linalg.norm(force_residual_vector) <= 1e-8 * force_scale
             and np.linalg.norm(moment_residual_vector) <= 1e-8 * moment_scale
             else "REVIEW_REQUIRED"
         ),
