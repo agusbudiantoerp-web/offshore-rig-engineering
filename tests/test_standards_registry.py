@@ -33,6 +33,17 @@ class StandardsRegistryTests(unittest.TestCase):
     def test_method_catalog_is_nonempty(self):
         self.assertIn("ASD", METHODS)
         self.assertIn("LRFD", METHODS)
+        self.assertIn("WSD", METHODS)
+
+    def test_api_rp_2a_lrfd_and_wsd_pairing(self):
+        lrfd = resolve_design_basis("API RP 2A-LRFD", "LRFD")
+        wsd = resolve_design_basis("API RP 2A-WSD", "WSD")
+        self.assertEqual(lrfd["method"], "LRFD")
+        self.assertEqual(wsd["method"], "WSD")
+        with self.assertRaises(ValueError):
+            resolve_design_basis("API RP 2A-LRFD", "WSD")
+        with self.assertRaises(ValueError):
+            resolve_design_basis("API RP 2A-WSD", "LRFD")
 
 
 if __name__ == "__main__":
