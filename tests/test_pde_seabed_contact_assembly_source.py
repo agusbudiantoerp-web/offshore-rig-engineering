@@ -67,5 +67,19 @@ class PdeSeabedContactAssemblySourceTests(unittest.TestCase):
         self.assertIn("f7.append(np.zeros(6))", self.dynamic)
 
 
+    def test_static_vessel_boundary_omits_restoring_force_while_computing_it(self):
+        """Record the unresolved static/dynamic vessel-boundary force mismatch."""
+        self.assertIn("g_eta = T.G@eta", self.static)
+        boundary = self.static.split("F_body = (", 1)[1].split("F_generalized", 1)[0]
+        self.assertRegex(boundary, r"(?m)^\s*#\s*g_eta\\s*$")
+        self.assertNotRegex(boundary, r"(?m)^\s*g_eta\\s*(?:\\+|$)")
+
+    def test_dynamic_vessel_boundary_includes_restoring_force(self):
+        """The dynamic boundary applies g_eta; static equilibrium currently does not."""
+        self.assertIn("g_eta = T.G @ eta", self.dynamic)
+        boundary = self.dynamic.split("F_body = (", 1)[1].split("F_generalized", 1)[0]
+        self.assertRegex(boundary, r"(?m)^\\s*g_eta\\s*$")
+
+
 if __name__ == "__main__":
     unittest.main()
