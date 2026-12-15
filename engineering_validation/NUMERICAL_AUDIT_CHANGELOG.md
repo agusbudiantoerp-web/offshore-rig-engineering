@@ -86,3 +86,16 @@ The jack-up review now derives the full-depth linear-wave Morison inertia transf
 The fixed-leg eigenvector normalization is mathematically appropriate for symmetric M/K when modal orthogonality is satisfied. Two concrete response-path defects were found and corrected in the reviewed copy only: (1) the physical load components were generated using different structural natural frequencies instead of the declared common wave frequency; (2) physical DOFs were reconstructed using mode-vector dot products rather than `q=Phi eta`. The reviewed notebook now uses the declared wave frequency for all physical load components and reconstructs the response with the mode matrix. Its outputs remain cleared and it was not executed. Independent modal normalization, force projection, reconstruction helpers, and source regression tests were added.
 
 Remaining gates include jack-up spectrum band convergence and equal-leg load-sharing assumptions; fixed-leg damping/classical-mode validity, physical force-vector basis, member phase effects, drag scope, and peak/time-grid semantics. These changes are source review and isolated helper tests only, not engineering validation.
+
+
+## Independent jack-up spectral benchmark and fixed-leg modal damping — 2026-12-15
+
+Added a standalone jack-up reference benchmark that does not import or call the inherited solver/notebook. It carries the Airy-wave full-depth integral into the Morison inertia force/elevation transfer, applies the complex SDOF dynamic-stiffness transfer, forms the response spectrum, and numerically integrates its variance. The inherited spectral integral is reproduced separately for diagnostic comparison, not accepted as a valid displacement result.
+
+The benchmark currently uses an explicitly labelled deep-water wave-number relation because the inherited jack-up notebook does not provide water depth. Project comparison remains blocked until water depth and finite-depth dispersion are supplied. Equal-leg coherence, omitted drag/shielding, spectral convention and band convergence remain explicit review gates. The benchmark is reference-only and has not been connected to the notebook.
+
+For fixed-leg modal damping, added an isolated classical-damping construction for a complete mass-normalized modal basis:
+`C = M Phi diag(2*zeta_i*omega_i) Phi.T M`.
+Tests check that projection returns the declared diagonal modal damping and rejects non-orthogonal modes. This diagnoses the mathematical consequence of the notebook's assumed modal damping ratios; it does not validate the assumed 5% damping or establish that the real platform has classical damping.
+
+The fixed-leg member-level load path remains open: the two generalized load components need to be traced back to member-wise Morison forces, coordinate transformations, nodal assembly, and independent resultant force/moment checks. Original notebooks and production equations remain unchanged.
