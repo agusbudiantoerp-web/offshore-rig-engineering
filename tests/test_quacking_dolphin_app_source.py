@@ -3,7 +3,8 @@ from pathlib import Path
 import unittest
 
 
-APP_PATH = Path(__file__).parents[1] / "ocean_intella" / "quacking_dolphin" / "app.py"
+APP_PATH = Path(__file__).parents[1] / "ocean_intella" / "quacking_dolphin" / "pages" / "2_Quacking_Dolphin_Pipelay_Assistant.py"
+HOME_APP_PATH = Path(__file__).parents[1] / "ocean_intella" / "quacking_dolphin" / "app.py"
 LOGIC_PATH = Path(__file__).parents[1] / "ocean_intella" / "quacking_dolphin" / "logic.py"
 
 
@@ -12,11 +13,19 @@ class QuackingDolphinAppSourceTests(unittest.TestCase):
     def setUpClass(cls):
         cls.source = APP_PATH.read_text(encoding="utf-8")
         cls.tree = ast.parse(cls.source)
+        cls.home_source = HOME_APP_PATH.read_text(encoding="utf-8")
+        cls.home_tree = ast.parse(cls.home_source)
         cls.logic_source = LOGIC_PATH.read_text(encoding="utf-8")
         cls.logic_tree = ast.parse(cls.logic_source)
 
     def test_streamlit_app_source_parses(self):
         self.assertIsInstance(self.tree, ast.Module)
+        self.assertIsInstance(self.home_tree, ast.Module)
+
+    def test_home_page_is_the_central_streamlit_workspace(self):
+        self.assertIn("Offshore RIG Engineering Workbench", self.home_source)
+        self.assertIn("pages/1_Offshore_Structural_Benchmarks.py", self.home_source)
+        self.assertIn("pages/2_Quacking_Dolphin_Pipelay_Assistant.py", self.home_source)
 
     def test_chat_input_processing_is_guarded_by_prompt(self):
         self.assertIn("if prompt:", self.source)
