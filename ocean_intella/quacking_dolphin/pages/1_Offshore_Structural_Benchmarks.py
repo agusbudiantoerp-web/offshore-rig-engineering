@@ -16,7 +16,7 @@ from engineering_validation.benchmarks.fixed_leg_reference_case import evaluate_
 from engineering_validation.benchmarks.fixed_leg_load_assembly_audit import audit_member_load_table
 from engineering_validation.benchmarks.fixed_leg_jacket_beam_loads import evaluate_fixed_leg_jacket_beam_loads
 from engineering_validation.benchmarks.tubular_member_mesh import hollow_tube_mesh
-from engineering_validation.benchmarks.tubular_joint_mesh import build_tubular_joint_detail
+from engineering_validation.benchmarks.tubular_joint_solid import build_watertight_tubular_joint
 from engineering_validation.connection_geometry_3d import (
     place_connection_geometry_3d,
 )
@@ -178,14 +178,15 @@ with fixed_tab:
         tubular_detail = None
         try:
             if len(joint_member_inputs) >= 2:
-                tubular_detail = build_tubular_joint_detail(
+                tubular_detail = build_watertight_tubular_joint(
                     (selected_node.x, selected_node.y, selected_node.z),
                     joint_member_inputs, bevel_angle_deg=35.0,
+                    circumferential_sections=96,
                 )
                 st.warning(
-                    "Tubular joint mesh uses sampled triangle clipping. Bevel and weld traces are "
-                    "geometric guides only; this is not a watertight CAD Boolean or fabrication model. "
-                    "Design status: REVIEW REQUIRED."
+                    "Tubular members are rendered from closed hollow solids trimmed by a Manifold Boolean. "
+                    "Independent saddle and planar bevel-dimension checks are reported below. The bevel "
+                    "surface itself is not yet cut into the solid; all design outputs remain REVIEW REQUIRED."
                 )
         except (ValueError, ArithmeticError) as exc:
             st.error(f"Could not build trimmed tubular joint mesh: {exc}")
@@ -196,7 +197,7 @@ with fixed_tab:
             a, b = node_map[member.start], node_map[member.end]
             trimmed = None
             if tubular_detail:
-                trimmed = next((item for item in tubular_detail["member_meshes"]
+                trimmed = next((item for item in tubular_detail["member_solids"]
                                 if item["member_id"] == member.id), None)
             if trimmed:
                 vertices = trimmed["vertices_xyz_m"]
@@ -229,46 +230,33 @@ with fixed_tab:
                     "<extra></extra>"
                 ),
             ))
-        # Render saddle intersection, nominal bevel guide and weld path on the selected joint.
         if tubular_detail:
-            for curve_index, curve in enumerate(tubular_detail["joint_curves"], start=1):
-                weld = curve["saddle_weld_path_xyz_m"]
-                bevel = curve["bevel_guide_xyz_m"]
-                fig.add_trace(go.Scatter3d(
-                    x=[p[0] for p in weld], y=[p[1] for p in weld], z=[p[2] for p in weld],
-                    mode="lines", line={"color": "#f43f5e", "width": 7},
-                    name="Saddle / weld path" if curve_index == 1 else None,
-                    showlegend=(curve_index == 1),
-                    hovertemplate=(
-                        f"Saddle / weld guide · {curve['branch_member_id']} × "
-                        f"{curve['chord_member_id']}<extra></extra>"
-                    ),
-                ))
-                band = curve["bevel_band_vertices_xyz_m"]
-                band_faces = curve["bevel_band_faces"]
-                fig.add_trace(go.Mesh3d(
-                    x=[p[0] for p in band], y=[p[1] for p in band], z=[p[2] for p in band],
-                    i=[face[0] for face in band_faces],
-                    j=[face[1] for face in band_faces],
-                    k=[face[2] for face in band_faces],
-                    color="#fbbf24", opacity=0.38, name="Nominal bevel band",
-                    showlegend=(curve_index == 1),
-                    hovertemplate="Nominal bevel preparation guide — visualization only<extra></extra>",
-                ))
-                fig.add_trace(go.Scatter3d(
-                    x=[p[0] for p in bevel], y=[p[1] for p in bevel], z=[p[2] for p in bevel],
-                    mode="lines", line={"color": "#fbbf24", "width": 4, "dash": "dash"},
-                    name="Nominal bevel guide" if curve_index == 1 else None,
-                    showlegend=(curve_index == 1),
-                    hovertemplate=(
-                        f"Nominal bevel guide · {curve['nominal_bevel_angle_deg']:.1f}° · "
-                        f"width {curve['nominal_bevel_width_m']*1000:.1f} mm<extra></extra>"
-                    ),
-                ))
+            st.markdown("#### Watertight solid and independent geometry checks")
+            solid_rows = [{
+                "member_id": item["member_id"],
+                "watertight": item["is_watertight"],
+                "winding_consistent": item["is_winding_consistent"],
+                "volume_m3": item["volume_m3"],
+                "trimmed_against_chord": item["trimmed_against_chord"],
+            } for item in tubular_detail["member_solids"]]
+            st.dataframe(pd.DataFrame(solid_rows), use_container_width=True, hide_index=True)
+            saddle_rows = tubular_detail["independent_saddle_checks"]
+            if saddle_rows:
+                st.caption("Saddle validation — independent quadratic cylinder intersection vs. chord-cylinder surface residual.")
+                st.dataframe(pd.DataFrame(saddle_rows), use_container_width=True, hide_index=True)
+            bevel_rows = [{
+                "member_id": item["member_id"],
+                "bevel_angle_deg": item["bevel_angle_deg"],
+                "wall_thickness_m": item["wall_thickness_m"],
+                "reference_bevel_run_m": item["nominal_bevel_run_m"],
+                "reference_residual_m": item["absolute_residual_m"],
+                "validation_status": item["validation_status"],
+            } for item in tubular_detail["independent_bevel_checks"]]
+            st.caption("Bevel validation is a planar dimensional reference only; no bevel face is yet modeled.")
+            st.dataframe(pd.DataFrame(bevel_rows), use_container_width=True, hide_index=True)
             st.caption(
-                f"Mesh: {tubular_detail['mesh_status']} · Chord: "
-                f"{tubular_detail['chord_member_id']} · "
-                f"Intersection curves: {len(tubular_detail['joint_curves'])} · "
+                f"Geometry checks: {tubular_detail['geometry_validation_status']} · "
+                f"Chord: {tubular_detail['chord_member_id']} · "
                 f"Design: {tubular_detail['design_status']}"
             )
 
@@ -338,9 +326,9 @@ with fixed_tab:
                         hovertemplate=f"Weld path {index} · leg {saved_geometry['weld_leg_mm']:.1f} mm<extra></extra>",
                     ))
             st.info(
-                "The selected joint displays the calculated ideal cylinder intersection curves for the connected "
-                "tubular members, together with the saved connection detail when present. The red curves "
-                "are analytical surface intersections, not a shell Boolean cut-out or weld preparation."
+                "The selected joint displays watertight Boolean-trimmed branch solids. Independent saddle "
+                "and planar bevel-dimension checks are listed above. The chord is retained as an uncut hollow "
+                "member; bevel groove, root face/gap and weld preparation are not modeled."
             )
         else:
             # No saved detail exists for this joint yet: retain a location-only marker.
@@ -443,11 +431,10 @@ with fixed_tab:
                 "to overlay the saved detail."
             )
         st.warning(
-            "Tubular saddle curves are calculated from ideal circular-cylinder surface intersections and finite "
-            "member lengths. The current model does not remove shell material, create a fabrication-ready "
-            "saddle cut-out, model weld preparation/throat, eccentricity, wall-thickness effects, local "
-            "stress concentration, weld access or fabrication tolerances. This is not a fabrication drawing "
-            "or API RP 2A tubular-joint capacity check."
+            "Solid Boolean geometry is still an idealized geometric model. The bevel is only checked against an "
+            "independent planar width equation and is not cut into the solid. Actual wall schedules, root face, "
+            "root gap, weld procedure, access, tolerances, local stress concentration, fatigue and API RP 2A "
+            "tubular-joint resistance are not validated. All results remain REVIEW REQUIRED."
         )
         st.markdown("#### Member-by-member load table")
         st.dataframe(df, use_container_width=True, hide_index=True)
