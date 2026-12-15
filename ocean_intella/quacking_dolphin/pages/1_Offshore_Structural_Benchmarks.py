@@ -16,7 +16,7 @@ from engineering_validation.benchmarks.fixed_leg_reference_case import evaluate_
 from engineering_validation.benchmarks.fixed_leg_load_assembly_audit import audit_member_load_table
 from engineering_validation.benchmarks.fixed_leg_jacket_beam_loads import evaluate_fixed_leg_jacket_beam_loads
 from engineering_validation.benchmarks.tubular_member_mesh import hollow_tube_mesh
-from engineering_validation.connection_geometry_3d import place_connection_geometry_3d
+from engineering_validation.connection_geometry_3d import (\n    place_connection_geometry_3d, build_tubular_joint_intersections,\n)
 from engineering_validation.benchmarks.jackup_independent_spectral_benchmark import (
     independent_jackup_finite_depth_benchmark,
 )
@@ -188,6 +188,54 @@ with fixed_tab:
                     "<extra></extra>"
                 ),
             ))
+        # Calculate ideal cylinder-cylinder intersection curves for every connected
+        # tubular member pair at the selected joint (LEG preferred as chord).
+        joint_member_inputs = []
+        for member in connected_members:
+            start_node = node_map[member.start]
+            end_node = node_map[member.end]
+            joint_member_inputs.append({
+                "member_id": member.id,
+                "kind": member.kind,
+                "start_xyz_m": (start_node.x, start_node.y, start_node.z),
+                "end_xyz_m": (end_node.x, end_node.y, end_node.z),
+                "diameter_m": float(member.diameter_m),
+            })
+        tubular_joint_result = None
+        if len(joint_member_inputs) >= 2:
+            try:
+                tubular_joint_result = build_tubular_joint_intersections(
+                    (selected_node.x, selected_node.y, selected_node.z),
+                    joint_member_inputs,
+                )
+                for curve_index, curve in enumerate(
+                    tubular_joint_result["intersection_curves"], start=1
+                ):
+                    xyz = curve["points_xyz_m"]
+                    fig.add_trace(go.Scatter3d(
+                        x=[point[0] for point in xyz],
+                        y=[point[1] for point in xyz],
+                        z=[point[2] for point in xyz],
+                        mode="lines",
+                        line={"color": "#f43f5e", "width": 7},
+                        name="Tubular saddle intersection" if curve_index == 1 else None,
+                        showlegend=(curve_index == 1),
+                        hovertemplate=(
+                            f"Actual ideal-cylinder intersection · "
+                            f"{curve['branch_member_id']} × {curve['chord_member_id']}"
+                            "<extra></extra>"
+                        ),
+                    ))
+                st.info(
+                    f"Tubular intersection geometry: chord {tubular_joint_result['chord_member_id']} · "
+                    f"{len(tubular_joint_result['intersection_curves'])} calculated branch/chord "
+                    "surface intersection curve(s)."
+                )
+            except ValueError as exc:
+                st.warning(f"Tubular joint intersection geometry unavailable: {exc}")
+        else:
+            st.warning("At least two connected tubular members are required to calculate a saddle intersection.")
+
         # Render the saved connection-workbench geometry at this selected jacket joint.
         # The local plate normal is aligned to the largest connected member axis.
         saved_geometry = st.session_state.get("connection_context_geometry")
@@ -254,10 +302,9 @@ with fixed_tab:
                         hovertemplate=f"Weld path {index} · leg {saved_geometry['weld_leg_mm']:.1f} mm<extra></extra>",
                     ))
             st.info(
-                "The selected joint is displaying the saved Connection Detail workbench geometry. "
-                "The plate normal is aligned to the largest connected member axis as a visualization "
-                "convention; actual tubular cut-outs, eccentricities, weld access and fabrication fit-up "
-                "are not solved."
+                "The selected joint displays the calculated ideal cylinder intersection curves for the connected "
+                "tubular members, together with the saved connection detail when present. The red curves "
+                "are analytical surface intersections, not a shell Boolean cut-out or weld preparation."
             )
         else:
             # No saved detail exists for this joint yet: retain a location-only marker.
@@ -360,10 +407,11 @@ with fixed_tab:
                 "to overlay the saved detail."
             )
         st.warning(
-            "The displayed plate is aligned to the largest connected member axis as a visualization "
-            "convention. Tubular saddle/cut-out geometry, multi-member fit-up, eccentricity, local "
-            "stress concentration, weld access and fabrication tolerances are not modelled. "
-            "This is not a fabrication drawing or API RP 2A capacity check."
+            "Tubular saddle curves are calculated from ideal circular-cylinder surface intersections and finite "
+            "member lengths. The current model does not remove shell material, create a fabrication-ready "
+            "saddle cut-out, model weld preparation/throat, eccentricity, wall-thickness effects, local "
+            "stress concentration, weld access or fabrication tolerances. This is not a fabrication drawing "
+            "or API RP 2A tubular-joint capacity check."
         )
         st.markdown("#### Member-by-member load table")
         st.dataframe(df, use_container_width=True, hide_index=True)
