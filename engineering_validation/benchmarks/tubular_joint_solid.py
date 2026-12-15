@@ -310,7 +310,7 @@ def _build_openscad_reference(parsed: list, chord: dict, chord_start: np.ndarray
             "}",
             f"{module_name}();",
         ])
-    return "\\n".join(lines) + "\\n"
+    return "\n".join(lines) + "\n"
 
 def build_watertight_tubular_joint(
     joint_xyz_m: tuple[float, float, float],
