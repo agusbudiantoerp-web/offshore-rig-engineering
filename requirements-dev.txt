@@ -9,3 +9,7 @@ pydantic>=2.6
 scipy>=1.11
 # Import and contract-test the Quacking Dolphin Groq tool schemas offline.
 langchain-openai>=0.2.10,<2
+
+# Independent solid Boolean geometry tests for tubular joints.
+trimesh>=4.4
+manifold3d>=3.0
