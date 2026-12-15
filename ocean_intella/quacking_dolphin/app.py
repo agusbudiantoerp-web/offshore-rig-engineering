@@ -1,94 +1,78 @@
-"""Streamlit chat front-end for the Quacking Dolphin static pipelay agent.
+"""Main Streamlit workspace for Offshore RIG Engineering."""
 
-This UI hardening does not change the legacy engineering solver or its equations.
-"""
 import streamlit as st
-from langchain.agents import create_agent
 
-from logic import GROQ_MODEL, MODEL, get_static_pipelay_res
-from engineering_validation.chat_response import extract_assistant_text
+st.set_page_config(
+    page_title="Offshore RIG Engineering",
+    page_icon="🌊",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
 
+st.title("🌊 Offshore RIG Engineering Workbench")
+st.caption("Ocean Intella · Integrated offshore engineering workspace")
 
-st.set_page_config(page_title="Quacking Dolphin | Ocean Intella", page_icon="🐬")
+st.info(
+    "Development workspace. Reference models and preliminary calculations are "
+    "for engineering exploration only; they are not design approval or "
+    "operational authorization."
+)
 
+st.markdown(
+    """
+    This application is being organized as a single Streamlit workspace.
+    Engineering calculation modules remain separated from the user interface
+    so they can be tested independently and expanded without rewriting the
+    underlying solvers.
+    """
+)
 
-SYSTEM_PROMPT = """You are Quacking Dolphin, an offshore pipeline installation engineering
-assistant for preliminary static pipelay analysis. Collect missing engineering
-inputs explicitly. Never invent inputs, design allowables, code compliance, or
-solver results. Clearly label outputs as preliminary and require qualified
-engineering review before design or offshore use.
+st.subheader("Application modules")
+left, right = st.columns(2)
 
-When reporting the live static-pipelay tool result:
-- Preserve the returned units exactly. State top tension in tonne-force (tonnef)
-  and kN as separately labelled values; never treat them as interchangeable.
-- Describe touchdown and barge stress ratios as model-reported ratios only.
-  They are not code acceptance checks or verified design allowables.
-- Disclose that the inherited stress interaction is a zero-shear plane-stress
-  expression. Shear stress, external-pressure transfer assumptions, coating/load
-  transfer, ovalization, residual stress, and installation allowables have not
-  been independently validated in this workspace.
-- Disclose that the finite-friction roller recurrence has not been independently
-  validated. The inherited solver has no explicit sliding-direction selector,
-  so applicability to deployment versus recovery is also unverified. A successful
-  pre-flight check only screens input geometry and selected numerical
-  singularities; it does not validate the friction law or travel direction.
-- Never infer PASS, SAFE, FIT FOR PURPOSE, or operational approval from a
-  finite solver result or from the PRELIMINARY_ONLY status.
-- If a requested input is absent or ambiguous, ask for it instead of assuming.
-"""
-
-
-@st.cache_resource
-def get_agent():
-    # The chat history is passed explicitly on each turn. Avoid a process-global
-    # MemorySaver with a hard-coded thread ID shared by all users.
-    if MODEL is None:
-        raise RuntimeError("GROQ_API_KEY is not configured.")
-    return create_agent(
-        MODEL.openai_client,
-        tools=[get_static_pipelay_res],
-        system_prompt=SYSTEM_PROMPT,
+with left:
+    st.markdown("### 🌐 Offshore Structural Benchmarks")
+    st.write(
+        "Reference fixed-leg jacket and jack-up scenarios, Morison member loads, "
+        "3D tubular geometry, nodal load projection, and equilibrium diagnostics."
+    )
+    st.page_link(
+        "pages/1_Offshore_Structural_Benchmarks.py",
+        label="Open Structural Benchmarks",
+        icon="🌊",
+        use_container_width=True,
     )
 
-
-st.title("🐬 Quacking Dolphin")
-st.caption("Preliminary static pipelay analysis · Human engineering review required")
-
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-
-for message in st.session_state.messages:
-    if message["role"] in ("user", "assistant"):
-        with st.chat_message(message["role"]):
-            st.markdown(message["content"])
-
-if MODEL is None:
-    st.warning("Groq API key belum dikonfigurasi. Aplikasi berhasil dimuat, tetapi chat agent belum dapat digunakan.")
-    st.caption(
-        "Tambahkan GROQ_API_KEY pada Streamlit Secrets atau environment variable, "
-        "kemudian restart aplikasi. Jangan menyimpan API key di repository."
+with right:
+    st.markdown("### 🐬 Quacking Dolphin — Pipelay Assistant")
+    st.write(
+        "Natural-language interface for preliminary static pipelay analysis. "
+        "Requires a Groq API key in Streamlit Secrets to enable the agent."
     )
-    prompt = None
-else:
-    st.caption(f"LLM provider: Groq · Model: {GROQ_MODEL}")
-    prompt = st.chat_input("Describe the pipelay case or ask a question")
+    st.page_link(
+        "pages/2_Quacking_Dolphin_Pipelay_Assistant.py",
+        label="Open Pipelay Assistant",
+        icon="🐬",
+        use_container_width=True,
+    )
 
-if prompt:
-    st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user"):
-        st.markdown(prompt)
+st.divider()
+st.subheader("Development status")
+status_cols = st.columns(3)
+status_cols[0].metric("Workspace", "Streamlit")
+status_cols[1].metric("Engineering scope", "Preliminary")
+status_cols[2].metric("Order execution", "Not available")
 
-    with st.chat_message("assistant"):
-        try:
-            agent = get_agent()
-            result = agent.invoke({"messages": st.session_state.messages})
-            response = extract_assistant_text(
-                result.get("messages") if isinstance(result, dict) else None
-            )
-            st.markdown(response)
-            st.session_state.messages.append(
-                {"role": "assistant", "content": response}
-            )
-        except Exception:
-            st.error("The analysis agent could not complete this request.")
-            st.caption("Check the deployment logs and Groq API-key configuration, then retry.")
+st.markdown("### Engineering governance")
+st.warning(
+    "Default geometry, section thickness, wave conditions, coefficients, and "
+    "other demonstration inputs must not be treated as project data. Replace "
+    "them with approved inputs and obtain independent qualified engineering "
+    "review before using results for design or offshore operations."
+)
+
+st.markdown(
+    "Use the page navigation in the sidebar to switch between engineering modules. "
+    "The structural solver and pipelay calculations are maintained as separate "
+    "Python modules and are not executed merely by opening this home page."
+)
