@@ -68,6 +68,18 @@ st.page_link(
     use_container_width=True,
 )
 
+st.markdown("### 📐 Geometry Builder")
+st.write(
+    "Create joint coordinates and tubular member connectivity, validate geometry "
+    "integrity, and export the register for controlled engineering review."
+)
+st.page_link(
+    "pages/4_Geometry_Builder.py",
+    label="Open Geometry Builder",
+    icon="📐",
+    use_container_width=True,
+)
+
 st.divider()
 st.subheader("Development status")
 status_cols = st.columns(3)
