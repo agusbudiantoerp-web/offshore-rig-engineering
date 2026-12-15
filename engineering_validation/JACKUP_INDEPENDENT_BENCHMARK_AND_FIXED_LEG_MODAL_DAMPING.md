@@ -168,3 +168,27 @@ assumed dimension and coefficient with an approved project model, and add
 actual support/foundation stiffness, hydrodynamic coefficients, marine growth,
 current, shielding, and structural element formulation. Endpoint force
 interpolation is not a substitute for consistent beam-element load vectors.
+
+
+## 12. Integrated reference-case execution and application page
+
+The four-leg jacket geometry is now connected to the independent member Morison
+integrator through `engineering_validation/benchmarks/fixed_leg_reference_case.py`.
+For a declared regular-wave phase, the case evaluates every leg, horizontal,
+and diagonal member and returns a member table containing submerged length,
+force components, moment components about the seabed origin, and force magnitude.
+It also assembles the global hydrodynamic force and moment resultants and reports
+the endpoint-force conservation residual.
+
+The interactive Streamlit page is
+`ocean_intella/quacking_dolphin/pages/1_Offshore_Structural_Benchmarks.py`.
+It provides a 3D jacket member visualization, member-load table, CSV export,
+global resultant summary, and jack-up finite-depth sensitivity over selectable
+water-depth scenarios. Runtime requirements include SciPy for the spectral
+integration and Plotly for the 3D geometry view.
+
+The global moment is a hydrodynamic load resultant about the stated seabed
+reference origin. It is not a support reaction, member-end moment, or proof of
+static equilibrium. No stiffness model, foundation restraint, structural
+response, stress, fatigue, or code check is solved here. The jack-up scenario
+depths are user-selected sensitivity cases, not inferred operating conditions.
