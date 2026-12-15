@@ -109,12 +109,33 @@ with fixed_tab:
         # Interactive conceptual connection overlay at a selected 3D jacket node.
         # Symbols are intentionally schematic and do not represent fabricated details.
         node_ids = [node.id for node in model.nodes]
+        def _sync_joint_selector_to_connection_context():
+            joint_id = st.session_state.get("jacket_3d_selected_joint")
+            if joint_id in node_map:
+                joint_node = node_map[joint_id]
+                st.session_state["connection_context_joint_id"] = joint_id
+                st.session_state["connection_context_joint_xyz_m"] = [
+                    float(joint_node.x), float(joint_node.y), float(joint_node.z)
+                ]
+                st.session_state["connection_context_member_data"] = [
+                    {
+                        "member_id": member.id, "kind": member.kind,
+                        "diameter_m": float(member.diameter_m),
+                        "start_node": member.start, "end_node": member.end,
+                    }
+                    for member in model.members
+                    if member.start == joint_id or member.end == joint_id
+                ]
+                st.session_state["connection_context_member_ids"] = [
+                    item["member_id"] for item in st.session_state["connection_context_member_data"]
+                ]
         connection_col1, connection_col2 = st.columns(2)
         with connection_col1:
             selected_joint_id = st.selectbox(
                 "Select 3D connection / joint",
                 node_ids,
                 key="jacket_3d_selected_joint",
+                on_change=_sync_joint_selector_to_connection_context,
             )
         with connection_col2:
             selected_connection_type = st.selectbox(
@@ -123,10 +144,8 @@ with fixed_tab:
                 key="jacket_3d_connection_type",
             )
         selected_node = node_map[selected_joint_id]
-        st.session_state["connection_context_joint_id"] = selected_joint_id
-        st.session_state["connection_context_joint_xyz_m"] = [
-            float(selected_node.x), float(selected_node.y), float(selected_node.z)
-        ]
+        if not st.session_state.get("connection_context_joint_id"):
+            _sync_joint_selector_to_connection_context()
         connected_members = [
             member for member in model.members
             if member.start == selected_joint_id or member.end == selected_joint_id
@@ -265,6 +284,12 @@ with fixed_tab:
                     f"{len(st.session_state['connection_context_member_ids'])} connected members "
                     "have been passed to the connection workbench."
                 )
+        if st.session_state.get("connection_context_joint_id"):
+            st.page_link(
+                "pages/6_Connection_Detail_And_Joint_Design.py",
+                label="Open selected joint in Connection Detail & Joint Design",
+                icon="🔩",
+            )
         st.caption(f"3D hollow tubular profile: {len(model.members)} members rendered as shaded meshes. Display wall thickness = {wall_ratio:.0%} of outer diameter (visual assumption only; not a section specification). Rotate, zoom, and hover over members and connection symbols to inspect them.")
         st.markdown("#### Selected connection detail — conceptual 3D view")
         if selected_connection_type == "Bolted connection":
