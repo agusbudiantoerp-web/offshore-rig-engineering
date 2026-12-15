@@ -30,22 +30,24 @@ st.caption("Model source: "+str(model.get("model_source","USER MODEL"))+" · Sch
 st.subheader("1 · Boundary conditions")
 st.caption("Set six restrained degrees of freedom per joint. UX/UY/UZ are translations; RX/RY/RZ are rotations. All restraints are zero-displacement supports in this stage.")
 restraint_columns=["joint_id","UX","UY","UZ","RX","RY","RZ"]
-if "fem_restraints" not in st.session_state or st.session_state.get("fem_model_signature") != (len(joints),len(members)):
+model_signature=(tuple(str(j["joint_id"]) for j in joints), tuple(str(m["member_id"]) for m in members))
+widget_suffix=str(abs(hash(model_signature)))
+if "fem_restraints" not in st.session_state or st.session_state.get("fem_model_signature") != model_signature:
     st.session_state["fem_restraints"]=pd.DataFrame([{"joint_id":j["joint_id"],"UX":False,"UY":False,"UZ":False,"RX":False,"RY":False,"RZ":False} for j in joints])
-    st.session_state["fem_model_signature"]=(len(joints),len(members))
+    st.session_state["fem_model_signature"]=model_signature
 restraints_df=st.data_editor(st.session_state["fem_restraints"], use_container_width=True, hide_index=True,
-    disabled=["joint_id"], key="fem_restraints_editor",
+    disabled=["joint_id"], key="fem_restraints_editor_"+widget_suffix,
     column_config={k:st.column_config.CheckboxColumn(k) for k in restraint_columns[1:]})
 st.session_state["fem_restraints"]=restraints_df
 
 st.subheader("2 · Nodal load input")
 st.caption("Enter global nodal actions: Fx/Fy/Fz in N and Mx/My/Mz in N·m. Member distributed loads, self-weight, wind, wave and response-spectrum loads are not assembled in this stage.")
 load_columns=["joint_id","Fx_N","Fy_N","Fz_N","Mx_Nm","My_Nm","Mz_Nm"]
-if "fem_nodal_loads" not in st.session_state or st.session_state.get("fem_load_model_signature") != (len(joints),len(members)):
+if "fem_nodal_loads" not in st.session_state or st.session_state.get("fem_load_model_signature") != model_signature:
     st.session_state["fem_nodal_loads"]=pd.DataFrame([{"joint_id":j["joint_id"],"Fx_N":0.0,"Fy_N":0.0,"Fz_N":0.0,"Mx_Nm":0.0,"My_Nm":0.0,"Mz_Nm":0.0} for j in joints])
-    st.session_state["fem_load_model_signature"]=(len(joints),len(members))
+    st.session_state["fem_load_model_signature"]=model_signature
 loads_df=st.data_editor(st.session_state["fem_nodal_loads"], use_container_width=True, hide_index=True,
-    disabled=["joint_id"], key="fem_loads_editor")
+    disabled=["joint_id"], key="fem_loads_editor_"+widget_suffix)
 st.session_state["fem_nodal_loads"]=loads_df
 
 with st.expander("Solver assumptions and limitations"):
