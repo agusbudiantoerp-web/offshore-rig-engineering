@@ -62,6 +62,52 @@ class FixedLegJacketBeamLoadsTests(unittest.TestCase):
         self.assertLessEqual(result["maximum_member_force_relative_residual"], 1e-8)
         self.assertLessEqual(result["maximum_member_moment_relative_residual"], 1e-8)
 
+    def test_nodal_assembly_is_reconstructed_independently_from_member_vectors(self):
+        result = self.evaluate(phase="quarter_period")
+        node_xyz = {
+            node.id: np.array([node.x, node.y, node.z], dtype=float)
+            for node in self.model.nodes
+        }
+        independent_nodal = {
+            node_id: np.zeros(6, dtype=float) for node_id in node_xyz
+        }
+        for member in self.model.members:
+            vector = result["member_load_vectors_global"][member.id]
+            independent_nodal[member.start] += vector[:6]
+            independent_nodal[member.end] += vector[6:]
+
+        force = np.zeros(3, dtype=float)
+        moment = np.zeros(3, dtype=float)
+        for node_id, load in independent_nodal.items():
+            force_at_node = load[:3]
+            force += force_at_node
+            moment += load[3:] + np.cross(node_xyz[node_id], force_at_node)
+
+        np.testing.assert_allclose(
+            force, result["direct_distributed_resultant"]["force_N"],
+            rtol=1e-8, atol=1e-6,
+        )
+        np.testing.assert_allclose(
+            moment,
+            result["direct_distributed_resultant"]["moment_about_global_origin_Nm"],
+            rtol=1e-8, atol=1e-6,
+        )
+
+    def test_quadrature_refinement_preserves_equilibrium_for_all_members(self):
+        results = [
+            self.evaluate(quadrature_points=count, phase="quarter_period")
+            for count in (8, 16, 32, 64)
+        ]
+        for result in results:
+            self.assertEqual(result["load_projection_status"], "PASS")
+            self.assertLessEqual(
+                result["global_equilibrium"]["force_relative_residual"], 1e-8
+            )
+            self.assertLessEqual(
+                result["global_equilibrium"]["moment_relative_residual"], 1e-8
+            )
+            self.assertEqual(result["member_count"], 52)
+
     def test_zero_hydrodynamic_coefficients_produce_zero_external_load(self):
         result = self.evaluate(cd=0.0, cm=0.0)
         np.testing.assert_allclose(
@@ -78,6 +124,10 @@ class FixedLegJacketBeamLoadsTests(unittest.TestCase):
             self.evaluate(phase="unknown")
         with self.assertRaises(ValueError):
             self.evaluate(quadrature_points=1)
+        with self.assertRaises(ValueError):
+            self.evaluate(quadrature_points=True)
+        with self.assertRaises(ValueError):
+            self.evaluate(quadrature_points=2.5)
 
     def test_element_vectors_are_work_conjugate_global_dof_vectors(self):
         result = self.evaluate()
