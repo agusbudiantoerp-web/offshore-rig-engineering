@@ -24,6 +24,8 @@ class OffshoreBenchmarkPageSourceTests(unittest.TestCase):
         self.assertIn("Download beam projection diagnostics CSV", source)
         self.assertIn("Download assembled nodal loads CSV", source)
         self.assertIn("Global load projection equilibrium", source)
+        self.assertIn("Fx_start_N", source)
+        self.assertIn("Mz_end_Nm", source)
 
 
 if __name__ == "__main__":
