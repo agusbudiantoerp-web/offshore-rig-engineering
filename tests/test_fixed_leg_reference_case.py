@@ -20,6 +20,13 @@ class FixedLegReferenceCaseTests(unittest.TestCase):
         self.assertGreater(result["global_resultant"]["force_magnitude_N"], 0.0)
         self.assertLess(result["global_resultant"]["endpoint_force_conservation_residual_N"], 1e-6)
         self.assertTrue(all(row["submerged_length_m"] >= 0 for row in result["member_loads"]))
+        screening = result["wave_screening"]
+        self.assertGreater(screening["relative_wave_height_H_over_h"], 0.0)
+        self.assertGreater(screening["wave_steepness_H_over_L"], 0.0)
+        self.assertGreater(screening["relative_depth_kh"], 0.0)
+        self.assertAlmostEqual(
+            screening["wave_steepness_H_over_L"],
+            11.6 / screening["wavelength_m"], places=12)
 
     def test_quarter_period_has_distinct_inertia_phase_response(self):
         crest = evaluate_fixed_leg_reference_case(phase="crest")
