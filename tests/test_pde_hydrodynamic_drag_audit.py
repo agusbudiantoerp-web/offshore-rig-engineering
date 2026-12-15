@@ -71,10 +71,18 @@ class PdeHydrodynamicDragAuditTests(unittest.TestCase):
         with self.assertRaises(FloatingPointError):
             anisotropic_drag_global(np.eye(3), [1e200, 0, 0], [0, 0, 0], 1, 1025, [1e200, 1, 1])
 
+    def test_rejects_overflow_in_combined_transverse_speed(self):
+        # Each component is finite, but their Euclidean norm exceeds float range.
+        with self.assertRaises(FloatingPointError):
+            anisotropic_drag_global(
+                np.eye(3), [0.0, 1e308, 1e308], [0.0, 0.0, 0.0],
+                1.0, 1025.0, [1.0, 1.0, 1.0],
+            )
+
     def test_reviewed_notebook_uses_source_backed_local_frame_drag(self):
         path = Path(__file__).resolve().parents[1] / "engineering_validation" / "reviewed_notebooks" / "pde_pipe_v33c_reviewed.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
-        code = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code")
+        code = "\\n".join("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code")
         drag = next("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code" and "def f_t_d(" in "".join(cell.get("source", [])))
         self.assertIn("anisotropic_drag_global", code)
         self.assertIn("current_global = np.array([dv1_curr, dv2_curr, dv3_curr])", drag)
