@@ -92,6 +92,9 @@ def resolve_design_basis(code: str, method: str, edition: str = "", jurisdiction
     if method not in METHODS:
         raise ValueError(f"Unsupported design method: {method}")
     standard = get_standard(code)
+    required_method = {"API RP 2A-LRFD": "LRFD", "API RP 2A-WSD": "WSD"}.get(code)
+    if required_method and method != required_method:
+        raise ValueError(f"{code} must be paired with the {required_method} design method.")
     return {
         "standard": standard,
         "method": method,
