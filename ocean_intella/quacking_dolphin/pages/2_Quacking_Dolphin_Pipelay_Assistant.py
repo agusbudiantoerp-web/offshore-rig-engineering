@@ -11,7 +11,12 @@ for _path in (APP_DIR, REPO_ROOT):
         sys.path.insert(0, str(_path))
 from langchain.agents import create_agent
 
-from logic import GROQ_MODEL, MODEL, get_static_pipelay_res
+from logic import (
+    GROQ_MODEL,
+    MODEL,
+    get_static_pipelay_res,
+    preflight_static_pipelay_inputs,
+)
 from engineering_validation.chat_response import extract_assistant_text
 
 
