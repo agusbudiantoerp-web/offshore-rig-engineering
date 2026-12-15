@@ -35,6 +35,40 @@ class FixedLegModalAuditTests(unittest.TestCase):
         ])
         np.testing.assert_allclose(reconstruct_physical_response(phi, modal), expected)
 
+    def test_generalized_eigenpairs_and_mass_orthogonality(self):
+        eigvals, eigvecs = np.linalg.eig(np.linalg.solve(self.mass, self.stiffness))
+        order = np.argsort(eigvals.real)
+        eigvals = eigvals.real[order]
+        modes = eigvecs[:, order].real
+        phi = mass_normalize_modes(self.mass, modes)
+        for i, eigenvalue in enumerate(eigvals):
+            residual = self.stiffness @ phi[:, i] - eigenvalue * (self.mass @ phi[:, i])
+            scale = np.linalg.norm(self.stiffness @ phi[:, i]) + np.linalg.norm(
+                eigenvalue * (self.mass @ phi[:, i])
+            )
+            self.assertLess(np.linalg.norm(residual) / scale, 1e-12)
+        np.testing.assert_allclose(phi.T @ self.mass @ phi, np.eye(2), atol=1e-12)
+
+    def test_modal_force_projection_preserves_virtual_work(self):
+        phi = mass_normalize_modes(self.mass, self.modes)
+        force = np.array([120.0, -35.0])
+        modal_force = project_generalized_force(phi, force)
+        modal_coordinates = np.array([0.17, -0.04])
+        physical_displacement = reconstruct_physical_response(phi, modal_coordinates)
+        physical_work = float(force @ physical_displacement)
+        modal_work = float(modal_force @ modal_coordinates)
+        self.assertAlmostEqual(physical_work, modal_work, places=12)
+
+    def test_mass_normalization_scales_each_mode_without_changing_its_direction(self):
+        scaled_modes = self.modes * np.array([7.0, 0.125])[None, :]
+        normalized = mass_normalize_modes(self.mass, self.modes)
+        normalized_scaled = mass_normalize_modes(self.mass, scaled_modes)
+        np.testing.assert_allclose(
+            normalized_scaled,
+            normalized * np.array([1.0, 1.0])[None, :],
+            atol=1e-12,
+        )
+
     def test_invalid_modal_shapes_are_rejected(self):
         with self.assertRaises(ValueError):
             reconstruct_physical_response(self.modes, np.array([1.0]))
