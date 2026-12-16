@@ -179,5 +179,41 @@ class FrameFEMFoundationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"Singular"):
             solve_displacements(assemble_global_stiffness(model),{},{})
 
+
+    def test_solver_rejects_integer_restraint_flags_even_when_truthy(self):
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "B", "x_m": 1.0, "y_m": 0.0, "z_m": 0.0},
+        ]
+        profile = {"profile_id": "P", "section_shape": "PIPE",
+                   "outer_diameter_m": 0.2, "wall_thickness_m": 0.01}
+        model = {"joints": joints, "members": [
+            {"member_id": "M", "start_joint": "A", "end_joint": "B",
+             "profile_id": "P", "local_y_reference": "GLOBAL_Y"}
+        ], "profile_catalog": [profile]}
+        assembly = assemble_global_stiffness(model)
+        with self.assertRaisesRegex(ValueError, "must be Boolean"):
+            solve_displacements(assembly, {}, {
+                "A": [1, True, True, True, True, True],
+            })
+
+    def test_solver_detects_unrestrained_rigid_torsion_mode(self):
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "B", "x_m": 1.0, "y_m": 0.0, "z_m": 0.0},
+        ]
+        profile = {"profile_id": "P", "section_shape": "PIPE",
+                   "outer_diameter_m": 0.2, "wall_thickness_m": 0.01}
+        model = {"joints": joints, "members": [
+            {"member_id": "M", "start_joint": "A", "end_joint": "B",
+             "profile_id": "P", "local_y_reference": "GLOBAL_Y"}
+        ], "profile_catalog": [profile]}
+        assembly = assemble_global_stiffness(model)
+        # Both ends are translationally fixed and have bending rotations fixed,
+        # but axial rotations are free at both ends: rigid torsion remains.
+        pin_torsion = [True, True, True, False, True, True]
+        with self.assertRaisesRegex(ValueError, "Singular"):
+            solve_displacements(assembly, {}, {"A": pin_torsion, "B": pin_torsion})
+
 if __name__ == "__main__":
     unittest.main()
