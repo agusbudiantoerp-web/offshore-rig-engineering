@@ -182,7 +182,7 @@ def _verify_legacy_source_files() -> dict[str, str]:
         digest = _git_blob_sha(path)
         if digest != expected:
             raise ValidationError(
-                f"Preserved solver source changed ({path.name}); refresh source audit before GA execution."
+                f"Preserved solver source changed ({path.name}); expected Git blob {expected}, got {digest}. Refresh source audit before GA execution."
             )
         actual[key] = digest
     return actual
