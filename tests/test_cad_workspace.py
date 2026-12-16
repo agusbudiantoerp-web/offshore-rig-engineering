@@ -9,6 +9,7 @@ from engineering_validation.geometry.cad_workspace import (
 )
 from engineering_validation.geometry.main_structure_model import (
     build_template, serialize_canonical_model, deserialize_canonical_model,
+    canonical_model_signature, invalidate_stale_fem_results,
 )
 from engineering_validation.geometry.member_assignment import (
     MATERIALS, infer_local_y_reference, update_member_assignment,
@@ -200,6 +201,84 @@ class CADWorkspaceTests(unittest.TestCase):
             manual_assembly["K_global_N_per_m"], rtol=1e-12, atol=1e-6,
         )
         self.assertEqual(template_model["fem_handoff"], manual_model["fem_handoff"])
+
+
+    def test_manual_cad_matches_fixed_jacket_4_leg_and_6_leg_fem_stiffness(self):
+        for template_name in ("Fixed jacket (4-leg)", "Fixed jacket (6-leg)"):
+            with self.subTest(template=template_name):
+                template_joints, template_members = build_template(
+                    template_name, bay_x_m=8.0, bay_y_m=6.0,
+                    height_m=12.0, bays_z=2, profile=self.profile,
+                )
+                manual_joints = []
+                for row in template_joints:
+                    manual_joints, _ = add_node(
+                        manual_joints, row["x_m"], row["y_m"], row["z_m"],
+                        row["joint_id"],
+                    )
+                manual_members = []
+                for row in template_members:
+                    manual_members, _ = connect_nodes(
+                        manual_joints, manual_members, row["start_joint"],
+                        row["end_joint"], self.profile, row["member_id"],
+                        row.get("member_type", "MEMBER"),
+                    )
+                template_model = self._publishable_model(
+                    template_joints, template_members, "TEMPLATE: " + template_name,
+                )
+                manual_model = self._publishable_model(
+                    manual_joints, manual_members, "MANUAL 3D CAD",
+                )
+                template_assembly = assemble_global_stiffness(template_model)
+                manual_assembly = assemble_global_stiffness(manual_model)
+                self.assertEqual(template_assembly["node_index"], manual_assembly["node_index"])
+                self.assertEqual(
+                    [r["member_id"] for r in template_assembly["element_data"]],
+                    [r["member_id"] for r in manual_assembly["element_data"]],
+                )
+                np.testing.assert_allclose(
+                    template_assembly["K_global_N_per_m"],
+                    manual_assembly["K_global_N_per_m"],
+                    rtol=1e-12, atol=1e-6,
+                )
+
+    def test_republish_after_geometry_and_assignment_edit_uses_latest_inputs(self):
+        joints, a = add_node([], 0, 0, 0, "BASE_A")
+        joints, b = add_node(joints, 0, 0, 8, "BASE_B")
+        members, _ = connect_nodes(joints, [], a, b, self.profile, "LEG_A")
+        first = self._publishable_model(joints, members, "MANUAL")
+        edited_joints = copy.deepcopy(joints)
+        edited_joints[1]["z_m"] = 10.0
+        edited_members = copy.deepcopy(members)
+        edited_members[0]["section_roll_deg"] = 15.0
+        second = self._publishable_model(edited_joints, edited_members, "MANUAL")
+        self.assertNotEqual(
+            canonical_model_signature(first), canonical_model_signature(second)
+        )
+        self.assertEqual(second["joints"][1]["z_m"], 10.0)
+        self.assertEqual(second["members"][0]["section_roll_deg"], 15.0)
+        self.assertEqual(second["members"][0]["member_id"], "LEG_A")
+
+    def test_stale_fem_results_are_invalidated_when_canonical_model_changes(self):
+        state = {
+            "s5_solved": [{"result": {"case_id": "DEAD_01"}}],
+            "s5_assembly": {"K_global_N_per_m": np.eye(2)},
+            "s5_signature_solved": "old-model-signature",
+        }
+        invalidated = invalidate_stale_fem_results(state, "new-model-signature")
+        self.assertTrue(invalidated)
+        self.assertNotIn("s5_solved", state)
+        self.assertNotIn("s5_assembly", state)
+        self.assertNotIn("s5_signature_solved", state)
+        self.assertIn("changed", state["s5_results_invalidated_reason"].lower())
+
+    def test_matching_fem_signature_keeps_solved_results(self):
+        state = {
+            "s5_solved": [{"result": {"case_id": "DEAD_01"}}],
+            "s5_signature_solved": "same-model-signature",
+        }
+        self.assertFalse(invalidate_stale_fem_results(state, "same-model-signature"))
+        self.assertIn("s5_solved", state)
 
 
 if __name__ == "__main__":
