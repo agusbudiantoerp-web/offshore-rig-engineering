@@ -26,7 +26,8 @@ with offshore_structural:
 with offshore_installation:
     st.subheader("⚓ B. Offshore Installation Engineering")
     st.write("Preserved installation calculation engines, exposed through controlled workflows as each integration is audited.")
-    st.page_link("pages/2_Quacking_Dolphin_Pipelay_Assistant.py", label="Pipelay Assistant", icon="🐬", use_container_width=True)
+    st.page_link("pages/12_Robotic_Pipelay_And_Optimization.py", label="Robotic S-lay/J-lay & Pipelay Optimization", icon="🤖", use_container_width=True)
+    st.page_link("pages/2_Quacking_Dolphin_Pipelay_Assistant.py", label="Static Pipelay Assistant", icon="🐬", use_container_width=True)
     st.page_link("pages/5_Pipe_Properties_And_Stinger_Geometry.py", label="Pipe Properties & Stinger Geometry", icon="🧰", use_container_width=True)
     st.page_link("pages/10_Offshore_Installation_Engineering_Hub.py", label="Installation Engine Registry", icon="🗂️", use_container_width=True)
     st.markdown("**Engine families:** Robotic S-lay/J-lay · Pipelay optimization · Riser · Umbilical · Davit/single/tandem lifting · OTEC · PDE · Initiation/abandonment/recovery.")
