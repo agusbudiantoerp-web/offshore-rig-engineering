@@ -264,12 +264,18 @@ class CADWorkspaceTests(unittest.TestCase):
             "s5_solved": [{"result": {"case_id": "DEAD_01"}}],
             "s5_assembly": {"K_global_N_per_m": np.eye(2)},
             "s5_signature_solved": "old-model-signature",
+            "s5_combo": {"old": True},
+            "s5_api_combo": {"old": True},
+            "s5_api_member_check": {"old": True},
         }
         invalidated = invalidate_stale_fem_results(state, "new-model-signature")
         self.assertTrue(invalidated)
         self.assertNotIn("s5_solved", state)
         self.assertNotIn("s5_assembly", state)
         self.assertNotIn("s5_signature_solved", state)
+        self.assertNotIn("s5_combo", state)
+        self.assertNotIn("s5_api_combo", state)
+        self.assertNotIn("s5_api_member_check", state)
         self.assertIn("changed", state["s5_results_invalidated_reason"].lower())
 
     def test_matching_fem_signature_keeps_solved_results(self):
