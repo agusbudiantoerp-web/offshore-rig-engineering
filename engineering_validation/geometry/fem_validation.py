@@ -290,9 +290,12 @@ def portal_frame_independent_benchmark(tolerance=1e-6):
         reference=Ur[i*3:(i+1)*3]
         for label,nv,rv in zip(("Ux_m","Uz_m","Ry_rad"),(numeric[0],numeric[2],numeric[4]),reference):
             errors[f"{jid}.{label}"]=abs(nv-rv)/max(abs(rv),1e-14)
-    reference_scale=max(1e-14,float(np.linalg.norm(Ur)))
-    max_error=max(abs(float(np.asarray(response["joint_displacements"][jid])[dof])-float(Ur[index[jid]*3+rdof]))/reference_scale
-                  for jid in ("C","D") for dof,rdof in ((0,0),(2,1),(4,2)))
+    translation_scale=max(1e-14,max(float(np.linalg.norm(Ur[index[jid]*3:index[jid]*3+2])) for jid in ("C","D")))
+    rotation_scale=max(1e-14,max(abs(float(Ur[index[jid]*3+2])) for jid in ("C","D")))
+    max_error=max(
+        abs(float(np.asarray(response["joint_displacements"][jid])[dof])-float(Ur[index[jid]*3+rdof])) /
+        (translation_scale if dof in (0,2) else rotation_scale)
+        for jid in ("C","D") for dof,rdof in ((0,0),(2,1),(4,2)))
     return {"benchmark":"ONE_BAY_ONE_STOREY_PORTAL_FRAME",
         "reference":"INDEPENDENT_PLANAR_2D_FRAME_STIFFNESS_ASSEMBLY",
         "max_relative_error":max_error,"relative_errors":errors,
@@ -402,6 +405,8 @@ def run_automatic_refinement_study(model: dict, load_case_definitions: list[dict
     """Rebuild and re-solve each mesh level, then compare displacement/stress and station envelopes."""
     from engineering_validation.geometry.fem_advanced_stress import recover_member_force_diagrams
     levels=[]
+    if len(station_levels)<2 or any(int(b)<=int(a) for a,b in zip(station_levels[:-1],station_levels[1:])):
+        raise ValueError("station_levels must contain at least two strictly increasing station counts.")
     previous_level=0
     for subdivisions in subdivision_levels:
         subdivisions=int(subdivisions)
