@@ -39,7 +39,6 @@ def mechanics_member_screen(member, profile, actions, effective_length_factor=1.
     p_e_y=math.pi**2*E*Iy/(K*L)**2
     p_e_z=math.pi**2*E*Iz/(K*L)**2
     p_e=min(p_e_y,p_e_z)
-    sy=Iy/(math.sqrt(Iy/A)*0+_positive(profile.get("section_depth_m",profile.get("outer_diameter_m")),"section depth")/2) if False else None
     # Elastic section moduli from gross extreme-fibre dimensions.
     if str(profile.get("section_shape","")).upper()=="PIPE":
         c=float(profile["outer_diameter_m"])/2
@@ -48,7 +47,6 @@ def mechanics_member_screen(member, profile, actions, effective_length_factor=1.
         S_y=Iy/(float(profile["section_depth_m"])/2)
         S_z=Iz/(float(profile["section_width_m"])/2)
     m_y=fy*S_y; m_z=fy*S_z
-    v_yield=fy*A/math.sqrt(3.0)
     tension=_nonnegative(actions.get("tension_N",0.0),"tension_N")
     compression=_nonnegative(actions.get("compression_N",0.0),"compression_N")
     my=_nonnegative(actions.get("My_Nm",0.0),"My_Nm")
@@ -85,7 +83,7 @@ def mechanics_member_screen(member, profile, actions, effective_length_factor=1.
       "elastic_yield_moment_about_z_Nm":m_z,
       "flexure_elastic_yield_ratio_sum":flexure_ratio,
       "average_shear_stress_Pa":shear_avg,
-      "von_mises_average_shear_yield_ratio":math.sqrt(3)*shear_avg/fy,
+      "average_shear_von_mises_yield_ratio":math.sqrt(3)*shear_avg/fy,
       "torsional_shear_estimate_Pa":torsion_shear,
       "screening_interaction_sum_not_code_equation":interaction,
       "engineering_status":"REVIEW REQUIRED",
