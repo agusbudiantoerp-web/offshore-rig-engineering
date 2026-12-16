@@ -1,6 +1,13 @@
 name: Robotic S-lay long-run validation
 
 on:
+  push:
+    branches: [audit/engineering-hardening]
+    paths:
+      - ".github/workflows/robotic-slay-long-run.yml"
+      - "engineering_validation/robotic_slay_adapter.py"
+      - "engineering_validation/run_robotic_slay_validation.py"
+      - "ocean_intella/robotic_pipe/robotic_pipe_v8a_S_lay.ipynb"
   workflow_dispatch:
     inputs:
       segments:
@@ -60,12 +67,12 @@ jobs:
             matplotlib tqdm plotly reportlab
       - name: Run preserved v8a notebook with audited adaptive-time recovery
         env:
-          SEGMENTS: ${{ inputs.segments }}
-          MAX_STEP: ${{ inputs.max_step_s }}
-          DURATION: ${{ inputs.duration_s }}
-          RTOL: ${{ inputs.rtol }}
-          ATOL: ${{ inputs.atol }}
-          CELL_TIMEOUT: ${{ inputs.timeout_s }}
+          SEGMENTS: ${{ inputs.segments || '12' }}
+          MAX_STEP: ${{ inputs.max_step_s || '' }}
+          DURATION: ${{ inputs.duration_s || '5.0' }}
+          RTOL: ${{ inputs.rtol || '0.001' }}
+          ATOL: ${{ inputs.atol || '0.000001' }}
+          CELL_TIMEOUT: ${{ inputs.timeout_s || '21000' }}
           RUN_ID: ${{ github.run_id }}
         run: |
           ARGS=(
