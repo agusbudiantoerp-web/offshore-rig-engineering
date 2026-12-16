@@ -142,6 +142,173 @@ st.markdown(
         text-transform: uppercase;
         margin-top: 3px;
     }
+    /* Accessibility hardening: enforce a light, high-contrast content surface
+       while leaving chart/3D plot internals and engineering status colors intact. */
+    :root { color-scheme: light; }
+    html, body, .stApp, [data-testid="stAppViewContainer"],
+    [data-testid="stMain"], [data-testid="stMainBlockContainer"] {
+        color-scheme: light !important;
+        background-color: #FBE7D5 !important;
+        color: #183247 !important;
+    }
+    [data-testid="stMain"] .stMarkdown,
+    [data-testid="stMain"] [data-testid="stMarkdownContainer"],
+    [data-testid="stMain"] [data-testid="stMarkdownContainer"] p,
+    [data-testid="stMain"] [data-testid="stMarkdownContainer"] li,
+    [data-testid="stMain"] [data-testid="stMarkdownContainer"] strong,
+    [data-testid="stMain"] [data-testid="stMarkdownContainer"] em,
+    [data-testid="stMain"] label,
+    [data-testid="stMain"] legend,
+    [data-testid="stMain"] [data-testid="stCaptionContainer"],
+    [data-testid="stMain"] [data-testid="stWidgetLabel"] p,
+    [data-testid="stMain"] [data-testid="stHelp"],
+    [data-testid="stMain"] h1, [data-testid="stMain"] h2,
+    [data-testid="stMain"] h3, [data-testid="stMain"] h4,
+    [data-testid="stMain"] h5, [data-testid="stMain"] h6 {
+        color: #183247 !important;
+    }
+    [data-testid="stMain"] [data-testid="stCaptionContainer"],
+    [data-testid="stMain"] small,
+    [data-testid="stMain"] .stCaption {
+        color: #526474 !important;
+    }
+    [data-testid="stMain"] a {
+        color: #075477 !important;
+        text-decoration-color: #0786A8;
+    }
+    [data-testid="stMain"] a:hover { color: #063B55 !important; }
+    /* Inputs, select boxes, multiselect, date/time and number widgets. */
+    [data-testid="stMain"] input,
+    [data-testid="stMain"] textarea,
+    [data-testid="stMain"] [data-baseweb="select"] > div,
+    [data-testid="stMain"] [data-baseweb="input"] > div,
+    [data-testid="stMain"] [data-baseweb="textarea"] > div {
+        background-color: #FFFCF8 !important;
+        color: #183247 !important;
+        border-color: #B98E6C !important;
+    }
+    [data-testid="stMain"] input::placeholder,
+    [data-testid="stMain"] textarea::placeholder {
+        color: #6B625B !important;
+        opacity: 1 !important;
+    }
+    [data-testid="stMain"] [data-baseweb="select"] *,
+    [data-testid="stMain"] [data-baseweb="input"] *,
+    [data-testid="stMain"] [data-baseweb="textarea"] * {
+        color: #183247;
+    }
+    /* Dropdown menus are rendered in a portal outside the main content tree. */
+    [data-baseweb="popover"], [data-baseweb="menu"],
+    [role="listbox"], [role="option"] {
+        background-color: #FFFCF8 !important;
+        color: #183247 !important;
+    }
+    [role="option"] *, [data-baseweb="menu"] * {
+        color: #183247 !important;
+    }
+    [role="option"]:hover, [role="option"][aria-selected="true"] {
+        background-color: #E4F2F6 !important;
+    }
+    /* Buttons: readable secondary controls and consistent primary controls. */
+    [data-testid="stMain"] button,
+    [data-testid="stMain"] [role="button"] {
+        color: #183247;
+    }
+    [data-testid="stMain"] button[kind="secondary"],
+    [data-testid="stMain"] button[kind="tertiary"] {
+        background-color: #FFF9F2 !important;
+        color: #183247 !important;
+        border: 1px solid #B98E6C !important;
+    }
+    [data-testid="stMain"] button[kind="primary"] {
+        background-color: #08728F !important;
+        color: #FFFFFF !important;
+        border-color: #08728F !important;
+    }
+    [data-testid="stMain"] button:disabled {
+        background-color: #E8DED4 !important;
+        color: #655B53 !important;
+        opacity: 1 !important;
+    }
+    /* Data tables and dataframe surfaces. */
+    [data-testid="stMain"] [data-testid="stDataFrame"],
+    [data-testid="stMain"] [data-testid="stTable"],
+    [data-testid="stMain"] [data-testid="stDataEditor"] {
+        background-color: #FFFCF8 !important;
+        color: #183247 !important;
+        border: 1px solid #E1C6AE !important;
+        border-radius: 10px;
+    }
+    [data-testid="stMain"] [data-testid="stDataFrame"] *,
+    [data-testid="stMain"] [data-testid="stTable"] * {
+        color: #183247;
+    }
+    /* Expanders, tabs, popovers, forms and status messages. */
+    [data-testid="stMain"] [data-testid="stExpander"],
+    [data-testid="stMain"] [data-testid="stForm"],
+    [data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"] {
+        border-color: #E1C6AE;
+    }
+    [data-testid="stMain"] [data-testid="stExpander"] summary,
+    [data-testid="stMain"] [data-testid="stExpander"] summary span {
+        color: #183247 !important;
+    }
+    [data-testid="stMain"] [data-testid="stAlert"] {
+        background-color: #EAF3F7 !important;
+        color: #17394D !important;
+        border: 1px solid #A9C9D7 !important;
+    }
+    [data-testid="stMain"] [data-testid="stAlert"] * {
+        color: #17394D !important;
+    }
+    [data-testid="stMain"] [data-testid="stAlert"][kind="warning"] {
+        background-color: #FFF1D6 !important;
+        border-color: #D9B36C !important;
+    }
+    [data-testid="stMain"] [data-testid="stAlert"][kind="warning"] * {
+        color: #624313 !important;
+    }
+    [data-testid="stMain"] [data-testid="stAlert"][kind="error"] {
+        background-color: #FCE8E6 !important;
+        border-color: #D99A94 !important;
+    }
+    [data-testid="stMain"] [data-testid="stAlert"][kind="error"] * {
+        color: #762D28 !important;
+    }
+    [data-testid="stMain"] [data-testid="stAlert"][kind="success"] {
+        background-color: #E8F4E9 !important;
+        border-color: #9FC7A2 !important;
+    }
+    [data-testid="stMain"] [data-testid="stAlert"][kind="success"] * {
+        color: #24552B !important;
+    }
+    [data-testid="stMain"] [data-testid="stTabs"] button {
+        color: #405565 !important;
+    }
+    [data-testid="stMain"] [data-testid="stTabs"] button[aria-selected="true"] {
+        color: #075477 !important;
+        border-bottom-color: #087F9F !important;
+        font-weight: 700;
+    }
+    [data-testid="stMain"] [data-testid="stMetric"] {
+        background-color: #FFFCF8 !important;
+        border-color: #E1C6AE !important;
+    }
+    [data-testid="stMain"] [data-testid="stMetricLabel"] * {
+        color: #526474 !important;
+    }
+    [data-testid="stMain"] [data-testid="stMetricValue"] *,
+    [data-testid="stMain"] [data-testid="stMetricDelta"] * {
+        color: #183247 !important;
+    }
+    [data-testid="stMain"] pre,
+    [data-testid="stMain"] code {
+        background-color: #F0E5DA !important;
+        color: #183247 !important;
+        border: 1px solid #E1C6AE;
+        border-radius: 5px;
+    }
+    [data-testid="stMain"] hr { border-color: #D9B99D !important; }
     .ocean-footer {
         color: #A9D5E2;
         font-size: .68rem;
