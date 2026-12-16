@@ -6,6 +6,7 @@ It does not calculate member or connection resistance.
 from __future__ import annotations
 
 import math
+import copy
 from typing import Any
 
 MATERIALS = {
@@ -63,11 +64,11 @@ def validate_profile_catalog(profiles: list[dict]) -> dict:
 def apply_member_assignments(members: list[dict], profiles: list[dict],
                              material_overrides: dict[str, dict] | None = None) -> list[dict]:
     """Return enriched member records without mutating caller-owned inputs."""
-    catalog = {str(p["profile_id"]): dict(p) for p in profiles if str(p.get("profile_id", "")).strip()}
+    catalog = {str(p["profile_id"]): copy.deepcopy(p) for p in profiles if str(p.get("profile_id", "")).strip()}
     overrides = material_overrides or {}
     result = []
     for source in members:
-        row = dict(source)
+        row = copy.deepcopy(source)
         pid = str(row.get("profile_id", "")).strip()
         requested_grade = row.get("material_grade") or row.get("material")
         profile = {}
@@ -164,7 +165,7 @@ def update_member_assignment(members: list[dict], member_id: str,
     unknown = sorted(set(updates) - allowed)
     if unknown:
         raise ValueError(f"Unsupported member assignment fields: {', '.join(unknown)}.")
-    rows = [dict(row) for row in members]
+    rows = copy.deepcopy(members)
     matches = [i for i, row in enumerate(rows) if str(row.get("member_id")) == str(member_id)]
     if len(matches) != 1:
         raise ValueError(f"Expected exactly one member with ID {member_id!r}; found {len(matches)}.")
