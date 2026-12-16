@@ -245,7 +245,7 @@ def prepare_v8a_notebook(
         "source_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         "source_blob_sha": actual_blob_sha,
         "compatibility_shim": "Removed unused scipy.misc.derivative import from in-memory copy only.",
-        "changed_cell_indexes: sorted(changed_cells),
+        "changed_cell_indexes": sorted(changed_cells),
         "governing_equation_cells_modified": False,
         "inputs": asdict(inputs),
         "solver_controls": asdict(controls),
