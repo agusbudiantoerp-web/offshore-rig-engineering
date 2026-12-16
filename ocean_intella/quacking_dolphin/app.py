@@ -33,6 +33,10 @@ st.markdown("### 🌊 FEM Load Cases & Structural Response")
 st.write("Apply dead, live, wind, equivalent-static seismic and regular-wave Morison loads to the canonical FEM model; recover member actions, elastic axial/bending stress and user-defined linear combinations.")
 st.page_link("pages/8_FEM_Load_Cases_And_Structural_Response.py", label="Open FEM Load Cases & Structural Response", icon="🌊", use_container_width=True)
 
+st.markdown("### 🧪 FEM Validation & Member Design Checks")
+st.write("Analytical solver benchmark, global equilibrium audit, convergence evidence, preliminary AISC screening and code-basis validation gates.")
+st.page_link("pages/9_FEM_Validation_And_Design_Checks.py", label="Open FEM Validation & Design Checks", icon="🧪", use_container_width=True)
+
 st.markdown("### 🧮 FEM Structural Analysis Foundation")
 st.write("Assemble 3D frame element stiffness, global stiffness matrix, boundary conditions and linear static displacement solution using the canonical assigned model.")
 st.page_link("pages/7_FEM_Structural_Analysis_Foundation.py", label="Open FEM Structural Analysis Foundation", icon="🧮", use_container_width=True)
