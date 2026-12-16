@@ -167,10 +167,20 @@ def build_slay_dynamic_report_pdf(
     styles.add(ParagraphStyle(name="OIHeading", parent=styles["Title"], alignment=1,
                               fontSize=15, leading=18, spaceAfter=6*mm))
     project = (project_register or {}).get("project", {})
+    context = result.get("project_context", {})
     inputs = result.get("inputs", {})
+    design_refs = context.get("design_basis_references", {})
     rows = [
-        ["Project", str(project.get("name", "Not registered"))],
-        ["Project code", str(project.get("code", "Not supplied"))],
+        ["Project", str(context.get("project_name") or project.get("name", "Not registered"))],
+        ["Project code", str(context.get("project_code") or project.get("code", "Not supplied"))],
+        ["Client", str(context.get("client", "Not supplied"))],
+        ["Facility / installation", str(context.get("facility_type", "Not supplied"))],
+        ["Project phase / revision", f"{context.get('project_phase', '')} / {context.get('project_revision', '')}"],
+        ["Engineering domains", ", ".join(context.get("engineering_domains", []))],
+        ["Design basis reference", str(design_refs.get("design_basis", "Not supplied"))],
+        ["Metocean reference", str(design_refs.get("metocean", "Not supplied"))],
+        ["Input maturity", str(context.get("input_maturity", "Not supplied"))],
+        ["Run ID", str(result.get("run_id", "Not recorded"))],
         ["Solver", str(result.get("solver_variant", "S-lay v8a"))],
         ["Source SHA-256", str(result.get("source_sha256", ""))],
         ["Solver success", str(result.get("solver_success"))],
