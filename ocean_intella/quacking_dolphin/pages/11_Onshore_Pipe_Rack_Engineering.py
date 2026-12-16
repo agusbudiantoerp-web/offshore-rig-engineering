@@ -5,7 +5,6 @@ workflow. It does not introduce a separate solver or claim code compliance.
 """
 import streamlit as st
 
-st.set_page_config(page_title="Onshore Pipe Rack Engineering", page_icon="🏭", layout="wide")
 st.title("🏭 C. Onshore Structural Engineering")
 st.caption("PIPE RACK · SHARED PROJECT MODEL · COMMON FEM AND REPORTING WORKFLOW")
 
