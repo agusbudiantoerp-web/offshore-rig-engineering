@@ -20,9 +20,9 @@ A dedicated workspace is available at `pages/12_Robotic_Pipelay_And_Optimization
 #### S-lay v8a/v8b source audit
 - Original notebooks remain preserved under `ocean_intella/robotic_pipe/`.
 - Source-to-variable mapping, SI/unit conventions, source identity and saved-output baseline evidence are recorded in `engineering_validation/ROBOTIC_SLAY_SOURCE_TO_VARIABLE_MAP.md`.
-- Historical baseline snapshots are in `engineering_validation/fixtures/robotic_slay_saved_baseline.json`; these are saved notebook artifacts, not fresh reproducibility evidence.
+- Historical baseline snapshots and an analytical initial-catenary mesh reference (N=12/24/42) are in `engineering_validation/fixtures/robotic_slay_saved_baseline.json`; the catenary mesh comparison is geometry-only, not dynamic-response convergence, and saved notebook artifacts are not fresh reproducibility evidence.
 - `engineering_validation/robotic_slay_adapter.py` creates an in-memory parameterized copy of the original v8a notebook. It substitutes declared input assignments and optional `solve_ivp` tolerances/max-step only; it does not rewrite governing equation cells or modify the original notebook file.
-- The v8a notebook's stored 12-segment run took about 26 minutes. The dynamic runner is explicit opt-in and may exceed hosted Streamlit request limits.
+- The v8a notebook's stored 12-segment run took about 26 minutes. The dynamic runner is explicit opt-in and may exceed hosted Streamlit request limits. Full dynamic mesh/time-step sensitivity remains NOT RUN until a controlled long-running execution can be reproduced.
 - v8b stinger execution is blocked: `stinger_state()` and `tau_stinger()` are defined, but `tau_stinger` is not assembled into `static_func()` or `dynamic_func()`. A stored v8b dynamic execution ended in `KeyboardInterrupt` inside `numdifftools`.
 - The v8a dynamic force post-processing uses a constant `dt` despite adaptive, non-uniform `solve_ivp` time samples. Recovered dynamic force is provisional pending correction/validation.
 
