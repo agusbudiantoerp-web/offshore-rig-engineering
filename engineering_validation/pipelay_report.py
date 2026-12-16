@@ -191,7 +191,9 @@ def build_slay_dynamic_report_pdf(
         ["Initial horizontal tension", f"{inputs.get('initial_horizontal_tension_N')} N"],
         ["Simulation duration", f"{inputs.get('duration_s')} s"],
         ["State shape", str(result.get("state_shape"))],
-        ["Peak recovered horizontal top force", f"{max(result.get('top_force_recovery_horizontal_N') or [0]):.6g} N"],
+        ["Peak recovered horizontal top force (full run)", f"{result.get('top_force_recovery_peak_horizontal_N', max(result.get('top_force_recovery_horizontal_N') or [0])):.6g} N"],
+        ["Peak recovered horizontal top force (3.5–4.0 s)", f"{result.get('top_force_recovery_selected_interval_peak_horizontal_N', 'Not recorded')} N"],
+        ["Top-force recovery method", str(result.get("dynamic_force_recovery_method", "Not recorded"))],
         ["Execution runtime", f"{result.get('execution_runtime_s', 0):.2f} s"],
         ["Equation cells modified", str(result.get("governing_equation_cells_modified"))],
     ]
@@ -211,10 +213,10 @@ def build_slay_dynamic_report_pdf(
             ("VALIGN", (0,0), (-1,-1), "TOP"), ("FONTSIZE", (0,0), (-1,-1), 7),
         ])),
         Spacer(1, 4*mm),
-        Paragraph("<b>Inherited post-processing warning:</b> top-force recovery in the source notebook "
-                  "uses a constant dt based on sample count although solve_ivp returns adaptive, "
-                  "non-uniform time samples. Treat the recovered dynamic force as provisional.",
-                  styles["BodyText"]),
+        Paragraph("<b>Post-processing correction:</b> acceleration recovery uses the actual "
+                  "solve_ivp time intervals (diff(us.t)) and interval-midpoint timestamps. "
+                  "This corrects the time discretization but does not independently validate "
+                  "the inherited force reconstruction or physical model.", styles["BodyText"]),
         Spacer(1, 3*mm),
         Paragraph("Independent validation of the governing equations, input provenance, "
                   "boundary conditions, convergence, mesh sensitivity and time-step sensitivity "
