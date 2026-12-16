@@ -151,9 +151,13 @@ if solved and ass is not None and st.session_state.get("s5_signature_solved")==s
                 line={"width":9,"color":val,"colorscale":"Turbo","cmin":0,"cmax":max(1.,float(max(val)))}))
         frames.append(go.Frame(data=frame_data,name=f"{factor:.2f}"))
     anim=go.Figure(data=stress3d.data,frames=frames)
+    slider_steps=[]
+    for factor in [0.,.25,.5,.75,1.]:
+        slider_steps.append({"method":"animate","label":str(factor),
+            "args":[[f"{factor:.2f}"],{"mode":"immediate","frame":{"duration":0,"redraw":True}}]})
     anim.update_layout(scene=stress3d.layout.scene,height=580,
         updatemenus=[{"type":"buttons","buttons":[{"label":"Play","method":"animate","args":[None,{"frame":{"duration":450,"redraw":True},"fromcurrent":True}]},{"label":"Pause","method":"animate","args":[[None],{"mode":"immediate","frame":{"duration":0,"redraw":False}}]}]}],
-        sliders=[{"steps":[{"method":"animate","label":str(factor),"args":[[f"{factor:.2f}"],{"mode":"immediate","frame":{"duration":0,"redraw":True}}]} for factor in [0.,.25,.5,.75,1.]}])
+        sliders=[{"steps":slider_steps}])
     st.subheader("7 · Deformation animation"); st.plotly_chart(anim,use_container_width=True)
     st.subheader("8 · User-defined linear load combination")
     factor_df=pd.DataFrame([{"case_id":r["case_id"],"factor":1.0} for r in results])
