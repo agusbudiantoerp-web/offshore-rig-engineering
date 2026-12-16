@@ -41,6 +41,25 @@ class MainStructureModelTests(unittest.TestCase):
         self.assertEqual(result["derived_members"][0]["section_shape"], "BOX")
         self.assertGreater(result["derived_members"][0]["steel_area_m2"], 0)
 
+    def test_template_rejects_nonfinite_or_nonpositive_dimensions(self):
+        invalid_cases = (
+            {"bay_x_m": float("nan")},
+            {"bay_y_m": float("inf")},
+            {"height_m": float("-inf")},
+            {"bay_x_m": 0.0},
+            {"height_m": -1.0},
+        )
+        for kwargs in invalid_cases:
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    build_template("Fixed jacket (4-leg)", profile=self.pipe, **kwargs)
+
+    def test_template_requires_positive_integer_bay_count(self):
+        for bays_z in (0, -1, 1.5, True):
+            with self.subTest(bays_z=bays_z):
+                with self.assertRaises(ValueError):
+                    build_template("Fixed jacket (4-leg)", profile=self.pipe, bays_z=bays_z)
+
     def test_bad_grid_rejected(self):
         with self.assertRaises(ValueError):
             build_manual_grid([0], [5], [0, 4], self.pipe)
