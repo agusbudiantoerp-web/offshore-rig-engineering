@@ -70,13 +70,16 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         deadline = time.time() + 30
         while time.time() < deadline:
             for frame in self.page.frames:
+                if frame == self.page.main_frame:
+                    continue
                 try:
                     if frame.locator(".js-plotly-plot").count():
                         return frame
                 except Exception:
                     continue
             time.sleep(0.25)
-        self.fail("No Plotly graph found inside the Streamlit component iframe.")
+        frame_urls = [frame.url for frame in self.page.frames]
+        self.fail(f"No Plotly graph found inside the Streamlit component iframe. Frames: {frame_urls}")
 
     def _emit_plotly_click(self, curve_number, point_number, x, y, z, customdata=None):
         frame = self._plotly_component_frame()
