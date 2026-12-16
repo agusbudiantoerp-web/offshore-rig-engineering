@@ -34,6 +34,27 @@ class MainStructureModelTests(unittest.TestCase):
         joints, members = build_template("Fixed jacket (6-leg)", profile=self.pipe)
         self.assertTrue(validate_geometry(joints, members)["valid"])
 
+    def test_every_template_family_has_unique_ids_and_valid_geometry(self):
+        for template in ("Fixed jacket (4-leg)", "Fixed jacket (6-leg)", "Portal frame", "Pipe rack"):
+            with self.subTest(template=template):
+                joints, members = build_template(template, profile=self.pipe)
+                joint_ids = [row["joint_id"] for row in joints]
+                member_ids = [row["member_id"] for row in members]
+                self.assertEqual(len(joint_ids), len(set(joint_ids)))
+                self.assertEqual(len(member_ids), len(set(member_ids)))
+                self.assertTrue(all(row["start_joint"] in set(joint_ids) and row["end_joint"] in set(joint_ids) for row in members))
+                result = validate_geometry(joints, members)
+                self.assertTrue(result["valid"], f"{template}: {result['issues']}")
+                self.assertEqual(len(result["derived_members"]), len(members))
+
+    def test_template_box_profile_survives_geometry_validation(self):
+        for template in ("Fixed jacket (4-leg)", "Portal frame", "Pipe rack"):
+            with self.subTest(template=template):
+                joints, members = build_template(template, profile=self.box)
+                result = validate_geometry(joints, members)
+                self.assertTrue(result["valid"], result["issues"])
+                self.assertTrue(all(row["section_shape"] == "BOX" for row in result["derived_members"]))
+
     def test_manual_grid_box_section(self):
         joints, members = build_manual_grid([6, 6], [5], [0, 4, 8], self.box)
         result = validate_geometry(joints, members)
