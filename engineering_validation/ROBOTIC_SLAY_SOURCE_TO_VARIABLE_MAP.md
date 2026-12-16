@@ -100,6 +100,23 @@ v8b adds a rigid circular stinger/roller diagnostic block (cells 90–93):
 
 A continuation helper `solve_static` is defined in v8b cell 105, but the subsequent root cell 106 calls `fsolve(static_func, ...)` directly instead of calling `solve_static`. This is another unresolved implementation inconsistency.
 
+## 4A. Dynamic acceleration and top-force recovery audit (v8a)
+
+The inherited solver stores adaptive integration times in `us.t` (cell 122) and transposes the state history into `us_` (cell 123). The inherited post-processing then used `dt=max_t/us_.shape[0]` (cell 141), which is not the actual interval for an adaptive `solve_ivp` solution. Cell 142 used this scalar to finite-difference angular velocity and reconstruct the pipe-tip force.
+
+The controlled in-memory adapter now makes the following post-processing-only substitutions:
+
+| Cell | Original behavior | Controlled behavior |
+|---:|---|---|
+| 141 | `dt=max_t/us_.shape[0]` | `dt=np.diff(t_)`; define interval midpoint `t_force_`; require strictly increasing times |
+| 142 | Divide velocity increments by scalar `dt` | Divide each increment by its matching `dt[i]` |
+| 146–147 | Plot force against left-end samples `t_[:len(tmp__)]` | Plot against interval midpoint times |
+| 149 | Select 3.5–4.0 s using state sample times | Select the same interval using force-recovery midpoint times |
+
+The original equations of motion and `dynamic_func` remain unchanged. The source notebook is not modified. A pure numerical regression helper checks nonuniform time intervals against a known constant-acceleration history.
+
+**Interpretation:** this corrects a time-discretization defect in the inherited post-processing. It does not independently validate the Jacobian force reconstruction, constitutive assumptions, hydrodynamics, initial conditions, or the physical model. Dynamic baseline reproduction and mesh/time-step sensitivity still require long-run execution and review.
+
 ## 5. Baseline evidence from saved notebook outputs
 
 These are **stored notebook output snapshots**, not fresh reproducibility runs and not approved engineering results.
