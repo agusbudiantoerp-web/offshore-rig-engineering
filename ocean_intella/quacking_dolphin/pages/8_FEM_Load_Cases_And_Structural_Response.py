@@ -10,7 +10,6 @@ from engineering_validation.geometry.fem_load_cases import build_load_case, solv
 from engineering_validation.geometry.fem_advanced_stress import recover_member_force_diagrams, deform_member_coordinates
 from engineering_validation.geometry.fem_report_exports import export_fem_pdf, export_fem_xlsx, export_fem_docx
 
-st.set_page_config(page_title="FEM Load Cases & Structural Response", page_icon="🌊", layout="wide")
 st.title("FEM Load Cases, Member Forces & Advanced Stress")
 st.caption("Canonical Stage 1–2 model · Linear elastic 3D Euler–Bernoulli frame · SI units")
 model=st.session_state.get("main_structure_model")
