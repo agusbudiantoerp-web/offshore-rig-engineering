@@ -30,6 +30,54 @@ class FrameFEMFoundationTests(unittest.TestCase):
         self.assertAlmostEqual(r["Iy_m4"],r["Iz_m4"])
         self.assertGreater(r["J_m4"],0)
 
+    def test_rectangular_rhs_section_properties_match_independent_closed_form(self):
+        # Independent annular-rectangle formulas for gross elastic properties.
+        b, h, t = 0.60, 0.40, 0.02
+        bi, hi = b - 2*t, h - 2*t
+        bm, hm = b - t, h - t
+        result = section_properties({
+            "section_shape": "RHS",
+            "section_width_m": b,
+            "section_depth_m": h,
+            "wall_thickness_m": t,
+        })
+        expected_area = b*h - bi*hi
+        expected_iy = (b*h**3 - bi*hi**3) / 12.0
+        expected_iz = (h*b**3 - hi*bi**3) / 12.0
+        expected_j = 4.0*(bm*hm)**2 / (2.0*(bm+hm)/t)
+        self.assertAlmostEqual(result["area_m2"], expected_area, places=14)
+        self.assertAlmostEqual(result["Iy_m4"], expected_iy, places=14)
+        self.assertAlmostEqual(result["Iz_m4"], expected_iz, places=14)
+        self.assertAlmostEqual(result["J_m4"], expected_j, places=14)
+        self.assertNotAlmostEqual(result["Iy_m4"], result["Iz_m4"], places=14)
+        self.assertEqual(result["torsion_method"], "THIN_WALLED_BREdT_APPROX")
+
+    def test_pipe_section_properties_match_independent_thick_wall_reference(self):
+        do, t = 0.508, 0.0254
+        di = do - 2*t
+        result = section_properties({
+            "section_shape": "PIPE",
+            "outer_diameter_m": do,
+            "wall_thickness_m": t,
+        })
+        expected_area = np.pi*(do**2-di**2)/4.0
+        expected_i = np.pi*(do**4-di**4)/64.0
+        self.assertAlmostEqual(result["area_m2"], expected_area, places=14)
+        self.assertAlmostEqual(result["Iy_m4"], expected_i, places=14)
+        self.assertAlmostEqual(result["Iz_m4"], expected_i, places=14)
+        self.assertAlmostEqual(result["J_m4"], 2.0*expected_i, places=14)
+
+    def test_section_properties_reject_wall_thickness_that_closes_section(self):
+        invalid_profiles = [
+            {"section_shape": "PIPE", "outer_diameter_m": 0.4, "wall_thickness_m": 0.2},
+            {"section_shape": "RHS", "section_width_m": 0.4, "section_depth_m": 0.3, "wall_thickness_m": 0.15},
+            {"section_shape": "SHS", "section_width_m": 0.4, "section_depth_m": 0.4, "wall_thickness_m": 0.21},
+        ]
+        for profile in invalid_profiles:
+            with self.subTest(profile=profile):
+                with self.assertRaises(ValueError):
+                    section_properties(profile)
+
     def test_local_axes_are_orthonormal_and_right_handed(self):
         R=local_axes([0,0,0],[2,3,4],"GLOBAL_Z",17)
         np.testing.assert_allclose(R@R.T,np.eye(3),atol=1e-12)
