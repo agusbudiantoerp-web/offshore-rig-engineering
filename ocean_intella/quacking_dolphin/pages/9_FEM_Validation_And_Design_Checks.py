@@ -164,7 +164,10 @@ evidence = {
     "load_case_definitions": st.session_state.get("s5_cases", []),
     "solved_load_cases": st.session_state.get("s5_solved", []),
     "cantilever_analytical_benchmark": st.session_state.get("s6_cantilever"),
-    "convergence_evaluation": st.session_state.get("s6_convergence_result"),\n    "automatic_mesh_and_station_refinement": st.session_state.get("s6_auto_refinement"),\n    "portal_frame_benchmark": st.session_state.get("s6_portal"),\n    "space_frame_3d_benchmark": st.session_state.get("s6_space3d"),
+    "convergence_evaluation": st.session_state.get("s6_convergence_result"),
+    "automatic_mesh_and_station_refinement": st.session_state.get("s6_auto_refinement"),
+    "portal_frame_benchmark": st.session_state.get("s6_portal"),
+    "space_frame_3d_benchmark": st.session_state.get("s6_space3d"),
     "member_capacity_screen": st.session_state.get("s6_member_check"),
     "limitations": [
         "Benchmark references validate the defined idealized frame cases only; they do not validate arbitrary project geometry or loads.",
