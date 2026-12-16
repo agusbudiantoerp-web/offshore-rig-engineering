@@ -6,7 +6,6 @@ import streamlit as st
 from engineering_validation.pipe_section import PipeSectionInputs, calculate_pipe_section
 from engineering_validation.stinger_geometry import calculate_stinger_geometry
 
-st.set_page_config(page_title="Pipe Properties & Stinger Geometry", page_icon="🧮", layout="wide")
 st.title("🧮 Pipe Properties & Stinger Geometry")
 st.caption("Deterministic preliminary calculations · SI outputs · Human engineering review required")
 st.warning(
