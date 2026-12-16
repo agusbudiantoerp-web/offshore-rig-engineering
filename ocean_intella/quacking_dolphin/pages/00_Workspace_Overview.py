@@ -20,7 +20,7 @@ with a:
     with st.container(border=True):
         st.markdown("### 🏗️ Offshore Structural")
         st.write("Structure modelling, geometry, member and connection design, FEM response, validation and benchmarks.")
-        st.page_link("pages/0_Main_Structure_Model_Builder.py", label="Open Structure Model Builder", icon="🏗️", use_container_width=True)
+        st.page_link("pages/0_Main_Structure_Model_Builder.py", label="Open Main Structure Model Builder", icon="🏗️", use_container_width=True)
 with b:
     with st.container(border=True):
         st.markdown("### ⚓ Offshore Installation")
