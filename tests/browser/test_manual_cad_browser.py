@@ -66,28 +66,36 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
                 cls.process.kill()
                 cls.process.wait(timeout=5)
 
-    def _plotly_component_frame(self, expected_render_id):
+    def _plotly_component_frame(self, expected_mode):
         deadline = time.time() + 45
         while time.time() < deadline:
             for frame in self.page.frames:
                 if frame == self.page.main_frame:
                     continue
                 try:
-                    ready = frame.evaluate(
-                        "() => ({ready:window.__cadPlotReady === true, renderId:window.__cadPlotRenderId || ''})"
+                    state = frame.evaluate(
+                        """() => {
+                            const gd = document.querySelector('.js-plotly-plot');
+                            return {
+                                ready: window.__cadPlotReady === true,
+                                traceNames: gd ? gd.data.map(trace => trace.name) : []
+                            };
+                        }"""
                     )
-                    if (frame.locator(".js-plotly-plot").count()
-                            and ready["ready"]
-                            and ready["renderId"] == expected_render_id):
+                    names = state["traceNames"]
+                    mode_ready = (
+                        "Snap points" in names if expected_mode == "Place node"
+                        else "Nodes" in names and "Snap points" not in names
+                    )
+                    if frame.locator(".js-plotly-plot").count() and state["ready"] and mode_ready:
                         return frame
                 except Exception:
                     continue
             time.sleep(0.25)
-        self.fail(f"CAD Plotly component did not render {expected_render_id!r}.")
+        self.fail(f"CAD Plotly chart did not render the expected {expected_mode!r} trace state.")
 
     def _emit_plotly_click(self, curve_number, point_number, x, y, z, mode):
-        render_id = f"jacket_cad_3d_click_{mode}_0"
-        frame = self._plotly_component_frame(render_id)
+        frame = self._plotly_component_frame(mode)
         result = frame.evaluate(
             """({curveNumber, pointNumber, x, y, z}) => {
                 const gd = document.querySelector('.js-plotly-plot');
