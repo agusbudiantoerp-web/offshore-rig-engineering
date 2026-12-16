@@ -350,6 +350,19 @@ def prepare_v8b_notebook(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
     )
 
 
+def _nbclient_compatible_notebook_dict(prepared: dict[str, Any]) -> dict[str, Any]:
+    """Convert JSON notebook cell source arrays to nbformat's required strings."""
+    notebook_data = {key: value for key, value in prepared.items() if not key.startswith("_ocean_intella")}
+    notebook_data["cells"] = []
+    for cell in prepared.get("cells", []):
+        normalized = dict(cell)
+        source = normalized.get("source", "")
+        if isinstance(source, list):
+            normalized["source"] = "".join(source)
+        notebook_data["cells"].append(normalized)
+    return notebook_data
+
+
 def run_v8a_original_notebook(
     inputs: SLayProjectInputs,
     controls: SLaySolverControls = SLaySolverControls(),
@@ -401,7 +414,7 @@ _oi_result = {
 }
 print("OCEAN_INTELLA_RESULT:" + _oi_json.dumps(_oi_result, allow_nan=False))
 '''
-    notebook = nbformat.from_dict({k: v for k, v in prepared.items() if not k.startswith("_ocean_intella")})
+    notebook = nbformat.from_dict(_nbclient_compatible_notebook_dict(prepared))
     notebook.cells.append(nbformat.v4.new_code_cell(export_source))
     start = time.perf_counter()
     try:
