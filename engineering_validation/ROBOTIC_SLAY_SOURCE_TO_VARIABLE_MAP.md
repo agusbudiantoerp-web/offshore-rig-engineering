@@ -127,4 +127,4 @@ These are **stored notebook output snapshots**, not fresh reproducibility runs a
 
 ## 7. J-lay source search
 
-The inspected recursive tree for branch `audit/engineering-hardening` contains no J-lay-named file or notebook. Repository code search for `J-lay`, `J Lay pipelay`, `JLAY` and `lay tower` returned no matching source. This is a bounded repository search, not proof that no source exists elsewhere in the user's files or other repositories. J-lay remains **SOURCE MAPPING REQUIRED**; no S-lay model is relabelled as J-lay.
+The inspected recursive tree for branch `audit/engineering-hardening` contains no J-lay-named file or notebook. Repository code-search queries for `J-lay`, `J Lay pipelay`, `JLAY` and `lay tower` returned no matching source in the available search index (which searches the default-branch code index). This is a bounded repository search, not proof that no source exists elsewhere in the user's files or other repositories. J-lay remains **SOURCE MAPPING REQUIRED**; no S-lay model is relabelled as J-lay.
