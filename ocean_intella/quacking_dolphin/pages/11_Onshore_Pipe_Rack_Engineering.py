@@ -51,7 +51,7 @@ st.markdown(
     "- Cable trays, equipment, platforms, ladders and access loads."
 )
 st.warning(
-    "Piping flexibility/stress analysis, nozzle loads, thermal expansion, "
+    "piping flexibility/stress analysis, nozzle loads, thermal expansion, "
     "pipe support design, fire/blast assessment and jurisdiction-specific "
     "building-code combinations are not automatically solved by this "
     "structural frame workflow. Import/reconcile verified reactions and "
