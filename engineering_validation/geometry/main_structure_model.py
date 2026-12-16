@@ -151,9 +151,25 @@ def to_legacy_geometry(joints: list[dict], members: list[dict]) -> tuple[list[di
 
 def canonical_model_signature(model: dict) -> str:
     """Stable fingerprint of every canonical input that can affect FEM results."""
+    def json_safe(value):
+        if isinstance(value, dict):
+            return {str(k): json_safe(v) for k, v in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [json_safe(v) for v in value]
+        if hasattr(value, "item"):
+            try:
+                return json_safe(value.item())
+            except (TypeError, ValueError):
+                pass
+        if isinstance(value, float) and not math.isfinite(value):
+            return None
+        if value is None or isinstance(value, (str, int, float, bool)):
+            return value
+        return str(value)
+
     try:
-        payload = json.dumps(model, sort_keys=True, separators=(",", ":"),
-                             ensure_ascii=False, allow_nan=False, default=str)
+        payload = json.dumps(json_safe(model), sort_keys=True, separators=(",", ":"),
+                             ensure_ascii=False, allow_nan=False)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"Canonical model cannot be fingerprinted: {exc}") from exc
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
