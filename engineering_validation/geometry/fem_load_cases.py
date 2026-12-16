@@ -227,7 +227,7 @@ def combine_load_cases(results: list[dict], factors: list[float], combination_id
 
 
 def member_stress_envelope(model: dict, assembly: dict, response: dict) -> list[dict]:
-    """Elastic axial+bending stress at idealized section extreme fibers; no shear/von Mises."""
+    """End-section elastic axial+bending stress at idealized extreme fibers; not a spanwise envelope."""
     profiles=_member_profile_map(model); members={str(m["member_id"]):m for m in model["members"]}
     out=[]
     for row in response["member_responses"]:
@@ -247,6 +247,6 @@ def member_stress_envelope(model: dict, assembly: dict, response: dict) -> list[
             if abs(local)>max_abs: max_abs=abs(local); max_signed=local
         out.append({"member_id":row["member_id"],"max_abs_axial_bending_stress_pa":max_abs,
                     "governing_signed_stress_pa":max_signed,"stress_MPa":max_abs/1e6,
-                    "stress_method":"ELASTIC_AXIAL_PLUS_BIAXIAL_BENDING_EXTREME_FIBERS",
+                    "stress_method":"END_SECTION_ELASTIC_AXIAL_PLUS_BIAXIAL_BENDING_EXTREME_FIBERS",
                     "engineering_status":"REVIEW REQUIRED"})
     return out
