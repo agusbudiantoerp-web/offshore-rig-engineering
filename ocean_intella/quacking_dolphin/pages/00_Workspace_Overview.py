@@ -46,7 +46,7 @@ for col, number, heading, detail in [
             st.markdown(f"**{number} · {heading}**")
             st.caption(detail)
 
-st.page_link("pages/3_Project_Setup.py", label="Start with Project Setup", icon="📁", use_container_width=True)
+st.page_link("pages/3_Project_Setup.py", label="Open Project Setup", icon="📁", use_container_width=True)
 
 st.divider()
 st.subheader("Platform governance")
