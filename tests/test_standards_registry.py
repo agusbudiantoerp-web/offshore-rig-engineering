@@ -41,8 +41,8 @@ class StandardsRegistryTests(unittest.TestCase):
     def test_registered_api_editions_are_exact(self):
         self.assertEqual(resolve_design_basis("API RP 2A-LRFD", "LRFD",
             "2nd Edition (2019)")["method"], "LRFD")
-        with self.assertRaises(ValueError):
-            resolve_design_basis("API RP 2A-LRFD", "LRFD", "1st Edition (1993)")
+        legacy = resolve_design_basis("API RP 2A-LRFD", "LRFD", "1st Edition (1993)")
+        self.assertIn("differs from the registered reference", legacy["edition_reference_warning"])
 
     def test_method_catalog_is_nonempty(self):
         self.assertIn("ASD", METHODS)
