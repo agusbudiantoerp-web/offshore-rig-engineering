@@ -212,7 +212,7 @@ def solve_load_case(assembly: dict, load_case: dict, restraints: dict) -> dict:
             "solver":"LINEAR_STATIC_3D_FRAME_WITH_CONSISTENT_MEMBER_LOADS","engineering_status":"REVIEW REQUIRED"}
 
 
-def combine_load_cases(results: list[dict], factors: list[float], combination_id: str) -> dict:
+def combine_load_cases(results: list[dict], factors: list[float], combination_id: str, load_cases: list[dict] | None=None) -> dict:
     """Linear algebraic superposition of compatible static results only."""
     if not results or len(results)!=len(factors): raise ValueError("Provide matching nonempty results and factors.")
     f=np.asarray(factors,dtype=float)
@@ -225,7 +225,22 @@ def combine_load_cases(results: list[dict], factors: list[float], combination_id
     for mid in member_ids:
         vals=sum(f[i]*np.asarray(next(x for x in results[i]["member_responses"] if x["member_id"]==mid)["end_actions_local_N_Nm"],dtype=float) for i in range(len(results)))
         response.append({"member_id":mid,"end_actions_local_N_Nm":vals.tolist(),"engineering_status":"REVIEW REQUIRED"})
+    combined_loads={}
+    if load_cases is not None:
+        if len(load_cases)!=len(results):
+            raise ValueError("Load-case definitions must match result count.")
+        mids=set(load_cases[0].get("element_distributed_load_local",{}))
+        if any(set(x.get("element_distributed_load_local",{}))!=mids for x in load_cases):
+            raise ValueError("Distributed-load member sets must match for combination.")
+        for mid in mids:
+            samples=load_cases[0]["element_distributed_load_local"][mid]
+            combined=[]
+            for si,sample in enumerate(samples):
+                q=sum(f[i]*np.asarray(load_cases[i]["element_distributed_load_local"][mid][si]["q_local_N_per_m"],dtype=float) for i in range(len(load_cases)))
+                combined.append({"x_over_L":sample["x_over_L"],"q_local_N_per_m":q.tolist()})
+            combined_loads[mid]=combined
     return {"case_id":combination_id,"joint_displacements":disp,"member_responses":response,
+            "element_distributed_load_local":combined_loads,
             "combination_factors":f.tolist(),"combination_method":"LINEAR_ELASTIC_SUPERPOSITION",
             "engineering_status":"REVIEW REQUIRED"}
 
