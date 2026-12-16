@@ -82,6 +82,23 @@ class MemberAssignmentTests(unittest.TestCase):
         profiles[0]["wall_thickness_m"] = 1.0
         self.assertFalse(validate_profile_catalog(profiles)["valid"])
 
+    def test_updating_one_member_assignment_does_not_mutate_other_members(self):
+        original = [dict(row) for row in self.members]
+        updated = update_member_assignment(self.members, "LEG_1", {
+            "profile_id": "CHS_1200x40", "material_grade": "S355", "section_roll_deg": 30.0,
+        })
+        self.assertEqual(updated[0]["profile_id"], "CHS_1200x40")
+        self.assertNotIn("profile_id", updated[1])
+        self.assertEqual(updated[1], original[1])
+        self.assertEqual(self.members, original)
+
+    def test_member_assignment_update_requires_exactly_one_member(self):
+        with self.assertRaises(ValueError):
+            update_member_assignment(self.members, "MISSING", {"section_roll_deg": 10.0})
+        duplicated = self.members + [dict(self.members[0])]
+        with self.assertRaises(ValueError):
+            update_member_assignment(duplicated, "LEG_1", {"section_roll_deg": 10.0})
+
 
 if __name__ == "__main__":
     unittest.main()
