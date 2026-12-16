@@ -1,0 +1,81 @@
+import json
+import unittest
+from pathlib import Path
+
+from engineering_validation.robotic_slay_adapter import (
+    RoboticPipelayAdapterError,
+    SLayProjectInputs,
+    SLaySolverControls,
+    prepare_v8a_notebook,
+    prepare_v8b_notebook,
+    validate_slay_inputs,
+)
+from engineering_validation.pipelay_ga_project_adapter import (
+    PipelayGAConfig,
+    PipelayGAProjectInputs,
+    PipelayGABounds,
+    run_project_pipelay_ga,
+)
+
+ROOT = Path(__file__).parents[1]
+
+
+class RoboticSLayAdapterTests(unittest.TestCase):
+    def test_v8a_in_memory_parameterization_preserves_governing_cells(self):
+        path = ROOT / "ocean_intella/robotic_pipe/robotic_pipe_v8a_S_lay.ipynb"
+        original = json.loads(path.read_text(encoding="utf-8"))
+        inputs = SLayProjectInputs(segments=8, water_depth_m=40.0)
+        prepared = prepare_v8a_notebook(inputs, SLaySolverControls(max_step_s=0.1))
+        changed = set(prepared["_ocean_intella_adapter"]["changed_cell_indexes"])
+        self.assertIn(8, changed)
+        self.assertIn(122, changed)
+        self.assertFalse(prepared["_ocean_intella_adapter"]["governing_equation_cells_modified"])
+        for index, original_cell in enumerate(original["cells"]):
+            if index not in changed:
+                self.assertEqual(
+                    "".join(prepared["cells"][index].get("source", [])),
+                    "".join(original_cell.get("source", [])),
+                )
+        self.assertIn("N = 8", "".join(prepared["cells"][8]["source"]))
+        self.assertIn("max_step=0.1", "".join(prepared["cells"][122]["source"]))
+
+    def test_v8b_stinger_execution_is_blocked_until_force_assembly_audit(self):
+        with self.assertRaisesRegex(RoboticPipelayAdapterError, "tau_stinger"):
+            prepare_v8b_notebook()
+
+    def test_slay_input_preflight_rejects_invalid_geometry(self):
+        self.assertTrue(validate_slay_inputs(SLayProjectInputs()))
+        issues = validate_slay_inputs(SLayProjectInputs(pipe_wall_thickness_m=0.30))
+        self.assertTrue(any("wall thickness" in issue for issue in issues))
+
+
+class ProjectPipelayGATests(unittest.TestCase):
+    def test_ga_runs_with_project_inputs_and_records_traceable_result(self):
+        project = PipelayGAProjectInputs(project_id="TEST-PIPLAY-001")
+        lows = (2.9, 115.0, 149.0, 7.9, 9.9, 5.9, 4.9, 134.0, 59.0)
+        highs = (3.1, 117.0, 151.0, 8.1, 10.1, 6.1, 5.1, 136.0, 61.0)
+        bounds = PipelayGABounds(low=lows, high=highs)
+        config = PipelayGAConfig(
+            population_size=8, generations=2, hall_of_fame_size=2,
+            random_seed=17,
+        )
+        result = run_project_pipelay_ga(
+            project, bounds, config,
+            solver=lambda *args: (100.0, 0.4, 0.7),
+        )
+        self.assertEqual(result["project"]["project_id"], "TEST-PIPLAY-001")
+        self.assertEqual(result["objective"]["unit"], "kN")
+        self.assertEqual(len(result["search_parameters"]), 9)
+        self.assertGreater(result["evaluation_count"], 0)
+        self.assertEqual(result["assessment_status"], "REVIEW_REQUIRED")
+        self.assertFalse(result["source_manifest"]["legacy_equations_modified"])
+
+    def test_ga_rejects_invalid_search_bounds(self):
+        project = PipelayGAProjectInputs(project_id="TEST-PIPLAY-002")
+        bounds = PipelayGABounds(low=(0.0,) * 9, high=(0.0,) * 9)
+        with self.assertRaisesRegex(ValueError, "bounds"):
+            run_project_pipelay_ga(project, bounds, PipelayGAConfig(population_size=8, hall_of_fame_size=2))
+
+
+if __name__ == "__main__":
+    unittest.main()
