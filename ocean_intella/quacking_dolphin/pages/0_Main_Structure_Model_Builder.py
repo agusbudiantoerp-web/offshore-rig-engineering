@@ -29,6 +29,14 @@ from engineering_validation.geometry.member_assignment import (
 
 if "main_structure_profiles" not in st.session_state:
     st.session_state["main_structure_profiles"] = pd.DataFrame(default_profile_catalog())
+if "main_structure_editor_revision" not in st.session_state:
+    st.session_state["main_structure_editor_revision"] = 0
+
+
+def _bump_main_structure_editor_revision():
+    """Invalidate stale data-editor snapshots after canonical geometry changes."""
+    st.session_state["main_structure_editor_revision"] += 1
+
 st.title("Main Structure Model Builder")
 st.caption("CANONICAL STRUCTURE GEOMETRY · TEMPLATE OR MANUAL GRID · FEM-READY DATA CONTRACT")
 
@@ -212,6 +220,7 @@ if mode == "3D CAD manual drawing":
                     before_change = _cad_snapshot()
                     new_joints, new_id = add_node(joints_now, *xyz)
                     st.session_state["main_structure_joints"] = pd.DataFrame(new_joints)
+                    _bump_main_structure_editor_revision()
                     st.session_state["main_structure_model_source"] = "MANUAL 3D CAD"
                     st.session_state["cad_last_event"] = signature
                     st.session_state["cad_selected_nodes"] = [new_id]
@@ -261,6 +270,7 @@ if mode == "3D CAD manual drawing":
                     new_members[-1]["profile_id"] = profile_id
                     new_members[-1]["material_grade"] = material
                     st.session_state["main_structure_members"] = pd.DataFrame(new_members)
+                    _bump_main_structure_editor_revision()
                     st.session_state["main_structure_model_source"] = "MANUAL 3D CAD"
                     st.session_state["cad_selected_nodes"] = []
                     st.session_state["cad_last_event"] = None
@@ -295,6 +305,7 @@ if mode == "3D CAD manual drawing":
                     )
                     st.session_state["main_structure_joints"] = pd.DataFrame(remaining_joints)
                     st.session_state["main_structure_members"] = pd.DataFrame(remaining_members)
+                    _bump_main_structure_editor_revision()
                     st.session_state["cad_selected_nodes"] = []
                     st.session_state["cad_selected_member"] = None
                     st.session_state["cad_last_event"] = None
@@ -329,6 +340,7 @@ if mode == "Template structure":
     bays = st.number_input("Vertical bays", min_value=1, max_value=20, value=3, step=1)
     if st.button("Generate template model", type="primary"):
         joints, members = build_template(template, span_x, span_y, height, int(bays), profile)
+        _bump_main_structure_editor_revision()
         st.session_state["main_structure_joints"] = pd.DataFrame(joints)
         profile_row = {"profile_id": "MODEL_DEFAULT", "section_shape": profile["section_shape"],
             "outer_diameter_m": profile.get("outer_diameter_m"), "section_width_m": profile.get("section_width_m"),
@@ -357,6 +369,7 @@ elif mode == "Manual grid":
         try:
             parse = lambda value: [float(v.strip()) for v in value.split(",") if v.strip()]
             joints, members = build_manual_grid(parse(x_text), parse(y_text), parse(z_text), profile, braces)
+            _bump_main_structure_editor_revision()
             st.session_state["main_structure_joints"] = pd.DataFrame(joints)
             profile_row = {"profile_id": "MODEL_DEFAULT", "section_shape": profile["section_shape"],
                 "outer_diameter_m": profile.get("outer_diameter_m"), "section_width_m": profile.get("section_width_m"),
@@ -380,7 +393,7 @@ if joints_df is not None and members_df is not None:
     st.divider()
     st.subheader("Edit main structure geometry")
     st.caption("Joint IDs and member connectivity remain the canonical geometry identity for future FEM handoff.")
-    joints_df = st.data_editor(joints_df, num_rows="dynamic", use_container_width=True, key="main_structure_joint_editor")
+    joints_df = st.data_editor(joints_df, num_rows="dynamic", use_container_width=True, key=f"main_structure_joint_editor_{st.session_state['main_structure_editor_revision']}")
     st.session_state["main_structure_joints"] = joints_df
     st.markdown("#### Node editing and deletion safeguards")
     current_node_ids = joints_df["joint_id"].dropna().astype(str).tolist() if "joint_id" in joints_df else []
@@ -390,6 +403,7 @@ if joints_df is not None and members_df is not None:
             try:
                 remaining = delete_node(joints_df.to_dict("records"), members_df.to_dict("records"), node_to_delete)
                 st.session_state["main_structure_joints"] = pd.DataFrame(remaining)
+                _bump_main_structure_editor_revision()
                 st.session_state["cad_selected_nodes"] = [n for n in st.session_state.get("cad_selected_nodes", []) if n != node_to_delete]
                 st.session_state.pop("cad_last_event", None)
                 st.success(f"Node {node_to_delete} deleted.")
@@ -460,7 +474,7 @@ if joints_df is not None and members_df is not None:
         members_df["profile_id"] = members_df["profile_id"].where(members_df["profile_id"].isin(profile_ids), profile_ids[0])
     members_before_edit = members_df.to_dict("records")
     members_edited = st.data_editor(
-        members_df, num_rows="dynamic", use_container_width=True, key="main_structure_member_assignment_editor",
+        members_df, num_rows="dynamic", use_container_width=True, key=f"main_structure_member_assignment_editor_{st.session_state['main_structure_editor_revision']}",
         column_config={
             "member_id": st.column_config.TextColumn("Member ID", disabled=True),
             "profile_id": st.column_config.SelectboxColumn("Section profile", options=profile_ids, required=True),
@@ -514,6 +528,7 @@ if joints_df is not None and members_df is not None:
         if st.button("Delete selected element", key="cad_delete_member"):
             st.session_state["main_structure_members"] = members_df[
                 members_df["member_id"].astype(str) != selected_member_id].reset_index(drop=True)
+            _bump_main_structure_editor_revision()
             st.session_state.pop("cad_selected_member", None)
             st.session_state.pop("cad_last_event", None)
             st.success(f"Element {selected_member_id} deleted.")
