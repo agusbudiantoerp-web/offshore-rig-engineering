@@ -161,7 +161,24 @@ def to_legacy_geometry(joints: list[dict], members: list[dict]) -> tuple[list[di
 def serialize_canonical_model(model: dict) -> str:
     """Serialize a canonical model losslessly as strict UTF-8 JSON."""
     import copy
-    payload = copy.deepcopy(model)
+
+    def json_safe(value):
+        if isinstance(value, dict):
+            return {str(k): json_safe(v) for k, v in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [json_safe(v) for v in value]
+        if hasattr(value, "item"):
+            try:
+                return json_safe(value.item())
+            except (TypeError, ValueError):
+                pass
+        if isinstance(value, float) and not math.isfinite(value):
+            return None
+        if value is None or isinstance(value, (str, int, float, bool)):
+            return value
+        raise TypeError(f"Unsupported canonical JSON value: {type(value).__name__}")
+
+    payload = json_safe(copy.deepcopy(model))
     try:
         return json.dumps(payload, sort_keys=True, indent=2, ensure_ascii=False,
                           allow_nan=False)
