@@ -20,7 +20,6 @@ from engineering_validation.connection_design import (
 from engineering_validation.standards_registry import METHODS, list_standards, resolve_design_basis
 from engineering_validation.connection_geometry_3d import build_connection_geometry
 
-st.set_page_config(page_title="Connection Detail & Joint Design", page_icon="🔩", layout="wide")
 st.title("🔩 Connection Detail & Joint Design")
 st.caption("Bolted connection · Fixed welded connection · Preliminary screening · SI units")
 st.warning(
