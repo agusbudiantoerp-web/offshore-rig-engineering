@@ -9,6 +9,7 @@ from engineering_validation.robotic_slay_adapter import (
     RoboticPipelayExecutionError,
     SLayProjectInputs,
     SLaySolverControls,
+    catenary_profile_reference,
     run_v8a_original_notebook,
 )
 from engineering_validation.pipelay_ga_project_adapter import (
@@ -63,6 +64,18 @@ with tab_slay:
         "A run may exceed hosted-app request limits. Dynamic top-force post-processing in the "
         "legacy notebook also uses a constant dt although solve_ivp returns adaptive time samples."
     )
+    st.markdown("**Initial catenary mesh reference (geometry only; not dynamic convergence)**")
+    mesh_reference_rows = []
+    for n_segments in (12, 24, 42):
+        mesh_case = catenary_profile_reference(SLayProjectInputs(), segments=n_segments)
+        mesh_reference_rows.append({
+            "Segments": n_segments,
+            "Min chord (m)": mesh_case["minimum_chord_length_m"],
+            "Max chord (m)": mesh_case["maximum_chord_length_m"],
+            "Max midpoint deviation (m)": mesh_case["maximum_midpoint_chord_deviation_m"],
+        })
+    st.dataframe(mesh_reference_rows, use_container_width=True, hide_index=True)
+    st.caption("The initial catenary chord approximation refines with N. Dynamic response mesh convergence and time-step sensitivity remain NOT RUN.")
     with st.form("slay_v8a_project_run"):
         st.markdown("**A. Pipe, water depth and initial condition**")
         c1, c2, c3 = st.columns(3)
