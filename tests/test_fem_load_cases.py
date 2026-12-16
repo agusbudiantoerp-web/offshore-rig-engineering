@@ -205,5 +205,60 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertIn("export_fem_pdf",source)
         self.assertIn("von Mises",source)
 
+
+    def test_cantilever_mesh_refinement_converges_to_independent_uniform_load_solution(self):
+        # Compare interpolated displacement at a non-node station so the
+        # benchmark measures element interpolation as well as nodal response.
+        length = 10.0
+        q = 100.0
+        station_x = 0.37 * length
+        profile = {
+            "profile_id": "MESH_PIPE", "section_shape": "PIPE",
+            "outer_diameter_m": 0.40, "wall_thickness_m": 0.02,
+            "elastic_modulus_mpa": 200000.0,
+        }
+        errors = []
+        for segment_count in (1, 2, 4, 8):
+            joints = [
+                {"joint_id": f"N{i}", "x_m": length*i/segment_count, "y_m": 0.0, "z_m": 0.0}
+                for i in range(segment_count+1)
+            ]
+            members = [
+                {"member_id": f"E{i}", "start_joint": f"N{i}", "end_joint": f"N{i+1}",
+                 "profile_id": "MESH_PIPE", "local_y_reference": "GLOBAL_Y"}
+                for i in range(segment_count)
+            ]
+            model = {"joints": joints, "members": members, "profile_catalog": [profile]}
+            assembly = assemble_global_stiffness(model)
+            load_case = build_load_case(model, assembly, {
+                "case_id": "UNIFORM_Y", "type": "LIVE",
+                "member_load_global_N_per_m": [0.0, q, 0.0],
+            })
+            result = solve_load_case(
+                assembly, load_case, {"N0": [True]*6},
+            )
+
+            element_index = min(int(station_x / (length/segment_count)), segment_count-1)
+            x0 = length*element_index/segment_count
+            element_length = length/segment_count
+            r = (station_x-x0)/element_length
+            n1 = 1.0-3.0*r*r+2.0*r**3
+            n2 = element_length*(r-2.0*r*r+r**3)
+            n3 = 3.0*r*r-2.0*r**3
+            n4 = element_length*(-r*r+r**3)
+            start = result["joint_displacements"][f"N{element_index}"]
+            end = result["joint_displacements"][f"N{element_index+1}"]
+            # Local-y translation maps to global Y; local-z rotation maps to global Z.
+            computed = n1*start[1] + n2*start[5] + n3*end[1] + n4*end[5]
+
+            inertia = assembly["element_data"][0]["section_properties"]["Iz_m4"]
+            modulus = assembly["element_data"][0]["E_pa"]
+            exact = q*station_x**2*(6.0*length**2-4.0*length*station_x+station_x**2)/(24.0*modulus*inertia)
+            errors.append(abs(computed-exact)/abs(exact))
+            self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
+
+        self.assertTrue(all(errors[i+1] < errors[i] for i in range(len(errors)-1)), errors)
+        self.assertLess(errors[-1], 0.002)
+
 if __name__=="__main__":
     unittest.main()
