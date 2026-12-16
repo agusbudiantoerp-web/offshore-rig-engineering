@@ -64,6 +64,8 @@ class IntegratedWorkspaceSourceTests(unittest.TestCase):
         record = json.loads(baseline.read_text(encoding="utf-8"))
         self.assertEqual(record["status"], "SAVED_NOTEBOOK_SNAPSHOT_NOT_REPRODUCED")
         self.assertFalse(record["v8b"]["dynamic_snapshot"]["accepted_dynamic_baseline_available"])
+        self.assertEqual(record["dynamic_time_step_sensitivity"]["status"], "NOT_RUN")
+        self.assertEqual(len(record["mesh_profile_reference"]["cases"]), 3)
 
 if __name__ == "__main__":
     unittest.main()
