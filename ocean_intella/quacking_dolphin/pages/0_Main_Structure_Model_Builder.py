@@ -65,10 +65,17 @@ if st.button("Validate and load imported model", disabled=uploaded_model is None
         st.session_state["geometry_members"] = pd.DataFrame(restored["members"])
         st.session_state["geometry_validation_report"] = restored["geometry_validation"]
         _bump_main_structure_editor_revision()
-        st.success("Canonical model JSON passed validation and was loaded into the shared model session.")
+        st.session_state["main_structure_import_status"] = (
+            "Canonical model JSON passed validation and was loaded into the shared model session."
+        )
         st.rerun()
     except Exception as exc:
         st.error("Canonical model import blocked: " + str(exc))
+
+# Keep the successful import acknowledgement visible after st.rerun().
+import_status = st.session_state.pop("main_structure_import_status", None)
+if import_status:
+    st.success(import_status)
 
 mode = st.radio("Modeling mode", ["3D CAD manual drawing", "Template structure", "Manual grid"], horizontal=True, key="main_model_mode")
 shape = st.selectbox("Main member section", ["PIPE", "BOX / RHS / SHS"], key="main_model_shape")
