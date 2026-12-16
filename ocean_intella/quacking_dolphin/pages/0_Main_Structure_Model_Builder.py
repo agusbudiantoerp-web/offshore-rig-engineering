@@ -184,16 +184,21 @@ if mode == "3D CAD manual drawing":
         if len(chosen_nodes) == 2:
             if st.button("Create element between selected nodes", type="primary", key="cad_create_element"):
                 try:
+                    new_members, new_id = connect_nodes(
+                        joints_now, members_now, chosen_nodes[0], chosen_nodes[1], profile
+                    )
+                    # Give each CAD-created member its own immutable profile record.
+                    # A later element creation must not silently change earlier members.
+                    profile_id = f"CAD_PROFILE_{new_id}"
+                    model_row = {"profile_id": profile_id, "section_shape": profile["section_shape"],
+                        "outer_diameter_m": profile.get("outer_diameter_m"), "section_width_m": profile.get("section_width_m"),
+                        "section_depth_m": profile.get("section_depth_m"), "wall_thickness_m": profile["wall_thickness_m"],
+                        "material_grade": material, **MATERIALS.get(material, {})}
                     catalog = st.session_state["main_structure_profiles"].copy()
-                    model_row = {"profile_id":"MODEL_DEFAULT", "section_shape":profile["section_shape"],
-                        "outer_diameter_m":profile.get("outer_diameter_m"), "section_width_m":profile.get("section_width_m"),
-                        "section_depth_m":profile.get("section_depth_m"), "wall_thickness_m":profile["wall_thickness_m"],
-                        "material_grade":material, **MATERIALS.get(material, {})}
-                    catalog = catalog[catalog["profile_id"].astype(str) != "MODEL_DEFAULT"]
+                    catalog = catalog[catalog["profile_id"].astype(str) != profile_id]
                     catalog = pd.concat([catalog, pd.DataFrame([model_row])], ignore_index=True)
                     st.session_state["main_structure_profiles"] = catalog
-                    new_members, new_id = connect_nodes(joints_now, members_now, chosen_nodes[0], chosen_nodes[1], profile)
-                    new_members[-1]["profile_id"] = "MODEL_DEFAULT"
+                    new_members[-1]["profile_id"] = profile_id
                     new_members[-1]["material_grade"] = material
                     st.session_state["main_structure_members"] = pd.DataFrame(new_members)
                     st.session_state["main_structure_model_source"] = "MANUAL 3D CAD"
