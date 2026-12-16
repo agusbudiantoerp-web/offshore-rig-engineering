@@ -66,30 +66,32 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
                 cls.process.kill()
                 cls.process.wait(timeout=5)
 
-    def _cad_plot_frame(self):
-        deadline = time.time() + 30
+    def _plotly_component_frame(self):
+        deadline = time.time() + 45
         while time.time() < deadline:
-            try:
-                if self.page.main_frame.locator(".js-plotly-plot").count():
-                    return self.page.main_frame
-            except Exception:
-                pass
+            for frame in self.page.frames:
+                if frame == self.page.main_frame:
+                    continue
+                try:
+                    if frame.locator(".js-plotly-plot").count():
+                        return frame
+                except Exception:
+                    continue
             time.sleep(0.25)
-        self.fail("No native Streamlit Plotly CAD chart was rendered.")
+        self.fail("No Plotly graph found inside the local CAD component iframe.")
 
-    def _emit_plotly_selection(self, curve_number, point_number, x, y, z):
-        frame = self._cad_plot_frame()
+    def _emit_plotly_click(self, curve_number, point_number, x, y, z):
+        frame = self._plotly_component_frame()
         result = frame.evaluate(
             """({curveNumber, pointNumber, x, y, z}) => {
-                const charts = document.querySelectorAll('.js-plotly-plot');
-                const gd = charts[0];
+                const gd = document.querySelector('.js-plotly-plot');
                 if (!gd || typeof gd.emit !== 'function') {
-                    return {ok:false, reason:'Native Plotly selection event emitter unavailable'};
+                    return {ok:false, reason:'CAD Plotly click event emitter unavailable'};
                 }
-                gd.emit('plotly_selected', {points:[{
+                gd.emit('plotly_click', {points:[{
                     curveNumber, pointNumber, pointIndex:pointNumber, x, y, z
                 }]});
-                return {ok:true, chartCount:charts.length};
+                return {ok:true};
             }""",
             {
                 "curveNumber": curve_number, "pointNumber": point_number,
@@ -97,11 +99,10 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
             },
         )
         self.assertTrue(result["ok"], result.get("reason"))
-        self.assertGreaterEqual(result["chartCount"], 1)
 
     def test_place_two_nodes_connect_element_and_publish(self):
         # Default CAD tool is Place node; the first snap point is (0,0,0).
-        self._emit_plotly_selection(0, 0, 0.0, 0.0, 0.0)
+        self._emit_plotly_click(0, 0, 0.0, 0.0, 0.0)
         self.page.get_by_text("CAD state: 1 nodes · 0 elements", exact=True).wait_for(timeout=30000)
 
         # With the default 2 m snap spacing, snap point #1 is (0,0,2).
