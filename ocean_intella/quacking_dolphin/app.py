@@ -1,53 +1,155 @@
-"""Integrated Ocean Intella workspace for offshore and onshore engineering."""
+"""Ocean Intella — marine engineering workspace with grouped navigation."""
+from __future__ import annotations
+
 import streamlit as st
 
-st.set_page_config(page_title="Ocean Intella | Engineering Workbench", page_icon="🌊", layout="wide", initial_sidebar_state="expanded")
-st.title("🌊 Ocean Intella — Integrated Engineering Workbench")
-st.caption("Offshore RIG Engineering Workbench · ONE PLATFORM · THREE ENGINEERING DOMAINS · SHARED PROJECT GOVERNANCE")
-st.info("Development and research workspace. Demonstration models and preliminary calculations are not design approval or operational authorization. All engineering outputs require independent qualified review.")
-st.markdown("Ocean Intella connects offshore structural engineering, offshore installation engineering and onshore structural engineering through shared project setup, traceable inputs and reporting. Calculation engines remain domain-specific and are integrated progressively; opening this hub does not execute a solver.")
+st.set_page_config(
+    page_title="Ocean Intella | Engineering Workbench",
+    page_icon="🌊",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
 
-offshore_structural, offshore_installation, onshore = st.columns(3, gap="large")
-with offshore_structural:
-    st.subheader("🏗️ A. Offshore Structural Engineering")
-    st.write("Jacket and offshore frame geometry, member assignments, connections, FEM response and validation.")
-    pages = [
-        ("pages/0_Main_Structure_Model_Builder.py", "Manual CAD & Structure Templates", "🏗️"),
-        ("pages/4_Geometry_Builder.py", "Geometry Register", "📐"),
-        ("pages/6_Connection_Detail_And_Joint_Design.py", "Member, Joint & Connection Design", "🔩"),
-        ("pages/7_FEM_Structural_Analysis_Foundation.py", "FEM Structural Analysis", "🧮"),
-        ("pages/8_FEM_Load_Cases_And_Structural_Response.py", "Loads & Structural Response", "🌊"),
-        ("pages/9_FEM_Validation_And_Design_Checks.py", "Validation & Design Checks", "🧪"),
-        ("pages/1_Offshore_Structural_Benchmarks.py", "Structural Benchmarks", "📊"),
-    ]
-    for path, label, icon in pages:
-        st.page_link(path, label=label, icon=icon, use_container_width=True)
+# Marine-blue design system. Kept in the entrypoint so every page shares it.
+st.markdown(
+    """
+    <style>
+    :root {
+        --ocean-900: #06283D;
+        --ocean-800: #0A3B59;
+        --ocean-700: #075477;
+        --ocean-500: #0786A8;
+        --ocean-300: #63C5D8;
+        --seafoam: #DDF3F5;
+        --canvas: #F3F8FB;
+        --ink: #102F43;
+    }
+    .stApp { background: var(--canvas); color: var(--ink); }
+    [data-testid="stHeader"] { background: rgba(243,248,251,.92); }
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #06283D 0%, #0A3B59 58%, #075477 100%);
+        border-right: 1px solid rgba(99,197,216,.24);
+    }
+    [data-testid="stSidebar"] * { color: #EAF7FB; }
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
+        color: #BBDCE7;
+    }
+    [data-testid="stSidebarNav"] { padding-top: .45rem; }
+    [data-testid="stSidebarNav"] a {
+        border-radius: 9px;
+        margin: 2px 8px;
+        padding: .42rem .65rem;
+        transition: background .15s ease, transform .15s ease;
+    }
+    [data-testid="stSidebarNav"] a:hover {
+        background: rgba(99,197,216,.16);
+        transform: translateX(2px);
+    }
+    [data-testid="stSidebarNav"] a[aria-current="page"] {
+        background: linear-gradient(90deg, rgba(7,134,168,.48), rgba(99,197,216,.16));
+        border-left: 3px solid #63C5D8;
+        font-weight: 700;
+    }
+    [data-testid="stSidebarNav"] span {
+        color: #D8EEF4;
+        font-size: .88rem;
+    }
+    [data-testid="stSidebar"] hr { border-color: rgba(189,226,237,.22); }
+    h1, h2, h3 { color: #0A3B59; letter-spacing: -.025em; }
+    [data-testid="stMetric"] {
+        background: #FFFFFF;
+        border: 1px solid #D6E7EE;
+        border-radius: 12px;
+        padding: 14px 16px;
+        box-shadow: 0 2px 8px rgba(6,40,61,.035);
+    }
+    [data-testid="stMetricLabel"] { color: #42677A; }
+    div.stButton > button[kind="primary"],
+    div.stFormSubmitButton > button[kind="primary"] {
+        background: #087F9F;
+        border-color: #087F9F;
+        color: white;
+        border-radius: 9px;
+    }
+    div.stButton > button[kind="primary"]:hover,
+    div.stFormSubmitButton > button[kind="primary"]:hover {
+        background: #066783;
+        border-color: #066783;
+    }
+    [data-testid="stAlert"] { border-radius: 10px; }
+    [data-testid="stTabs"] button[aria-selected="true"] {
+        color: #087F9F;
+        border-bottom-color: #087F9F;
+    }
+    .ocean-brand {
+        padding: 16px 12px 12px;
+        margin: 0 0 10px;
+        border-bottom: 1px solid rgba(189,226,237,.22);
+    }
+    .ocean-brand .brand-name {
+        color: #FFFFFF;
+        font-size: 1.12rem;
+        font-weight: 800;
+        letter-spacing: .04em;
+    }
+    .ocean-brand .brand-sub {
+        color: #A9D5E2;
+        font-size: .68rem;
+        letter-spacing: .13em;
+        text-transform: uppercase;
+        margin-top: 3px;
+    }
+    .ocean-footer {
+        color: #A9D5E2;
+        font-size: .68rem;
+        line-height: 1.55;
+        padding: 10px 12px 4px;
+        border-top: 1px solid rgba(189,226,237,.22);
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
-with offshore_installation:
-    st.subheader("⚓ B. Offshore Installation Engineering")
-    st.write("Preserved installation calculation engines, exposed through controlled workflows as each integration is audited.")
-    st.page_link("pages/12_Robotic_Pipelay_And_Optimization.py", label="Robotic S-lay/J-lay & Pipelay Optimization", icon="🤖", use_container_width=True)
-    st.page_link("pages/2_Quacking_Dolphin_Pipelay_Assistant.py", label="Static Pipelay Assistant", icon="🐬", use_container_width=True)
-    st.page_link("pages/5_Pipe_Properties_And_Stinger_Geometry.py", label="Pipe Properties & Stinger Geometry", icon="🧰", use_container_width=True)
-    st.page_link("pages/10_Offshore_Installation_Engineering_Hub.py", label="Installation Engine Registry", icon="🗂️", use_container_width=True)
-    st.markdown("**Engine families:** Robotic S-lay/J-lay · Pipelay optimization · Riser · Umbilical · Davit/single/tandem lifting · OTEC · PDE · Initiation/abandonment/recovery.")
-    st.caption("Legacy assets are preserved. Notebooks not yet integrated are not represented as validated interactive modules.")
+st.sidebar.markdown(
+    """
+    <div class="ocean-brand">
+      <div class="brand-name">🌊 OCEAN INTELLA</div>
+      <div class="brand-sub">Marine Engineering Workspace</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
-with onshore:
-    st.subheader("🏭 C. Onshore Structural Engineering")
-    st.write("Pipe rack project scoping and shared structural modelling, loading, connection and FEM workflows.")
-    st.page_link("pages/11_Onshore_Pipe_Rack_Engineering.py", label="Onshore Pipe Rack Engineering", icon="🏭", use_container_width=True)
-    st.markdown("**Workflow:** rack grid & elevations · columns/beams/bracing · member profiles/materials · pipe-support reactions · wind/seismic/operating/hydrotest loads · FEM review.")
-    st.caption("Pipe flexibility/stress and piping-code checks are not provided by the current frame FEM.")
+pages = {
+    "WORKSPACE": [
+        st.Page("pages/00_Workspace_Overview.py", title="Workspace Overview", icon="🏠", default=True),
+        st.Page("pages/3_Project_Setup.py", title="Project Setup & Design Basis", icon="📁"),
+    ],
+    "OFFSHORE STRUCTURAL": [
+        st.Page("pages/0_Main_Structure_Model_Builder.py", title="Structure Model Builder", icon="🏗️"),
+        st.Page("pages/4_Geometry_Builder.py", title="Geometry Register", icon="📐"),
+        st.Page("pages/6_Connection_Detail_And_Joint_Design.py", title="Members & Connections", icon="🔩"),
+        st.Page("pages/7_FEM_Structural_Analysis_Foundation.py", title="FEM Analysis", icon="🧮"),
+        st.Page("pages/8_FEM_Load_Cases_And_Structural_Response.py", title="Load Cases & Response", icon="🌊"),
+        st.Page("pages/9_FEM_Validation_And_Design_Checks.py", title="Validation & Design Checks", icon="🧪"),
+        st.Page("pages/1_Offshore_Structural_Benchmarks.py", title="Structural Benchmarks", icon="📊"),
+    ],
+    "OFFSHORE INSTALLATION": [
+        st.Page("pages/10_Offshore_Installation_Engineering_Hub.py", title="Installation Engine Registry", icon="⚓"),
+        st.Page("pages/2_Quacking_Dolphin_Pipelay_Assistant.py", title="Static Pipelay Assistant", icon="🐬"),
+        st.Page("pages/5_Pipe_Properties_And_Stinger_Geometry.py", title="Pipe & Stinger Geometry", icon="🧰"),
+        st.Page("pages/12_Robotic_Pipelay_And_Optimization.py", title="Robotic S-lay & Optimization", icon="🤖"),
+    ],
+    "ONSHORE STRUCTURAL": [
+        st.Page("pages/11_Onshore_Pipe_Rack_Engineering.py", title="Onshore Pipe Rack", icon="🏭"),
+    ],
+}
 
-st.divider()
-st.subheader("Shared project management & reporting")
-metrics = st.columns(4)
-metrics[0].metric("Project setup", "Common")
-metrics[1].metric("Engineering domains", "3")
-metrics[2].metric("Calculation engines", "Domain-specific")
-metrics[3].metric("Design authorization", "Not provided")
-st.page_link("pages/3_Project_Setup.py", label="Open Project Setup · Shared Input Register", icon="📁", use_container_width=True)
-st.markdown("**Shared governance:** project metadata, design-basis references, input maturity, units and assumptions register, traceability, validation evidence, calculation exports and human review. Each solver retains its governing equations, boundary conditions and verification requirements.")
-st.warning("Do not treat nominal material values, demonstration geometry, assumed environmental conditions or preliminary screening ratios as approved project inputs. API RP 2A and AISC numerical code checks remain gated until applicable licensed clauses, implementation and independent verification are complete.")
-st.caption("Development branch: audit/engineering-hardening. Not merged into main. Streamlit Cloud deployment must be verified separately.")
+st.sidebar.markdown(
+    '<div class="ocean-footer">ENGINEERING WORKSPACE<br>READ-ONLY GOVERNANCE · HUMAN REVIEW REQUIRED<br>All calculations remain REVIEW REQUIRED.</div>',
+    unsafe_allow_html=True,
+)
+
+navigation = st.navigation(pages, position="sidebar", expanded=True)
+navigation.run()
