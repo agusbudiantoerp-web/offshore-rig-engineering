@@ -60,12 +60,13 @@ def recover_member_force_diagrams(model: dict, assembly: dict, response: dict,
         Vy=-end[0,1]-np.concatenate(([0.],np.cumsum((qy[1:]+qy[:-1])*0.5*np.diff(x))))
         Vz=-end[0,2]-np.concatenate(([0.],np.cumsum((qz[1:]+qz[:-1])*0.5*np.diff(x))))
         # Bending moment from the moment of distributed force about each cut.
-        Mz=-end[0,5]+end[0,1]*x
-        My=-end[0,4]-end[0,2]*x
+        Mz=np.zeros_like(x); My=np.zeros_like(x)
+        Mz[0]=-end[0,5]; My[0]=-end[0,4]
         for i in range(1,len(x)):
             dx=x[i]-x[i-1]
-            Mz[i]+=0.5*(qy[i-1]+qy[i])*dx*(x[i]-0.5*(x[i]+x[i-1]))
-            My[i]-=0.5*(qz[i-1]+qz[i])*dx*(x[i]-0.5*(x[i]+x[i-1]))
+            # Integrate section shear to recover bending moment at each station.
+            Mz[i]=Mz[i-1]-0.5*(Vy[i-1]+Vy[i])*dx
+            My[i]=My[i-1]+0.5*(Vz[i-1]+Vz[i])*dx
         # Torsion and axial force are constant/linear for the present load types.
         T=np.full_like(x,-end[0,3])
         profile=profiles.get(str(m.get("profile_id")),m)
