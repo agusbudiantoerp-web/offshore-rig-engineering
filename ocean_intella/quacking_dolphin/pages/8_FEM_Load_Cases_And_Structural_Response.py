@@ -1,183 +1,184 @@
-"""Stage 4 · FEM load cases, structural response and stress visualization."""
+"""Stage 4 · FEM load cases, member force recovery and advanced stress."""
 import json
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-
 from engineering_validation.geometry.fem_frame import assemble_global_stiffness
-from engineering_validation.geometry.fem_load_cases import (
-    build_load_case, solve_load_case, combine_load_cases, member_stress_envelope,
-)
+from engineering_validation.geometry.fem_load_cases import build_load_case, solve_load_case, combine_load_cases
+from engineering_validation.geometry.fem_advanced_stress import recover_member_force_diagrams, deform_member_coordinates
+from engineering_validation.geometry.fem_report_exports import export_fem_pdf, export_fem_xlsx, export_fem_docx
 
 st.set_page_config(page_title="FEM Load Cases & Structural Response", page_icon="🌊", layout="wide")
-st.title("Stage 4 · FEM Load Cases & Structural Response")
-st.caption("Canonical Stage 1–2 model · Linear static 3D frame · SI units")
-
+st.title("FEM Load Cases, Member Forces & Advanced Stress")
+st.caption("Canonical Stage 1–2 model · Linear elastic 3D Euler–Bernoulli frame · SI units")
 model=st.session_state.get("main_structure_model")
 if not isinstance(model,dict):
-    st.warning("Canonical model is not present in this session. Open Main Structure Model Builder, publish the assigned model, then return here.")
+    st.warning("Canonical model is not present. Publish the assigned model from Main Structure Model Builder first.")
     st.stop()
 joints=model.get("joints",[]); members=model.get("members",[]); profiles=model.get("profile_catalog",[])
 if not joints or not members or not profiles:
-    st.error("Canonical model is incomplete: joints, members and profiles are required.")
-    st.stop()
-
-st.info("All cases are applied to the same canonical joints and members. Load generation and linear superposition are preliminary; the page does not infer missing project inputs or select governing-code load factors.")
-c1,c2,c3=st.columns(3)
-c1.metric("Joints",len(joints)); c2.metric("Members",len(members)); c3.metric("Profiles",len(profiles))
-
+    st.error("Canonical model requires joints, members and profile catalog."); st.stop()
+st.info("One canonical model is used for all cases. Results are preliminary and remain REVIEW REQUIRED.")
+a,b,c=st.columns(3); a.metric("Joints",len(joints)); b.metric("Members",len(members)); c.metric("Profiles",len(profiles))
 signature=(tuple(str(j["joint_id"]) for j in joints),tuple(str(m["member_id"]) for m in members))
 suffix=str(abs(hash(signature)))
 st.subheader("1 · Support restraints")
-st.caption("Six zero-displacement restraints per joint. Define physical supports before solving; an unstable model will be rejected.")
-rcols=["joint_id","UX","UY","UZ","RX","RY","RZ"]
-if st.session_state.get("stage4_signature")!=signature:
-    st.session_state["stage4_restraints"]=pd.DataFrame([{"joint_id":j["joint_id"],**{k:False for k in rcols[1:]}} for j in joints])
-    st.session_state["stage4_signature"]=signature
-restraints_df=st.data_editor(st.session_state["stage4_restraints"],key="stage4_restraints_"+suffix,
-    disabled=["joint_id"],hide_index=True,use_container_width=True,
-    column_config={k:st.column_config.CheckboxColumn(k) for k in rcols[1:]})
-st.session_state["stage4_restraints"]=restraints_df
-restraints={str(row["joint_id"]):[bool(row[k]) for k in rcols[1:]] for row in restraints_df.to_dict("records")}
-
-st.subheader("2 · Define load cases")
-kind=st.selectbox("Load case type",["DEAD","LIVE","WIND","SEISMIC","WAVE_MORISON"],key="stage4_kind")
-case_id=st.text_input("Load case ID",value=kind+"_01",key="stage4_case_id")
-case={"case_id":case_id,"type":kind}
-if kind=="DEAD":
-    st.caption("Self-weight is generated from profile gross area × assigned material density × gravity. No buoyancy, marine growth, appurtenances or contents are inferred.")
-elif kind=="LIVE":
-    a,b,c=st.columns(3)
-    case["member_load_global_N_per_m"]=[a.number_input("Live qx (N/m)",value=0.0),b.number_input("Live qy (N/m)",value=0.0),c.number_input("Live qz (N/m)",value=-1000.0)]
+cols=["joint_id","UX","UY","UZ","RX","RY","RZ"]
+if st.session_state.get("s5_signature")!=signature:
+    st.session_state["s5_restraints"]=pd.DataFrame([{"joint_id":j["joint_id"],**{k:False for k in cols[1:]}} for j in joints])
+    st.session_state["s5_signature"]=signature
+rdf=st.data_editor(st.session_state["s5_restraints"],key="s5_restraints_"+suffix,disabled=["joint_id"],hide_index=True,use_container_width=True)
+st.session_state["s5_restraints"]=rdf
+restraints={str(r["joint_id"]):[bool(r[k]) for k in cols[1:]] for r in rdf.to_dict("records")}
+st.subheader("2 · Load case definition")
+kind=st.selectbox("Type",["DEAD","LIVE","WIND","SEISMIC","WAVE_MORISON"],key="s5_kind")
+cid=st.text_input("Load case ID",value=kind+"_01",key="s5_cid")
+case={"case_id":cid,"type":kind}
+if kind=="LIVE":
+    x,y,z=st.columns(3)
+    case["member_load_global_N_per_m"]=[x.number_input("qx N/m",value=0.),y.number_input("qy N/m",value=0.),z.number_input("qz N/m",value=-1000.)]
 elif kind=="WIND":
-    a,b,c,d=st.columns(4)
-    case["wind_speed_m_s"]=a.number_input("Wind speed (m/s)",min_value=0.0,value=30.0)
-    case["air_density_kg_m3"]=b.number_input("Air density (kg/m³)",min_value=0.1,value=1.225)
-    case["drag_coefficient"]=c.number_input("Wind Cd",min_value=0.0,value=1.2)
-    case["direction_global"]=[d.number_input("Wind direction X",value=1.0),st.number_input("Wind direction Y",value=0.0),st.number_input("Wind direction Z",value=0.0)]
+    x,y,z,w=st.columns(4)
+    case["wind_speed_m_s"]=x.number_input("Wind speed m/s",min_value=0.,value=30.)
+    case["air_density_kg_m3"]=y.number_input("Air density kg/m³",min_value=.1,value=1.225)
+    case["drag_coefficient"]=z.number_input("Cd",min_value=0.,value=1.2)
+    case["direction_global"]=[w.number_input("Wind X",value=1.),st.number_input("Wind Y",value=0.),st.number_input("Wind Z",value=0.)]
 elif kind=="SEISMIC":
-    a,b,c,d=st.columns(4)
-    case["ground_acceleration_m_s2"]=a.number_input("Ground acceleration (m/s²)",min_value=0.0,value=1.0)
-    case["direction_global"]=[b.number_input("Seismic X",value=1.0),c.number_input("Seismic Y",value=0.0),d.number_input("Seismic Z",value=0.0)]
-    st.caption("Equivalent-static inertial force from lumped member mass. Not a response-spectrum or time-history analysis.")
+    x,y,z,w=st.columns(4)
+    case["ground_acceleration_m_s2"]=x.number_input("Ground acceleration m/s²",min_value=0.,value=1.)
+    case["direction_global"]=[y.number_input("Seismic X",value=1.),z.number_input("Seismic Y",value=0.),w.number_input("Seismic Z",value=0.)]
+    st.caption("Equivalent-static lumped member mass only; not response spectrum or time history.")
+elif kind=="WAVE_MORISON":
+    x,y,z,w=st.columns(4)
+    case["water_depth_m"]=x.number_input("Water depth m",min_value=.1,value=60.)
+    case["wave_height_m"]=y.number_input("Regular wave H m",min_value=0.,value=8.)
+    case["wave_period_s"]=z.number_input("Wave period s",min_value=.1,value=12.)
+    case["still_water_level_m"]=w.number_input("SWL z m",value=0.)
+    x,y,z,w=st.columns(4)
+    case["water_density_kg_m3"]=x.number_input("Water density kg/m³",min_value=1.,value=1025.)
+    case["Cd"]=y.number_input("Morison Cd",min_value=0.,value=1.)
+    case["Cm"]=z.number_input("Morison Cm",min_value=0.,value=2.)
+    case["current_speed_m_s"]=w.number_input("Current speed m/s",min_value=0.,value=0.)
+    x,y,z=st.columns(3)
+    case["phase_rad"]=x.selectbox("Wave phase rad",[0.,1.57079632679,3.14159265359,4.71238898038])
+    case["direction_global"]=[y.number_input("Wave X",value=1.),z.number_input("Wave Y",value=0.),st.number_input("Wave Z",value=0.)]
+    st.caption("Regular Airy wave + Morison drag/inertia; simplified projected width. No irregular spectra, shielding, diffraction or slamming.")
 else:
-    a,b,c,d=st.columns(4)
-    case["water_depth_m"]=a.number_input("Water depth (m)",min_value=0.1,value=60.0)
-    case["wave_height_m"]=b.number_input("Regular wave H (m)",min_value=0.0,value=8.0)
-    case["wave_period_s"]=c.number_input("Wave period T (s)",min_value=0.1,value=12.0)
-    case["still_water_level_m"]=d.number_input("Still-water level z (m)",value=0.0)
-    a,b,c,d=st.columns(4)
-    case["water_density_kg_m3"]=a.number_input("Seawater density (kg/m³)",min_value=1.0,value=1025.0)
-    case["Cd"]=b.number_input("Morison Cd",min_value=0.0,value=1.0)
-    case["Cm"]=c.number_input("Morison Cm",min_value=0.0,value=2.0)
-    case["current_speed_m_s"]=d.number_input("Current speed (m/s)",min_value=0.0,value=0.0)
-    a,b,c,d=st.columns(4)
-    case["phase_rad"]=a.selectbox("Wave phase", [0.0,1.57079632679,3.14159265359,4.71238898038],format_func=lambda x:{0.0:"Crest (velocity peak)",1.57079632679:"Acceleration peak",3.14159265359:"Trough",4.71238898038:"Acceleration negative peak"}[x])
-    case["direction_global"]=[b.number_input("Wave direction X",value=1.0),c.number_input("Wave direction Y",value=0.0),d.number_input("Wave direction Z",value=0.0)]
-    st.caption("Regular linear Airy wave kinematics plus Morison drag/inertia, evaluated at submerged member integration points. Circular/box width projection is simplified; marine growth, shielding, diffraction, slamming and irregular spectra are excluded.")
-
-if "stage4_cases" not in st.session_state or st.session_state.get("stage4_cases_signature")!=signature:
-    st.session_state["stage4_cases"]=[]
-    st.session_state["stage4_cases_signature"]=signature
+    st.caption("Dead load uses gross section area × assigned density × gravity. No buoyancy, marine growth, appurtenances or contents are inferred.")
+if "s5_cases" not in st.session_state or st.session_state.get("s5_case_signature")!=signature:
+    st.session_state["s5_cases"]=[]; st.session_state["s5_case_signature"]=signature
 if st.button("Add / replace load case"):
     try:
-        if not case_id.strip(): raise ValueError("Load case ID cannot be blank.")
-        normalized=build_load_case(model,assemble_global_stiffness({"joints":joints,"members":members,"profile_catalog":profiles}),case)
-        existing=[x for x in st.session_state["stage4_cases"] if x["case_id"]!=case_id]
-        existing.append({"definition":case,"preview":normalized})
-        st.session_state["stage4_cases"]=existing
-        st.success(f"Load case {case_id} added. It will be solved after restraints are confirmed.")
-    except Exception as exc:
-        st.error(f"Load case not added: {exc}")
-
-cases=st.session_state.get("stage4_cases",[])
-if cases:
-    st.dataframe(pd.DataFrame([{"case_id":x["definition"]["case_id"],"type":x["definition"]["type"],
-        "member_loads":len(x["preview"]["element_loads_local"]),"nodal_loads":len(x["preview"]["nodal_loads"]),
-        "status":x["preview"]["engineering_status"]} for x in cases]),use_container_width=True,hide_index=True)
-    if st.button("Remove all load cases"):
-        st.session_state["stage4_cases"]=[]
-        st.session_state.pop("stage4_results",None)
-        st.rerun()
-
-st.subheader("3 · Solve load cases")
+        if not cid.strip(): raise ValueError("Load case ID cannot be blank.")
+        ass=assemble_global_stiffness(model); normalized=build_load_case(model,ass,case)
+        st.session_state["s5_cases"]=[q for q in st.session_state["s5_cases"] if q["case_id"]!=cid]+[case]
+        st.success("Load case added.")
+    except Exception as exc: st.error(str(exc))
+cases=st.session_state["s5_cases"]
+if cases: st.dataframe(pd.DataFrame(cases),use_container_width=True)
 if st.button("Assemble FEM and solve all load cases",type="primary",disabled=not cases):
     try:
-        assembly=assemble_global_stiffness({"joints":joints,"members":members,"profile_catalog":profiles})
-        results=[]
-        for item in cases:
-            load=build_load_case(model,assembly,item["definition"])
-            results.append(solve_load_case(assembly,load,restraints))
-        st.session_state["stage4_results"]=results
-        st.session_state["stage4_assembly"]=assembly
-        st.session_state["stage4_model_signature"]=signature
-        st.success(f"{len(results)} load case(s) solved.")
+        ass=assemble_global_stiffness(model); solved=[]
+        for lc in cases:
+            load=build_load_case(model,ass,lc)
+            solved.append({"result":solve_load_case(ass,load,restraints),"load":load})
+        st.session_state["s5_solved"]=solved; st.session_state["s5_assembly"]=ass; st.session_state["s5_signature_solved"]=signature
+        st.success("Load cases solved.")
     except Exception as exc:
-        st.session_state.pop("stage4_results",None)
-        st.error(f"Analysis not completed: {exc}")
-
-results=st.session_state.get("stage4_results",[])
-assembly=st.session_state.get("stage4_assembly")
-if results and assembly and st.session_state.get("stage4_model_signature")==signature:
-    st.divider()
-    st.subheader("4 · Structural response")
+        st.session_state.pop("s5_solved",None); st.error("Analysis failed: "+str(exc))
+solved=st.session_state.get("s5_solved",[])
+ass=st.session_state.get("s5_assembly")
+if solved and ass is not None and st.session_state.get("s5_signature_solved")==signature:
+    results=[x["result"] for x in solved]; loads=[x["load"] for x in solved]
+    diagrams={}; stresses={}
+    for r,l in zip(results,loads):
+        diagrams[str(r["case_id"])]=recover_member_force_diagrams(model,ass,r,l)
+        stresses[str(r["case_id"])]=diagrams[str(r["case_id"])]
     summary=[]
-    for res in results:
-        stresses=member_stress_envelope(model,assembly,res)
-        summary.append({"case_id":res["case_id"],"max_displacement_m":max(float(np.linalg.norm(v[:3])) for v in res["joint_displacements"].values()),
-            "max_member_stress_MPa":max((x["stress_MPa"] for x in stresses),default=0.0),
-            "free_equilibrium_residual":res["free_equilibrium_residual_ratio"]})
-    st.dataframe(pd.DataFrame(summary),use_container_width=True,hide_index=True)
-    labels=[r["case_id"] for r in results]
-    selected=st.selectbox("Response case for detailed output",labels,key="stage4_selected_case")
-    chosen=next(r for r in results if r["case_id"]==selected)
-    stress=member_stress_envelope(model,assembly,chosen)
-    st.markdown("**Member end actions (local axes)**")
-    action_rows=[]
-    for row in chosen["member_responses"]:
-        vals=np.asarray(row["end_actions_local_N_Nm"]).reshape(2,6)
-        action_rows.append({"member_id":row["member_id"],"N_start_N":vals[0,0],"Vy_start_N":vals[0,1],"Vz_start_N":vals[0,2],
-            "T_start_Nm":vals[0,3],"My_start_Nm":vals[0,4],"Mz_start_Nm":vals[0,5],
-            "N_end_N":vals[1,0],"Vy_end_N":vals[1,1],"Vz_end_N":vals[1,2],
-            "T_end_Nm":vals[1,3],"My_end_Nm":vals[1,4],"Mz_end_Nm":vals[1,5]})
-    st.dataframe(pd.DataFrame(action_rows),use_container_width=True,hide_index=True)
-    st.markdown("**End-section elastic axial + biaxial bending stress check**")
-    st.dataframe(pd.DataFrame(stress),use_container_width=True,hide_index=True)
-    st.markdown("**3D member stress visualization**")
+    for r in results:
+        ds=diagrams[str(r["case_id"])]
+        summary.append({"case_id":r["case_id"],"max_displacement_m":max(np.linalg.norm(v[:3]) for v in r["joint_displacements"].values()),
+            "max_von_mises_estimate_MPa":max((max(d["max_von_mises_Pa"])/1e6 for d in ds),default=0.),
+            "free_equilibrium_residual":r["free_equilibrium_residual_ratio"]})
+    st.subheader("3 · Structural response summary")
+    st.dataframe(pd.DataFrame(summary),use_container_width=True)
+    labels=[str(r["case_id"]) for r in results]
+    selected=st.selectbox("Detailed response",labels)
+    chosen=next(r for r in results if str(r["case_id"])==selected)
+    ds=diagrams[selected]
+    mid=st.selectbox("Member force / stress diagram",[d["member_id"] for d in ds])
+    d=next(x for x in ds if x["member_id"]==mid)
+    force=go.Figure()
+    for key,label in [("N_N","N"),("Vy_N","Vy"),("Vz_N","Vz"),("T_Nm","T"),("My_Nm","My"),("Mz_Nm","Mz")]:
+        force.add_trace(go.Scatter(x=d["x_m"],y=d[key],mode="lines",name=label))
+    force.update_layout(height=420,xaxis_title="Position along member (m)",yaxis_title="Local resultant (N / Nm)",hovermode="x unified")
+    st.subheader("4 · Spanwise member force diagrams"); st.plotly_chart(force,use_container_width=True)
+    stressfig=go.Figure()
+    for key,label in [("max_abs_normal_stress_Pa","Max normal MPa"),("estimated_max_shear_stress_Pa","Estimated shear MPa"),("max_von_mises_Pa","Estimated von Mises MPa")]:
+        stressfig.add_trace(go.Scatter(x=d["x_m"],y=np.asarray(d[key])/1e6,mode="lines",name=label))
+    stressfig.update_layout(height=400,xaxis_title="Position along member (m)",yaxis_title="Stress MPa",hovermode="x unified")
+    st.subheader("5 · Advanced beam-section stress"); st.plotly_chart(stressfig,use_container_width=True)
+    st.caption("Von Mises estimate combines extreme-fibre axial+bending normal stress with approximate web shear and torsional shear. This is not a shell/solid FE stress field or code resistance check.")
+    scale=st.slider("Displacement scale factor",0.,100.,10.,.5)
     node={str(j["joint_id"]):j for j in joints}
-    stress_map={x["member_id"]:x["stress_MPa"] for x in stress}
-    fig=go.Figure()
+    coords=deform_member_coordinates(model,chosen,scale)
+    stress3d=go.Figure()
     for m in members:
-        a=node[str(m["start_joint"])]; b=node[str(m["end_joint"])]
-        val=stress_map[str(m["member_id"])]
-        fig.add_trace(go.Scatter3d(x=[a["x_m"],b["x_m"]],y=[a["y_m"],b["y_m"]],z=[a["z_m"],b["z_m"]],
-            mode="lines",line={"width":8,"color":[val,val],"colorscale":"Turbo","cmin":0,
-            "cmax":max(1.0,max(stress_map.values(),default=1.0)),"showscale":False},
-            name=str(m["member_id"]),hovertemplate=f'{m["member_id"]}<br>Max |σ|: {val:.3f} MPa<extra></extra>'))
-    fig.update_layout(scene={"aspectmode":"data","xaxis_title":"X (m)","yaxis_title":"Y (m)","zaxis_title":"Z (m)"},
-        height=620,showlegend=False,margin={"l":0,"r":0,"t":20,"b":0})
-    st.plotly_chart(fig,use_container_width=True)
-    st.caption("Color indicates the maximum recovered end-section elastic axial+bending stress per member. It is not a spanwise stress contour or shell/solid stress field; midspan maxima under distributed loads, shear stress and von Mises stress are not represented.")
-
-    st.subheader("5 · Linear load combination")
-    st.caption("Enter factors explicitly. This is algebraic superposition only; no governing-code combinations or dynamic combination rules are auto-selected.")
+        member_id=str(m["member_id"]); row=next(q for q in ds if q["member_id"]==member_id)
+        frac=np.asarray(row["x_over_L"]); p0=np.asarray(coords[member_id]["start"]); p1=np.asarray(coords[member_id]["end"])
+        xyz=p0[None,:]*(1-frac[:,None])+p1[None,:]*frac[:,None]
+        val=np.asarray(row["max_von_mises_Pa"])/1e6
+        stress3d.add_trace(go.Scatter3d(x=xyz[:,0],y=xyz[:,1],z=xyz[:,2],mode="lines+markers",
+            line={"width":9,"color":val,"colorscale":"Turbo","cmin":0,"cmax":max(1.,float(max(val))),"showscale":True,"colorbar":{"title":"VM MPa"}},
+            marker={"size":2,"color":val,"colorscale":"Turbo","cmin":0,"cmax":max(1.,float(max(val)))},name=member_id,
+            customdata=np.column_stack((frac,val)),hovertemplate=member_id+"<br>x/L=%{customdata[0]:.3f}<br>VM≈%{customdata[1]:.3f} MPa<extra></extra>"))
+    stress3d.update_layout(scene={"aspectmode":"data","xaxis_title":"X m","yaxis_title":"Y m","zaxis_title":"Z m"},height=620,showlegend=False)
+    st.subheader("6 · 3D stress contour and deformed shape"); st.plotly_chart(stress3d,use_container_width=True)
+    st.caption("Deformed nodal translations are linearly interpolated along members for display. This is not the exact cubic beam deflection curve.")
+    frames=[]
+    for factor in [0.,.25,.5,.75,1.]:
+        frame_data=[]
+        for m in members:
+            member_id=str(m["member_id"]); row=next(q for q in ds if q["member_id"]==member_id)
+            ja=node[str(m["start_joint"])]; jb=node[str(m["end_joint"])]
+            p0=np.array([ja["x_m"],ja["y_m"],ja["z_m"]]); p1=np.array([jb["x_m"],jb["y_m"],jb["z_m"]])
+            ua=np.asarray(chosen["joint_displacements"][str(m["start_joint"])][:3]); ub=np.asarray(chosen["joint_displacements"][str(m["end_joint"])][:3])
+            frac=np.asarray(row["x_over_L"])
+            xyz=(p0+factor*scale*ua)[None,:]*(1-frac[:,None])+(p1+factor*scale*ub)[None,:]*frac[:,None]
+            val=np.asarray(row["max_von_mises_Pa"])/1e6
+            frame_data.append(go.Scatter3d(x=xyz[:,0],y=xyz[:,1],z=xyz[:,2],mode="lines",
+                line={"width":9,"color":val,"colorscale":"Turbo","cmin":0,"cmax":max(1.,float(max(val)))}))
+        frames.append(go.Frame(data=frame_data,name=f"{factor:.2f}"))
+    anim=go.Figure(data=stress3d.data,frames=frames)
+    anim.update_layout(scene=stress3d.layout.scene,height=580,
+        updatemenus=[{"type":"buttons","buttons":[{"label":"Play","method":"animate","args":[None,{"frame":{"duration":450,"redraw":True},"fromcurrent":True}]},{"label":"Pause","method":"animate","args":[[None],{"mode":"immediate","frame":{"duration":0,"redraw":False}}]}]}],
+        sliders=[{"steps":[{"method":"animate","label":str(factor),"args":[[f"{factor:.2f}"],{"mode":"immediate","frame":{"duration":0,"redraw":True}}]} for factor in [0.,.25,.5,.75,1.]}])
+    st.subheader("7 · Deformation animation"); st.plotly_chart(anim,use_container_width=True)
+    st.subheader("8 · User-defined linear load combination")
     factor_df=pd.DataFrame([{"case_id":r["case_id"],"factor":1.0} for r in results])
-    factors_edit=st.data_editor(factor_df,key="stage4_factors_"+suffix,hide_index=True,use_container_width=True,disabled=["case_id"])
+    edited=st.data_editor(factor_df,key="s5_factors_"+suffix,disabled=["case_id"],hide_index=True)
     combo_id=st.text_input("Combination ID",value="USER_COMB_01")
-    if st.button("Calculate linear combination"):
+    if st.button("Calculate combination"):
         try:
-            factor_map={str(x["case_id"]):float(x["factor"]) for x in factors_edit.to_dict("records")}
-            combo=combine_load_cases(results,[factor_map[r["case_id"]] for r in results],combo_id)
-            st.session_state["stage4_combination"]=combo
-            st.success("Linear combination calculated.")
-        except Exception as exc: st.error(f"Combination failed: {exc}")
-    combo=st.session_state.get("stage4_combination")
+            fm={str(x["case_id"]):float(x["factor"]) for x in edited.to_dict("records")}
+            combo=combine_load_cases(results,[fm[str(r["case_id"])] for r in results],combo_id,loads)
+            st.session_state["s5_combo"]=combo
+        except Exception as exc: st.error(str(exc))
+    combo=st.session_state.get("s5_combo")
+    all_results=list(results); all_diagrams=dict(diagrams); all_stresses=dict(stresses)
     if combo:
-        combo_stress=member_stress_envelope(model,assembly,combo)
-        st.dataframe(pd.DataFrame(combo_stress),use_container_width=True,hide_index=True)
-        payload={"load_case_results":results,"combination":combo,"combination_stress":combo_stress,
-            "engineering_status":"REVIEW REQUIRED","model_schema":model.get("schema_version")}
-        st.download_button("Export FEM load cases and response JSON",json.dumps(payload,indent=2).encode(),
-            "fem_load_cases_response.json","application/json")
-    st.warning("ALL RESULTS: REVIEW REQUIRED. Load definitions, submerged geometry, material density, wave theory, restraints, member load paths and load factors require project-specific engineering validation and independent benchmark review.")
+        combo_diagrams=recover_member_force_diagrams(model,ass,combo,combo)
+        all_results.append(combo); all_diagrams[str(combo_id)]=combo_diagrams; all_stresses[str(combo_id)]=combo_diagrams
+        st.dataframe(pd.DataFrame([{"member_id":x["member_id"],"max_von_mises_estimate_MPa":max(x["max_von_mises_Pa"])/1e6} for x in combo_diagrams]),use_container_width=True)
+    st.subheader("9 · Calculation report exports")
+    try:
+        pdf=export_fem_pdf(model,all_results,all_diagrams,all_stresses,combo)
+        xlsx=export_fem_xlsx(model,all_results,all_diagrams,all_stresses,combo)
+        docx=export_fem_docx(model,all_results,all_diagrams,all_stresses,combo)
+        x,y,z=st.columns(3)
+        x.download_button("PDF report",pdf,"fem_structural_report.pdf","application/pdf",use_container_width=True)
+        y.download_button("Excel report",xlsx,"fem_structural_report.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",use_container_width=True)
+        z.download_button("Word report",docx,"fem_structural_report.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document",use_container_width=True)
+    except Exception as exc: st.error("Report generation failed: "+str(exc))
+    st.warning("REVIEW REQUIRED: member end releases and connection stiffness are not modelled; stress estimates use beam-section approximations. No code load factors, fatigue, buckling, P-Delta, irregular wave or response-spectrum checks are included.")
