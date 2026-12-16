@@ -30,6 +30,8 @@ class RoboticSLayAdapterTests(unittest.TestCase):
         changed = set(prepared["_ocean_intella_adapter"]["changed_cell_indexes"])
         self.assertIn(8, changed)
         self.assertIn(122, changed)
+        allowed = {4, 8, 9, 10, 12, 21, 22, 28, 29, 31, 34, 35, 37, 38, 122}
+        self.assertLessEqual(changed, allowed)
         self.assertFalse(prepared["_ocean_intella_adapter"]["governing_equation_cells_modified"])
         for index, original_cell in enumerate(original["cells"]):
             if index not in changed:
