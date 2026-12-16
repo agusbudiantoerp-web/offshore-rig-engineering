@@ -8,6 +8,15 @@ pydantic>=2.6,<3
 scipy>=1.11,<2
 plotly>=5.18,<7
 reportlab>=4.0,<5
+deap>=1.4,<2
+
+# Optional long-running original S-lay notebook execution.
+nbclient>=0.10,<1
+nbformat>=5.10,<6
+ipykernel>=6.29,<7
+numdifftools>=0.9.41
+matplotlib>=3.8
+tqdm>=4.66
 
 # Solid tubular joint geometry and Manifold Boolean kernel.
 trimesh>=4.4
@@ -15,4 +24,3 @@ manifold3d>=3.0
 
 # Graph topology support for Trimesh normal/winding repair.
 networkx>=3.0
-
