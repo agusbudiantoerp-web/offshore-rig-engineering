@@ -5,8 +5,9 @@ import pandas as pd
 import streamlit as st
 
 from engineering_validation.geometry.fem_validation import (
-    cantilever_uniform_load_benchmark, audit_global_equilibrium,
-    convergence_audit, dispatch_member_capacity,
+    cantilever_uniform_load_benchmark, portal_frame_independent_benchmark,
+    space_frame_3d_independent_benchmark, audit_global_equilibrium,
+    convergence_audit, run_automatic_refinement_study, dispatch_member_capacity,
 )
 
 st.set_page_config(page_title="FEM Validation & Design Checks", page_icon="🧪", layout="wide")
@@ -29,7 +30,24 @@ bench = st.session_state.get("s6_cantilever")
 if bench:
     st.json(bench)
     st.metric("Cantilever benchmark", "PASS" if bench["passed"] else "FAIL")
-st.markdown("**Portal frame and 3D frame benchmarks:** NOT YET VERIFIED. They are deliberately not marked passed until independent analytical reference solutions, load conventions and boundary conditions are encoded and tested.")
+x, y = st.columns(2)
+if x.button("Run independent portal-frame benchmark"):
+    try:
+        st.session_state["s6_portal"] = portal_frame_independent_benchmark()
+    except Exception as exc:
+        st.error(f"Portal benchmark failed: {exc}")
+if y.button("Run independent 3D space-frame benchmark"):
+    try:
+        st.session_state["s6_space3d"] = space_frame_3d_independent_benchmark()
+    except Exception as exc:
+        st.error(f"3D benchmark failed: {exc}")
+for key, label in (("s6_portal", "Portal-frame benchmark"), ("s6_space3d", "3D space-frame benchmark")):
+    value = st.session_state.get(key)
+    if value:
+        st.write(label)
+        st.json(value)
+        st.metric(label, "PASS" if value["passed"] else "FAIL",
+                  f"max relative error {value['max_relative_error']:.3e}")
 
 st.header("2 · Global force and moment equilibrium")
 solved = st.session_state.get("s5_solved", [])
@@ -50,22 +68,41 @@ if model and assembly and solved and len(solved) == len(cases):
 else:
     st.info("Solve the load cases first in FEM Load Cases & Structural Response. This page will audit those exact solved cases.")
 
-st.header("3 · Mesh and station-recovery convergence")
-st.caption("Enter results from independently re-meshed and re-solved models. Repeating the same result at multiple levels is not a convergence study.")
-levels = st.data_editor(pd.DataFrame([
-    {"level":"Coarse","max_displacement_m":0.0,"max_stress_pa":0.0},
-    {"level":"Medium","max_displacement_m":0.0,"max_stress_pa":0.0},
-    {"level":"Fine","max_displacement_m":0.0,"max_stress_pa":0.0},
-]), num_rows="dynamic", hide_index=True, key="s6_convergence")
-conv_tol = st.number_input("Maximum successive relative change", min_value=0.0001, max_value=0.5, value=0.02, format="%.4f")
-if st.button("Evaluate convergence"):
-    try:
-        result = convergence_audit(levels.to_dict("records"), tolerance=conv_tol)
-        st.session_state["s6_convergence_result"] = result
-    except Exception as exc:
-        st.error(str(exc))
-if st.session_state.get("s6_convergence_result"):
-    st.json(st.session_state["s6_convergence_result"])
+st.header("3 · Automatic mesh and station-recovery refinement")
+st.caption("The engine subdivides every member, rebuilds the global stiffness matrix, and re-solves every saved load case at each mesh level. Station recovery is then repeated at increasing station counts on the finest mesh.")
+if isinstance(model, dict):
+    saved_cases = st.session_state.get("s5_cases", [])
+    restraint_df = st.session_state.get("s5_restraints")
+    if saved_cases and restraint_df is not None:
+        restraint_rows = restraint_df.to_dict("records") if hasattr(restraint_df, "to_dict") else []
+        restraints = {str(row["joint_id"]): [bool(row[k]) for k in ("UX","UY","UZ","RX","RY","RZ")] for row in restraint_rows}
+        a, b, d = st.columns(3)
+        mesh_levels = a.multiselect("Subdivisions per original member", [1,2,4,8], default=[1,2,4])
+        station_levels = b.multiselect("Recovery stations per member", [11,21,41,81,161], default=[21,41,81])
+        conv_tol = d.number_input("Maximum relative change", min_value=0.0001, max_value=0.5, value=0.02, format="%.4f")
+        if st.button("Run automatic mesh + station study", type="primary", disabled=len(mesh_levels)<2 or len(station_levels)<2):
+            try:
+                result = run_automatic_refinement_study(model, saved_cases, restraints,
+                    subdivision_levels=tuple(sorted(mesh_levels)), station_levels=tuple(sorted(station_levels)),
+                    tolerance=conv_tol)
+                st.session_state["s6_auto_refinement"] = result
+            except Exception as exc:
+                st.error(f"Automatic refinement failed: {exc}")
+    else:
+        st.info("Save and solve at least one load case on the FEM Load Cases page, including support restraints, before running automatic refinement.")
+auto_ref = st.session_state.get("s6_auto_refinement")
+if auto_ref:
+    st.subheader("Mesh refinement results")
+    mesh_rows = [{"Mesh": x["level"], "Elements": x["element_count"],
+                  "Maximum displacement (m)": x["max_displacement_m"],
+                  "Maximum von Mises estimate (Pa)": x["max_stress_pa"]}
+                 for x in auto_ref["mesh_levels"]]
+    st.dataframe(pd.DataFrame(mesh_rows), use_container_width=True, hide_index=True)
+    st.write("Mesh convergence")
+    st.json(auto_ref["mesh_convergence"])
+    st.write("Station recovery convergence")
+    st.json(auto_ref["station_convergence"])
+    st.warning("A convergence PASS is numerical evidence only. It does not establish model adequacy, code compliance, or design approval.")
 
 st.header("4–5 · Member capacity, unity ratio, buckling and axial–bending interaction")
 if model and assembly:
@@ -111,9 +148,9 @@ audit_record = {
     "model_schema": model.get("schema_version") if isinstance(model, dict) else None,
     "solver_scope": "Linear elastic 3D Euler-Bernoulli frame",
     "benchmark_status": "CANTILEVER_ONLY" if bench else "NOT_RUN",
-    "portal_frame_benchmark": "NOT_IMPLEMENTED",
-    "3d_frame_independent_benchmark": "NOT_IMPLEMENTED",
-    "api_rp2a_numerical_capacity": "NOT_IMPLEMENTED",
+    "portal_frame_benchmark": "PASS" if st.session_state.get("s6_portal", {}).get("passed") else "NOT_RUN_OR_FAILED",
+    "3d_frame_independent_benchmark": "PASS" if st.session_state.get("s6_space3d", {}).get("passed") else "NOT_RUN_OR_FAILED",
+    "automatic_refinement": "COMPLETED" if auto_ref else "NOT_RUN",\n    "api_rp2a_numerical_capacity": "NOT_IMPLEMENTED",
     "aisc_360_numerical_capacity": "PRELIMINARY_SCREEN_ONLY",
     "engineering_status": "REVIEW REQUIRED",
 }
@@ -126,10 +163,10 @@ evidence = {
     "load_case_definitions": st.session_state.get("s5_cases", []),
     "solved_load_cases": st.session_state.get("s5_solved", []),
     "cantilever_analytical_benchmark": st.session_state.get("s6_cantilever"),
-    "convergence_evaluation": st.session_state.get("s6_convergence_result"),
+    "convergence_evaluation": st.session_state.get("s6_convergence_result"),\n    "automatic_mesh_and_station_refinement": st.session_state.get("s6_auto_refinement"),\n    "portal_frame_benchmark": st.session_state.get("s6_portal"),\n    "space_frame_3d_benchmark": st.session_state.get("s6_space3d"),
     "member_capacity_screen": st.session_state.get("s6_member_check"),
     "limitations": [
-        "Portal-frame and independent 3D-frame analytical benchmarks are not yet implemented.",
+        "Benchmark references validate the defined idealized frame cases only; they do not validate arbitrary project geometry or loads.",
         "API RP 2A numerical member resistance checks are not implemented.",
         "AISC output is a preliminary screen, not a complete AISC 360 compliance check.",
         "Linear elastic Euler-Bernoulli frame model; no P-Delta, geometric imperfections, fatigue, nonlinear buckling, or connection stiffness.",
