@@ -51,6 +51,29 @@ class FEMLoadCaseTests(unittest.TestCase):
         omega=2*np.pi/T
         self.assertAlmostEqual(9.80665*k*np.tanh(k*h),omega**2,places=9)
 
+    def test_wind_load_rejects_nonfinite_parameters(self):
+        for field, value in (("air_density_kg_m3", float("nan")),
+                             ("wind_speed_m_s", float("inf")),
+                             ("drag_coefficient", float("nan"))):
+            with self.subTest(field=field):
+                with self.assertRaisesRegex(ValueError, "finite"):
+                    build_load_case(self.model, self.assembly, {
+                        "case_id": "W_BAD", "type": "WIND", field: value,
+                    })
+
+    def test_wave_morison_rejects_nonfinite_parameters(self):
+        for field, value in (("water_density_kg_m3", float("nan")),
+                             ("Cd", float("inf")), ("Cm", float("nan")),
+                             ("current_speed_m_s", float("inf")),
+                             ("phase_rad", float("nan"))):
+            with self.subTest(field=field):
+                with self.assertRaisesRegex(ValueError, "finite"):
+                    build_load_case(self.model, self.assembly, {
+                        "case_id": "H_BAD", "type": "WAVE_MORISON",
+                        "water_depth_m": 10, "wave_height_m": 2,
+                        "wave_period_s": 8, field: value,
+                    })
+
     def test_dead_load_is_consistent_element_load_and_solves(self):
         case=build_load_case(self.model,self.assembly,{"case_id":"D1","type":"DEAD"})
         self.assertEqual(len(case["element_loads_local"]["M1"]),12)
