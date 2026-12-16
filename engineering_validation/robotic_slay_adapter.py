@@ -422,6 +422,7 @@ def run_v8a_sensitivity_study(
                 "runtime_s": result["execution_runtime_s"],
                 "state_shape": result["state_shape"],
                 "top_force_horizontal_peak_N": max(result["top_force_recovery_horizontal_N"]),
+                "top_force_metric_status": "PROVISIONAL_CONSTANT_DT_POSTPROCESSING",
                 "assessment_status": "REVIEW_REQUIRED",
                 "source_sha256": result["source_sha256"],
             })
@@ -430,4 +431,5 @@ def run_v8a_sensitivity_study(
         "cases": cases,
         "assessment_status": "REVIEW_REQUIRED",
         "note": "This study changes only mesh input and solve_ivp controls, not governing equations.",
+        "dynamic_top_force_warning": "Legacy top-force recovery uses constant dt with adaptive solve_ivp samples; do not use this metric as validated until independently corrected and reviewed.",
     }
