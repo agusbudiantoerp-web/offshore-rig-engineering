@@ -128,10 +128,15 @@ def resolve_design_basis(code: str, method: str, edition: str = "", jurisdiction
     if required_method and method != required_method:
         raise ValueError(f"{code} must be paired with the {required_method} design method.")
     registered = API_RP_2A_EDITION_REGISTER.get(code)
+    edition_warning = None
     if registered and edition.strip() and edition.strip() != registered["edition"]:
-        raise ValueError(f"{code} edition must match registered edition: {registered['edition']}.")
+        edition_warning = (
+            f"Selected edition {edition.strip()!r} differs from the registered reference "
+            f"{registered['edition']!r}; verify contract adoption and amendments."
+        )
     return {
         "standard": standard,
+        "edition_reference_warning": edition_warning,
         "method": method,
         "edition": edition.strip(),
         "jurisdiction": jurisdiction.strip(),
