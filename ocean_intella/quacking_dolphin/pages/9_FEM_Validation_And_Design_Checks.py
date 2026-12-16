@@ -9,11 +9,23 @@ from engineering_validation.geometry.fem_validation import (
     space_frame_3d_independent_benchmark, audit_global_equilibrium,
     convergence_audit, run_automatic_refinement_study, dispatch_member_capacity,
 )
+from engineering_validation.standards_registry import get_default_design_basis, SUPPORTING_STEEL_DESIGN_BASIS
 
 st.set_page_config(page_title="FEM Validation & Design Checks", page_icon="🧪", layout="wide")
 st.title("FEM Validation, Member Design Checks & Audit")
 st.caption("Stage 6 · Verification tools and preliminary screening · SI units")
-st.warning("REVIEW REQUIRED — this page does not issue design approval. AISC checks are preliminary screens only; API RP 2A numerical resistance checks are not implemented.")
+st.warning("REVIEW REQUIRED — this page does not issue design approval. API RP 2A numerical resistance checks are not implemented. The existing AISC screen is a legacy preliminary screen and is not verified against AISC 360-22.")
+selected_basis = get_default_design_basis()
+st.header("Project design basis")
+st.write("**Selected offshore basis:** API RP 2A-LRFD · 2nd Edition (2019)")
+st.write("**Supporting steel reference:** ANSI/AISC 360-22 (2022) · LRFD")
+st.caption("Provisional selection only. Confirm contract, client specifications, Indonesian authority requirements, project amendments and licensed standard text before design use.")
+st.json({
+    "offshore_basis": selected_basis,
+    "supporting_steel_reference": SUPPORTING_STEEL_DESIGN_BASIS,
+    "api_numerical_checks": "BLOCKED_NOT_IMPLEMENTED",
+    "engineering_status": "REVIEW REQUIRED",
+})
 model = st.session_state.get("main_structure_model")
 if not isinstance(model, dict):
     st.info("Publish the canonical model from Main Structure Model Builder before running project-specific audits.")
@@ -106,7 +118,10 @@ if auto_ref:
 
 st.header("4–5 · Member capacity, unity ratio, buckling and axial–bending interaction")
 if model and assembly:
-    standard = st.selectbox("Design basis", ["AISC 360", "API RP 2A-LRFD", "API RP 2A-WSD"])
+    standard = st.selectbox("Member screening basis", ["API RP 2A-LRFD", "AISC 360 (legacy preliminary screen only)", "API RP 2A-WSD"])
+    if standard == "AISC 360 (legacy preliminary screen only)":
+        standard = "AISC 360"
+    st.caption("API RP 2A-LRFD = 2nd Edition (2019). API RP 2A-WSD = 22nd Edition (2014), reaffirmed June 2025. AISC 360 reference = 2022; the current AISC screening equations are not validated to that edition.")
     members = model.get("members", [])
     profiles = {str(p.get("profile_id")): p for p in model.get("profile_catalog", [])}
     member_ids = [str(m.get("member_id")) for m in members]
@@ -151,8 +166,10 @@ audit_record = {
     "portal_frame_benchmark": "PASS" if st.session_state.get("s6_portal", {}).get("passed") else "NOT_RUN_OR_FAILED",
     "3d_frame_independent_benchmark": "PASS" if st.session_state.get("s6_space3d", {}).get("passed") else "NOT_RUN_OR_FAILED",
     "automatic_refinement": "COMPLETED" if auto_ref else "NOT_RUN",
+    "selected_offshore_design_basis": selected_basis,
+    "supporting_steel_reference": SUPPORTING_STEEL_DESIGN_BASIS,
     "api_rp2a_numerical_capacity": "NOT_IMPLEMENTED",
-    "aisc_360_numerical_capacity": "PRELIMINARY_SCREEN_ONLY",
+    "aisc_360_numerical_capacity": "LEGACY_PRELIMINARY_SCREEN_NOT_EDITION_VERIFIED",
     "engineering_status": "REVIEW REQUIRED",
 }
 st.json(audit_record)
@@ -169,10 +186,13 @@ evidence = {
     "portal_frame_benchmark": st.session_state.get("s6_portal"),
     "space_frame_3d_benchmark": st.session_state.get("s6_space3d"),
     "member_capacity_screen": st.session_state.get("s6_member_check"),
+    "selected_offshore_design_basis": selected_basis,
+    "supporting_steel_reference": SUPPORTING_STEEL_DESIGN_BASIS,
     "limitations": [
         "Benchmark references validate the defined idealized frame cases only; they do not validate arbitrary project geometry or loads.",
         "API RP 2A numerical member resistance checks are not implemented.",
-        "AISC output is a preliminary screen, not a complete AISC 360 compliance check.",
+        "AISC output is a legacy preliminary screen and is not verified against ANSI/AISC 360-22.",
+        "The selected API RP 2A-LRFD 2nd Edition (2019) basis is metadata only; numerical resistance checks remain blocked pending licensed clause verification.",
         "Linear elastic Euler-Bernoulli frame model; no P-Delta, geometric imperfections, fatigue, nonlinear buckling, or connection stiffness.",
     ],
     "engineering_status": "REVIEW REQUIRED",
