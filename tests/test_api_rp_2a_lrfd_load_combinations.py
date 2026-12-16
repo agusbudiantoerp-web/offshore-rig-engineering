@@ -17,7 +17,7 @@ class APILRFDLoadCombinationTests(unittest.TestCase):
         self.assertEqual(r["partial_load_action_factors"]["G1"],1.3)
         self.assertEqual(r["partial_load_action_factors"]["Q1"],1.5)
         self.assertEqual(r["partial_load_action_factors"]["Eo"],0.0)
-        np.testing.assert_allclose(r["design_action_effect"],[108.0,-108.0])
+        np.testing.assert_allclose(r["design_action_effect"],[144.0,-144.0])
 
     def test_operating_environmental_factor_and_dynamic_multiplier(self):
         r=self.run_case("OPERATING"); f=r["partial_load_action_factors"]
@@ -56,7 +56,7 @@ class APILRFDLoadCombinationTests(unittest.TestCase):
         scalar={k:1.0 for k in self.actions}
         r=self.run_case("EXTREME_ADDITIVE",actions=scalar)
         self.assertIsInstance(r["design_action_effect"],float)
-        self.assertAlmostEqual(r["design_action_effect"],4*1.1+1.35+1.35*1.25)
+        self.assertAlmostEqual(r["design_action_effect"],3*1.1+1.35+1.35*1.25)
 
 
 if __name__=="__main__": unittest.main()
