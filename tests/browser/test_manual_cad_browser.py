@@ -1,0 +1,126 @@
+"""Real Chromium browser smoke for the Streamlit 3D CAD click-event bridge.
+
+The test emits Plotly's browser click event inside the actual embedded component
+iframe, then verifies Streamlit receives it and updates the CAD model UI.
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+import unittest
+
+from playwright.sync_api import sync_playwright
+
+
+APP = "ocean_intella/quacking_dolphin/app.py"
+BASE = "http://127.0.0.1:8501"
+
+
+class ManualCadBrowserInteractionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.process = subprocess.Popen(
+            [
+                sys.executable, "-m", "streamlit", "run", APP,
+                "--server.headless", "true",
+                "--server.port", "8501",
+                "--browser.gatherUsageStats", "false",
+            ],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        )
+        deadline = time.time() + 120
+        while time.time() < deadline:
+            if cls.process.poll() is not None:
+                output = cls.process.stdout.read() if cls.process.stdout else ""
+                raise RuntimeError(f"Streamlit exited early:\n{output}")
+            try:
+                with urllib.request.urlopen(BASE + "/_stcore/health", timeout=2) as response:
+                    if response.status == 200:
+                        break
+            except (urllib.error.URLError, TimeoutError):
+                time.sleep(1)
+        else:
+            raise RuntimeError("Streamlit did not become healthy within 120 seconds.")
+
+        cls.playwright = sync_playwright().start()
+        cls.browser = cls.playwright.chromium.launch(headless=True)
+        cls.page = cls.browser.new_page(viewport={"width": 1600, "height": 1200})
+        cls.page.goto(BASE, wait_until="domcontentloaded", timeout=90000)
+        cls.page.get_by_text("3D CAD Workspace", exact=False).wait_for(timeout=90000)
+
+    @classmethod
+    def tearDownClass(cls):
+        if hasattr(cls, "browser"):
+            cls.browser.close()
+        if hasattr(cls, "playwright"):
+            cls.playwright.stop()
+        if hasattr(cls, "process"):
+            cls.process.terminate()
+            try:
+                cls.process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                cls.process.kill()
+                cls.process.wait(timeout=5)
+
+    def _plotly_component_frame(self):
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            for frame in self.page.frames:
+                try:
+                    if frame.locator(".js-plotly-plot").count():
+                        return frame
+                except Exception:
+                    continue
+            time.sleep(0.25)
+        self.fail("No Plotly graph found inside the Streamlit component iframe.")
+
+    def _emit_plotly_click(self, curve_number, point_number, x, y, z, customdata=None):
+        frame = self._plotly_component_frame()
+        result = frame.evaluate(
+            """({curveNumber, pointNumber, x, y, z, customdata}) => {
+                const gd = document.querySelector('.js-plotly-plot');
+                if (!gd || typeof gd.emit !== 'function') {
+                    return {ok:false, reason:'Plotly graph click event emitter unavailable'};
+                }
+                gd.emit('plotly_click', {points:[{
+                    curveNumber, pointNumber, x, y, z, customdata
+                }]});
+                return {ok:true};
+            }""",
+            {
+                "curveNumber": curve_number, "pointNumber": point_number,
+                "x": x, "y": y, "z": z, "customdata": customdata,
+            },
+        )
+        self.assertTrue(result["ok"], result.get("reason"))
+
+    def test_place_two_nodes_connect_element_and_publish(self):
+        # Default CAD tool is Place node; the first snap point is (0,0,0).
+        self._emit_plotly_click(0, 0, 0.0, 0.0, 0.0)
+        self.page.get_by_text("N_MAN_001", exact=False).wait_for(timeout=30000)
+
+        # With the default 2 m snap spacing, snap point #1 is (0,0,2).
+        self._emit_plotly_click(0, 1, 0.0, 0.0, 2.0)
+        self.page.get_by_text("N_MAN_002", exact=False).wait_for(timeout=30000)
+
+        self.page.get_by_role("radio", name="Connect elements").click()
+        self._emit_plotly_click(0, 0, 0.0, 0.0, 0.0, "N_MAN_001")
+        self.page.get_by_text("N_MAN_001 →", exact=False).wait_for(timeout=30000)
+        self._emit_plotly_click(0, 1, 0.0, 0.0, 2.0, "N_MAN_002")
+        self.page.get_by_role("button", name="Create element between selected nodes").click()
+        self.page.get_by_text("E_MAN_001", exact=False).wait_for(timeout=30000)
+
+        # The canonical publish control is enabled only after geometry and
+        # per-member assignment validation both pass.
+        publish = self.page.get_by_role("button", name="Publish assigned model to shared geometry register")
+        publish.wait_for(timeout=30000)
+        self.assertTrue(publish.is_enabled(), "CAD model did not pass publish preflight.")
+        publish.click()
+        self.page.get_by_text("Assigned model published", exact=False).wait_for(timeout=30000)
+
+
+if __name__ == "__main__":
+    unittest.main()
