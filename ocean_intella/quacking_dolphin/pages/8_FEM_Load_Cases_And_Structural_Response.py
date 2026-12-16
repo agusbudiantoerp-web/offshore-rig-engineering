@@ -142,7 +142,7 @@ if results and assembly and st.session_state.get("stage4_model_signature")==sign
             "N_end_N":vals[1,0],"Vy_end_N":vals[1,1],"Vz_end_N":vals[1,2],
             "T_end_Nm":vals[1,3],"My_end_Nm":vals[1,4],"Mz_end_Nm":vals[1,5]})
     st.dataframe(pd.DataFrame(action_rows),use_container_width=True,hide_index=True)
-    st.markdown("**Elastic axial + biaxial bending stress envelope**")
+    st.markdown("**End-section elastic axial + biaxial bending stress check**")
     st.dataframe(pd.DataFrame(stress),use_container_width=True,hide_index=True)
     st.markdown("**3D member stress visualization**")
     node={str(j["joint_id"]):j for j in joints}
@@ -158,7 +158,7 @@ if results and assembly and st.session_state.get("stage4_model_signature")==sign
     fig.update_layout(scene={"aspectmode":"data","xaxis_title":"X (m)","yaxis_title":"Y (m)","zaxis_title":"Z (m)"},
         height=620,showlegend=False,margin={"l":0,"r":0,"t":20,"b":0})
     st.plotly_chart(fig,use_container_width=True)
-    st.caption("Color indicates member maximum absolute elastic axial+bending stress; it is not a shell/solid stress contour and does not include shear or von Mises stress.")
+    st.caption("Color indicates the maximum recovered end-section elastic axial+bending stress per member. It is not a spanwise stress contour or shell/solid stress field; midspan maxima under distributed loads, shear stress and von Mises stress are not represented.")
 
     st.subheader("5 · Linear load combination")
     st.caption("Enter factors explicitly. This is algebraic superposition only; no governing-code combinations or dynamic combination rules are auto-selected.")
