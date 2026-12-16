@@ -74,11 +74,43 @@ _STANDARDS = (
 METHODS = ("LRFD", "ASD", "WSD", "LIMIT_STATE", "ALLOWABLE_STRESS", "WORKING_STRESS", "EUROCODE_PARTIAL_FACTORS", "PROJECT_SPECIFIC")
 
 
+
+# Provisional starter basis for this fixed-offshore-platform workbench.
+# Metadata only: numerical API clauses remain disabled pending licensed clause review.
+DEFAULT_OFFSHORE_DESIGN_BASIS = {
+    "standard_code": "API RP 2A-LRFD",
+    "method": "LRFD",
+    "edition": "2nd Edition (2019)",
+    "jurisdiction": "Project-defined; confirm Indonesian authority and client requirements",
+    "selection_reason": "Load-and-resistance-factor framework selected for the new fixed offshore platform design basis.",
+}
+SUPPORTING_STEEL_DESIGN_BASIS = {
+    "standard_code": "AISC 360",
+    "method": "LRFD",
+    "edition": "ANSI/AISC 360-22 (2022)",
+    "jurisdiction": "Supporting steel reference only; subject to project adoption",
+    "selection_reason": "Current AISC specification reference; existing app screening is not verified to this edition.",
+}
+API_RP_2A_EDITION_REGISTER = {
+    "API RP 2A-LRFD": {"method": "LRFD", "edition": "2nd Edition (2019)"},
+    "API RP 2A-WSD": {"method": "WSD", "edition": "22nd Edition (2014), reaffirmed June 2025"},
+}
+
 def list_standards(discipline: str | None = None) -> list[dict]:
     items = _STANDARDS
     if discipline and discipline != "ALL":
         items = tuple(item for item in items if item.discipline == discipline)
     return [asdict(item) for item in items]
+
+
+def get_default_design_basis() -> dict:
+    selected = dict(DEFAULT_OFFSHORE_DESIGN_BASIS)
+    resolved = resolve_design_basis(selected["standard_code"], selected["method"],
+                                     selected["edition"], selected["jurisdiction"])
+    return {**selected, **resolved,
+            "selection_status": "PROVISIONAL_PROJECT_STARTER_BASIS",
+            "numerical_code_checks_enabled": False,
+            "engineering_status": "REVIEW REQUIRED"}
 
 
 def get_standard(code: str) -> dict:
