@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
 from engineering_validation.geometry.main_structure_model import (
     build_manual_grid, build_template, to_legacy_geometry,
 )
-from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, delete_node
+from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, delete_node, build_canonical_handoff
 from engineering_validation.geometry.geometry_register import validate_geometry
 from engineering_validation.geometry.member_assignment import (
     MATERIALS, apply_member_assignments, default_profile_catalog, infer_local_y_reference, update_member_assignment,
@@ -475,22 +475,20 @@ if joints_df is not None and members_df is not None:
 
     if st.button("Publish assigned model to shared geometry register", type="primary",
                  disabled=not (geometry_valid and assignment_valid)):
-        st.session_state["geometry_joints"] = pd.DataFrame(legacy_joints)
-        st.session_state["geometry_members"] = pd.DataFrame(legacy_members)
-        st.session_state["geometry_validation_report"] = geometry_report
-        st.session_state["main_structure_model"] = {
-            "schema_version": "2.1", "model_source": st.session_state.get("main_structure_model_source"),
-            "joints": legacy_joints, "members": legacy_members,
-            "profile_catalog": profiles_df.to_dict("records"),
-            "geometry_validation": geometry_report, "assignment_validation": assignment_check,
-            "fem_handoff": {"node_identity": "joint_id", "member_connectivity": ["start_joint", "end_joint"],
-                "section_profile": "profile_id + section dimensions", "material": "material_grade + material_properties",
-                "local_axes": ["local_y_reference", "section_roll_deg"],
-                "end_connections": ["start_connection_type", "end_connection_type"],
-                "status": "INPUTS_ASSIGNED_NOT_SOLVED"},
-            "engineering_status": "REVIEW REQUIRED",
-        }
-        st.success("Assigned model published to shared Geometry Builder session and canonical FEM handoff record.")
+        try:
+            published_model = build_canonical_handoff(
+                joints_df.to_dict("records"),
+                members_df.to_dict("records"),
+                profiles_df.to_dict("records"),
+                st.session_state.get("main_structure_model_source", "USER MODEL"),
+            )
+            st.session_state["geometry_joints"] = pd.DataFrame(published_model["joints"])
+            st.session_state["geometry_members"] = pd.DataFrame(published_model["members"])
+            st.session_state["geometry_validation_report"] = published_model["geometry_validation"]
+            st.session_state["main_structure_model"] = published_model
+            st.success("Assigned model published to shared Geometry Builder session and canonical FEM handoff record.")
+        except ValueError as exc:
+            st.error(f"Model publication blocked: {exc}")
 
     payload = {
         "schema_version": "2.1", "record_type": "main_structure_model",
