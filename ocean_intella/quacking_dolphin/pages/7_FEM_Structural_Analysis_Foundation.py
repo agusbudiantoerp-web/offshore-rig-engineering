@@ -4,7 +4,6 @@ import streamlit as st
 
 from engineering_validation.geometry.fem_frame import assemble_global_stiffness, solve_displacements
 
-st.set_page_config(page_title="FEM Structural Analysis Foundation", page_icon="🏗️", layout="wide")
 st.title("Stage 3 · FEM Structural Analysis Foundation")
 st.caption("Linear elastic 3D frame · SI units · canonical model from Stage 1–2")
 
