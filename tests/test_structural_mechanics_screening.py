@@ -2,6 +2,8 @@ import unittest
 from engineering_validation.geometry.structural_mechanics_screening import (
     mechanics_member_screen, tubular_member_diagnostics,
     tubular_joint_geometry_diagnostics, API_RP_2A_CLAUSE_TRACEABILITY,
+    local_buckling_descriptors, tubular_joint_action_distribution,
+    combined_load_interaction_screen,
 )
 
 class StructuralMechanicsScreeningTests(unittest.TestCase):
@@ -47,6 +49,39 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
         self.assertGreaterEqual(len(API_RP_2A_CLAUSE_TRACEABILITY),8)
         self.assertTrue(all(row["clause_reference"] is None for row in API_RP_2A_CLAUSE_TRACEABILITY))
         self.assertTrue(all(row["status"]=="PENDING_LICENSED_CLAUSE_REVIEW" for row in API_RP_2A_CLAUSE_TRACEABILITY))
+
+    def test_local_buckling_outputs_descriptors_not_code_classification(self):
+        result=local_buckling_descriptors(self.profile)
+        self.assertAlmostEqual(result["D_over_t"],25.0)
+        self.assertGreater(result["ideal_long_cylinder_axial_elastic_buckling_stress_Pa"],0)
+        self.assertEqual(result["code_section_classification"],"NOT_IMPLEMENTED")
+        box=local_buckling_descriptors({"section_shape":"BOX","section_width_m":0.3,
+          "section_depth_m":0.4,"wall_thickness_m":0.01})
+        self.assertGreater(box["flat_width_over_t"],0)
+
+    def test_tubular_joint_action_distribution_reports_local_end_actions(self):
+        model={"joints":[{"joint_id":"C","x_m":0,"y_m":0,"z_m":0},
+          {"joint_id":"B1","x_m":1,"y_m":0,"z_m":0},
+          {"joint_id":"B2","x_m":0,"y_m":1,"z_m":0}],
+          "members":[{"member_id":"CH","start_joint":"C","end_joint":"B1"},
+            {"member_id":"BR1","start_joint":"C","end_joint":"B2"}]}
+        assembly={}
+        response={"member_responses":[
+          {"member_id":"CH","end_actions_local_N_Nm":[1,2,3,4,5,6,7,8,9,10,11,12]},
+          {"member_id":"BR1","end_actions_local_N_Nm":[13,14,15,16,17,18,19,20,21,22,23,24]}]}
+        result=tubular_joint_action_distribution(model,assembly,response,"C",["CH"])
+        self.assertEqual(result["candidate_topology"],"SINGLE_BRACE_TO_CHORD_CANDIDATE")
+        self.assertEqual(result["brace_member_count"],1)
+        self.assertEqual(result["connected_member_actions"][1]["local_end_actions_N_Nm"]["N"],13.0)
+
+    def test_combined_load_interaction_includes_pressure_and_shear(self):
+        result=combined_load_interaction_screen(self.profile,self.member["material_properties"],{
+          "axial_tension_N":1e5,"My_Nm":1e4,"Mz_Nm":5e3,"shear_N":2e4,
+          "torque_Nm":1e3,"internal_pressure_pa":1e6,"external_pressure_pa":2e5})
+        self.assertGreater(result["von_mises_estimate_Pa"],0)
+        self.assertGreater(result["hoop_normal_stress_Pa"],0)
+        self.assertEqual(result["engineering_status"],"REVIEW REQUIRED")
+        self.assertIn("NOT_CODE_CHECK",result["classification"])
 
     def test_invalid_geometry_and_actions_are_rejected(self):
         with self.assertRaises(ValueError):
