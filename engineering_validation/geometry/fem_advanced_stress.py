@@ -90,7 +90,7 @@ def recover_member_force_diagrams(model: dict, assembly: dict, response: dict,
             "My_Nm":My.tolist(),"Mz_Nm":Mz.tolist(),
             "normal_stress_corner_Pa":normal,"max_abs_normal_stress_Pa":[max(abs(v) for v in a) for a in normal],
             "estimated_max_shear_stress_Pa":shear,
-            "von_mises_corner_Pa":vm,"max_von_mises_Pa":[max(v) for v in a],
+            "von_mises_corner_Pa":vm,"max_von_mises_Pa":[max(v) for v in vm],
             "stress_method":"EB_BEAM_EXTREME_FIBRE_NORMAL_PLUS_APPROXIMATE_WEB_AND_TORSION_SHEAR",
             "engineering_status":"REVIEW REQUIRED"})
     return output
