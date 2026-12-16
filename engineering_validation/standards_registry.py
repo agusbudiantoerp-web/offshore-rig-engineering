@@ -93,7 +93,31 @@ SUPPORTING_STEEL_DESIGN_BASIS = {
 }
 API_RP_2A_EDITION_REGISTER = {
     "API RP 2A-LRFD": {"method": "LRFD", "edition": "2nd Edition (2019)"},
-    "API RP 2A-WSD": {"method": "WSD", "edition": "22nd Edition (2014), reaffirmed June 2025"},
+    "API RP 2A-WSD": {"method": "WSD", "edition": "22nd Edition (2014)"},
+}
+
+# Bibliographic status only. Public publisher/catalogue metadata confirms the
+# publication and reaffirmation; it does NOT substitute for the licensed text,
+# addenda/errata review, or clause-by-clause engineering verification.
+API_RP_2A_LRFD_DOCUMENT_CONTROL = {
+    "designation": "API RP 2A-LRFD:2019(R2024)",
+    "title": "Planning, Designing, and Constructing Fixed Offshore Platforms — Load and Resistance Factor Design",
+    "edition": "2nd Edition, August 2019",
+    "reaffirmed": "July 2024",
+    "publisher": "American Petroleum Institute",
+    "scope": "Fixed steel offshore structures including caissons, jackets, monotowers and towers",
+    "bibliographic_status": "PUBLIC_METADATA_VERIFIED",
+    "licensed_full_text_status": "NOT_PROVIDED_FOR_REVIEW",
+    "addenda_errata_review_status": "PENDING_LICENSED_DOCUMENT_REVIEW",
+    "clause_verification_status": "NOT_STARTED",
+    "numerical_implementation_status": "BLOCKED_NOT_IMPLEMENTED",
+    "numerical_code_checks_enabled": False,
+    "sources": [
+        "https://www.api.org/~/media/files/oil-and-natural-gas/exploration/offshore/improvements-to-offshore-safety-report.pdf",
+        "https://shop.standards.ie/en-ie/standards/api-rp-2a-lrfd-2019-r2024--97774_saig_api_api_3452663/",
+        "https://store.accuristech.com/products/preview/2079031",
+    ],
+    "engineering_status": "REVIEW REQUIRED",
 }
 
 def list_standards(discipline: str | None = None) -> list[dict]:
@@ -108,6 +132,7 @@ def get_default_design_basis() -> dict:
     resolved = resolve_design_basis(selected["standard_code"], selected["method"],
                                      selected["edition"], selected["jurisdiction"])
     return {**selected, **resolved,
+            "document_control": dict(API_RP_2A_LRFD_DOCUMENT_CONTROL),
             "selection_status": "PROVISIONAL_PROJECT_STARTER_BASIS",
             "numerical_code_checks_enabled": False,
             "engineering_status": "REVIEW REQUIRED"}
