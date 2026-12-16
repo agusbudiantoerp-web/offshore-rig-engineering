@@ -48,6 +48,14 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         cls.playwright = sync_playwright().start()
         cls.browser = cls.playwright.chromium.launch(headless=True)
         cls.page = cls.browser.new_page(viewport={"width": 1600, "height": 1200})
+        cls.browser_diagnostics = {"console": [], "page_errors": [], "failed_requests": []}
+        cls.page.on("console", lambda msg: cls.browser_diagnostics["console"].append(
+            {"type": msg.type, "text": msg.text}
+        ) if msg.type == "error" else None)
+        cls.page.on("pageerror", lambda error: cls.browser_diagnostics["page_errors"].append(str(error)))
+        cls.page.on("requestfailed", lambda request: cls.browser_diagnostics["failed_requests"].append(
+            {"url": request.url, "failure": request.failure}
+        ))
         cls.page.goto(BASE, wait_until="domcontentloaded", timeout=90000)
         cls.page.get_by_role("link", name="Open Main Structure Model Builder").click(timeout=90000)
         cls.page.get_by_text("3D CAD Workspace", exact=False).wait_for(timeout=90000)
@@ -81,10 +89,15 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
                     diagnostics.append({"url": frame.url, "graphs": count, **state})
                     if count and state["ready"] and state["mode"] == expected_mode:
                         return frame
-                except Exception:
-                    continue
+                except Exception as exc:
+                    diagnostics.append({"url": frame.url, "frame_error": str(exc)})
             time.sleep(0.25)
-        self.fail(f"CAD Plotly chart did not render mode {expected_mode!r}. Diagnostics: {diagnostics[-5:]}")
+        self.fail(
+            f"CAD Plotly chart did not render mode {expected_mode!r}. "
+            f"Frame diagnostics: {diagnostics[-10:]}; "
+            f"main page text: {self.page.locator('body').inner_text()[:1200]}; "
+            f"browser diagnostics: {self.browser_diagnostics}"
+        )
 
     def _emit_plotly_click(self, curve_number, point_number, x, y, z, mode):
         frame = self._plotly_component_frame(mode)
