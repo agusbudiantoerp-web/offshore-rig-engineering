@@ -26,7 +26,7 @@ def wave_number(period_s: float, depth_m: float, gravity: float=9.80665) -> floa
         kh=k*h
         tanh=math.tanh(kh)
         f=g*k*tanh-omega**2
-        df=g*(tanh+kh/(math.cosh(min(kh,350))**-2 if kh<350 else float("inf")))
+        df=g*(tanh+kh*(1.0/math.cosh(min(kh,350))**2 if kh<350 else 0.0))
         if not math.isfinite(df) or df<=0:
             break
         step=f/df
