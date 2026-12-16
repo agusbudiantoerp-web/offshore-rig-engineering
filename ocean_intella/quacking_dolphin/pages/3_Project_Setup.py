@@ -42,6 +42,18 @@ with st.form("project_setup_form"):
         )
         revision = st.text_input("Register revision", value="A")
 
+    st.subheader("2A. Offshore structural design classification")
+    api_design_basis = st.selectbox(
+        "Offshore structural design basis",
+        ["Not selected", "API RP 2A-LRFD (2nd Edition, 2019; reaffirmed 2024)", "Other / project-specific"],
+        help="API LRFD load-combination factors require an explicitly declared exposure level.",
+    )
+    exposure_level = st.selectbox(
+        "API RP 2A-LRFD exposure level",
+        ["Not confirmed", "L-1", "L-2", "L-3"],
+        help="The currently encoded Table 9.10-1 factors apply to L-1 only. L-2/L-3 are blocked pending applicable factors.",
+    )
+
     engineering_domains = st.multiselect(
         "Engineering domains included in this project",
         [
@@ -92,6 +104,8 @@ if submitted:
                 "engineering_domains": engineering_domains,
                 "phase": project_phase,
                 "revision": revision.strip(),
+                "offshore_structural_design_basis": api_design_basis,
+                "api_rp_2a_lrfd_exposure_level": exposure_level,
             },
             "design_basis_references": {
                 "design_basis": design_basis_ref.strip(),
@@ -105,6 +119,7 @@ if submitted:
                 "review_date": review_date.isoformat(),
                 "assumptions_and_open_items": limitations.strip(),
                 "engineering_approval_status": "NOT ESTABLISHED BY THIS REGISTER",
+                "api_exposure_level_confirmed": exposure_level in {"L-1", "L-2", "L-3"},
             },
             "created_or_updated_utc": datetime.now(timezone.utc).isoformat(),
             "limitations": [
