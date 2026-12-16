@@ -10,6 +10,7 @@ from engineering_validation.robotic_slay_adapter import (
     prepare_v8b_notebook,
     validate_slay_inputs,
     catenary_profile_reference,
+    nonuniform_time_acceleration,
 )
 from engineering_validation.pipelay_ga_project_adapter import (
     PipelayGAConfig,
@@ -31,7 +32,7 @@ class RoboticSLayAdapterTests(unittest.TestCase):
         changed = set(prepared["_ocean_intella_adapter"]["changed_cell_indexes"])
         self.assertIn(8, changed)
         self.assertIn(122, changed)
-        allowed = {4, 8, 9, 10, 12, 21, 22, 28, 29, 31, 34, 35, 37, 38, 122}
+        allowed = {4, 8, 9, 10, 12, 21, 22, 28, 29, 31, 34, 35, 37, 38, 122, 141, 142, 146, 147, 149}
         self.assertLessEqual(changed, allowed)
         self.assertFalse(prepared["_ocean_intella_adapter"]["governing_equation_cells_modified"])
         for index, original_cell in enumerate(original["cells"]):
@@ -42,6 +43,22 @@ class RoboticSLayAdapterTests(unittest.TestCase):
                 )
         self.assertIn("N = 8", "".join(prepared["cells"][8]["source"]))
         self.assertIn("max_step=0.1", "".join(prepared["cells"][122]["source"]))
+        self.assertIn("dt = np.diff(t_)", "".join(prepared["cells"][141]["source"]))
+        self.assertIn("dt[:, None, None]", "".join(prepared["cells"][142]["source"]))
+        self.assertIn("t_force_", "".join(prepared["cells"][146]["source"]))
+        self.assertIn("t_force_", "".join(prepared["cells"][149]["source"]))
+
+    def test_nonuniform_time_acceleration_uses_actual_sample_intervals(self):
+        import numpy as np
+        time_s = np.array([0.0, 0.1, 0.4, 1.0])
+        velocity = (2.0 * time_s + 3.0).reshape(-1, 1)
+        midpoint, acceleration = nonuniform_time_acceleration(time_s, velocity)
+        np.testing.assert_allclose(midpoint, [0.05, 0.25, 0.7])
+        np.testing.assert_allclose(acceleration[:, 0], [2.0, 2.0, 2.0])
+
+    def test_nonuniform_time_acceleration_rejects_nonmonotonic_solver_times(self):
+        with self.assertRaisesRegex(RoboticPipelayAdapterError, "strictly increasing"):
+            nonuniform_time_acceleration([0.0, 0.2, 0.1], [[0.0], [1.0], [2.0]])
 
     def test_v8b_stinger_execution_is_blocked_until_force_assembly_audit(self):
         with self.assertRaisesRegex(RoboticPipelayAdapterError, "tau_stinger"):
