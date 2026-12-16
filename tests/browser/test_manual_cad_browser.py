@@ -66,44 +66,42 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
                 cls.process.kill()
                 cls.process.wait(timeout=5)
 
-    def _plotly_component_frame(self):
+    def _cad_plot_frame(self):
         deadline = time.time() + 30
         while time.time() < deadline:
-            for frame in self.page.frames:
-                if frame == self.page.main_frame:
-                    continue
-                try:
-                    if frame.locator(".js-plotly-plot").count():
-                        return frame
-                except Exception:
-                    continue
+            try:
+                if self.page.main_frame.locator(".js-plotly-plot").count():
+                    return self.page.main_frame
+            except Exception:
+                pass
             time.sleep(0.25)
-        frame_urls = [frame.url for frame in self.page.frames]
-        self.fail(f"No Plotly graph found inside the Streamlit component iframe. Frames: {frame_urls}")
+        self.fail("No native Streamlit Plotly CAD chart was rendered.")
 
-    def _emit_plotly_click(self, curve_number, point_number, x, y, z, customdata=None):
-        frame = self._plotly_component_frame()
+    def _emit_plotly_selection(self, curve_number, point_number, x, y, z):
+        frame = self._cad_plot_frame()
         result = frame.evaluate(
-            """({curveNumber, pointNumber, x, y, z, customdata}) => {
-                const gd = document.querySelector('.js-plotly-plot');
+            """({curveNumber, pointNumber, x, y, z}) => {
+                const charts = document.querySelectorAll('.js-plotly-plot');
+                const gd = charts[0];
                 if (!gd || typeof gd.emit !== 'function') {
-                    return {ok:false, reason:'Plotly graph click event emitter unavailable'};
+                    return {ok:false, reason:'Native Plotly selection event emitter unavailable'};
                 }
-                gd.emit('plotly_click', {points:[{
-                    curveNumber, pointNumber, x, y, z, customdata
+                gd.emit('plotly_selected', {points:[{
+                    curveNumber, pointNumber, pointIndex:pointNumber, x, y, z
                 }]});
-                return {ok:true};
+                return {ok:true, chartCount:charts.length};
             }""",
             {
                 "curveNumber": curve_number, "pointNumber": point_number,
-                "x": x, "y": y, "z": z, "customdata": customdata,
+                "x": x, "y": y, "z": z,
             },
         )
         self.assertTrue(result["ok"], result.get("reason"))
+        self.assertGreaterEqual(result["chartCount"], 1)
 
     def test_place_two_nodes_connect_element_and_publish(self):
         # Default CAD tool is Place node; the first snap point is (0,0,0).
-        self._emit_plotly_click(0, 0, 0.0, 0.0, 0.0)
+        self._emit_plotly_selection(0, 0, 0.0, 0.0, 0.0)
         self.page.get_by_text("CAD state: 1 nodes · 0 elements", exact=True).wait_for(timeout=30000)
 
         # With the default 2 m snap spacing, snap point #1 is (0,0,2).
