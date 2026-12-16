@@ -1,7 +1,8 @@
 """Real Chromium browser smoke for local Streamlit 3D CAD click events.
 
-The test emits Plotly click events inside the local component iframe and verifies
-the Streamlit app updates the CAD model and publishes its canonical handoff.
+The test observes iframe creation/load/detach lifecycle, scrolls the CAD component
+into view (Streamlit may defer off-screen component loading), then emits Plotly
+click events and verifies canonical geometry publication.
 """
 from __future__ import annotations
 
@@ -48,13 +49,62 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         cls.playwright = sync_playwright().start()
         cls.browser = cls.playwright.chromium.launch(headless=True)
         cls.page = cls.browser.new_page(viewport={"width": 1600, "height": 1200})
-        cls.browser_diagnostics = {"console": [], "page_errors": [], "failed_requests": []}
+        cls.browser_diagnostics = {
+            "console": [], "page_errors": [], "failed_requests": [],
+            "frame_events": [], "iframe_lifecycle": [],
+        }
+        cls.page.add_init_script("""() => {
+            window.__cadIframeLifecycle = [];
+            const record = (kind, iframe) => {
+                const item = {
+                    kind, time: performance.now(),
+                    title: iframe?.title || "",
+                    src: iframe?.getAttribute("src") || "",
+                    connected: Boolean(iframe?.isConnected)
+                };
+                window.__cadIframeLifecycle.push(item);
+            };
+            const observe = () => {
+                if (!document.documentElement || window.__cadIframeObserver) return;
+                window.__cadIframeObserver = new MutationObserver((records) => {
+                    for (const mutation of records) {
+                        for (const node of mutation.addedNodes) {
+                            if (node.nodeType !== 1) continue;
+                            if (node.tagName === "IFRAME") record("added", node);
+                            node.querySelectorAll?.("iframe").forEach((frame) => record("added", frame));
+                        }
+                        for (const node of mutation.removedNodes) {
+                            if (node.nodeType !== 1) continue;
+                            if (node.tagName === "IFRAME") record("removed", node);
+                            node.querySelectorAll?.("iframe").forEach((frame) => record("removed", frame));
+                        }
+                    }
+                });
+                window.__cadIframeObserver.observe(document.documentElement, {
+                    childList: true, subtree: true
+                });
+                document.addEventListener("load", (event) => {
+                    if (event.target?.tagName === "IFRAME") record("loaded", event.target);
+                }, true);
+            };
+            observe();
+            document.addEventListener("DOMContentLoaded", observe, {once:true});
+        }""")
         cls.page.on("console", lambda msg: cls.browser_diagnostics["console"].append(
             {"type": msg.type, "text": msg.text}
         ) if msg.type == "error" else None)
         cls.page.on("pageerror", lambda error: cls.browser_diagnostics["page_errors"].append(str(error)))
         cls.page.on("requestfailed", lambda request: cls.browser_diagnostics["failed_requests"].append(
             {"url": request.url, "failure": request.failure}
+        ))
+        cls.page.on("frameattached", lambda frame: cls.browser_diagnostics["frame_events"].append(
+            {"event": "attached", "url": frame.url}
+        ))
+        cls.page.on("framedetached", lambda frame: cls.browser_diagnostics["frame_events"].append(
+            {"event": "detached", "url": frame.url}
+        ))
+        cls.page.on("framenavigated", lambda frame: cls.browser_diagnostics["frame_events"].append(
+            {"event": "navigated", "url": frame.url}
         ))
         cls.page.goto(BASE, wait_until="domcontentloaded", timeout=90000)
         cls.page.get_by_role("link", name="Open Main Structure Model Builder").click(timeout=90000)
@@ -74,10 +124,38 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
                 cls.process.kill()
                 cls.process.wait(timeout=5)
 
+    def _iframe_dom_snapshot(self):
+        return self.page.locator("iframe").evaluate_all("""frames => frames.map((frame) => {
+            const rect = frame.getBoundingClientRect();
+            return {
+                title: frame.title,
+                src: frame.getAttribute("src") || "",
+                loading: frame.loading || "",
+                connected: frame.isConnected,
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+                top: Math.round(rect.top),
+                bottom: Math.round(rect.bottom),
+                parent: frame.parentElement?.tagName || ""
+            };
+        })""")
+
     def _plotly_component_frame(self, expected_mode):
-        deadline = time.time() + 45
+        deadline = time.time() + 60
         diagnostics = []
         while time.time() < deadline:
+            # Force off-screen Streamlit component iframes into the viewport.
+            # This triggers loading when the browser defers iframe navigation.
+            iframe_locator = self.page.locator("iframe")
+            try:
+                iframe_count = iframe_locator.count()
+                for index in range(iframe_count):
+                    iframe_locator.nth(index).evaluate(
+                        "(frame) => frame.scrollIntoView({block:'center', inline:'nearest'})"
+                    )
+            except Exception as exc:
+                diagnostics.append({"dom_scroll_error": str(exc)})
+
             for frame in self.page.frames:
                 if frame == self.page.main_frame:
                     continue
@@ -92,9 +170,27 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
                 except Exception as exc:
                     diagnostics.append({"url": frame.url, "frame_error": str(exc)})
             time.sleep(0.25)
+
+        try:
+            self.browser_diagnostics["iframe_lifecycle"] = self.page.evaluate(
+                "() => window.__cadIframeLifecycle || []"
+            )
+        except Exception as exc:
+            self.browser_diagnostics["iframe_lifecycle"] = [{"snapshot_error": str(exc)}]
+        dom_snapshot = self._iframe_dom_snapshot()
+        if not dom_snapshot:
+            lifecycle_state = "IFRAME_NOT_CREATED"
+        elif not any(item.get("connected") for item in dom_snapshot):
+            lifecycle_state = "IFRAME_DETACHED"
+        elif not self.browser_diagnostics["frame_events"]:
+            lifecycle_state = "IFRAME_CREATED_BUT_NOT_ATTACHED_TO_BROWSING_CONTEXT"
+        else:
+            lifecycle_state = "IFRAME_PRESENT_BUT_COMPONENT_NOT_READY"
         self.fail(
-            f"CAD Plotly chart did not render mode {expected_mode!r}. "
-            f"Frame diagnostics: {diagnostics[-10:]}; "
+            f"{lifecycle_state}: CAD Plotly chart did not render mode {expected_mode!r}. "
+            f"Frame diagnostics: {diagnostics[-10:]}; iframe DOM: {dom_snapshot}; "
+            f"lifecycle events: {self.browser_diagnostics['iframe_lifecycle'][-20:]}; "
+            f"frame events: {self.browser_diagnostics['frame_events'][-20:]}; "
             f"main page text: {self.page.locator('body').inner_text()[:1200]}; "
             f"browser diagnostics: {self.browser_diagnostics}"
         )
@@ -136,8 +232,6 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self.page.get_by_text("CAD state: 2 nodes · 1 elements", exact=True).wait_for(timeout=30000)
         self.page.get_by_text("Selected connection nodes: Click the first node, then the second node.", exact=True).wait_for(timeout=30000)
 
-        # The canonical publish control is enabled only after geometry and
-        # per-member assignment validation both pass.
         publish = self.page.get_by_role("button", name="Publish assigned model to shared geometry register")
         publish.wait_for(timeout=30000)
         self.assertTrue(publish.is_enabled(), "CAD model did not pass publish preflight.")
