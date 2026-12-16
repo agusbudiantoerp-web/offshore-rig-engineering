@@ -10,7 +10,6 @@ from datetime import date, datetime, timezone
 
 import streamlit as st
 
-st.set_page_config(page_title="Ocean Intella Project Setup", page_icon="📁", layout="wide")
 st.title("Ocean Intella — Shared Project Setup & Input Register")
 st.caption("ONE PROJECT REGISTER · THREE ENGINEERING DOMAINS · TRACEABLE SOLVER RUNS")
 
