@@ -101,6 +101,7 @@ if mode == "3D CAD manual drawing":
     def _cad_restore(snapshot):
         st.session_state["main_structure_joints"] = pd.DataFrame(snapshot["joints"])
         st.session_state["main_structure_members"] = pd.DataFrame(snapshot["members"])
+        _bump_main_structure_editor_revision()
         st.session_state["main_structure_profiles"] = pd.DataFrame(snapshot["profiles"])
         st.session_state["main_structure_model_source"] = snapshot["source"]
         st.session_state["cad_selected_nodes"] = []
