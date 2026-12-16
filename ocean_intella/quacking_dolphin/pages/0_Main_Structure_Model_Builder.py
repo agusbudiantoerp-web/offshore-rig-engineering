@@ -140,7 +140,8 @@ if mode == "3D CAD manual drawing":
     st.caption(f"CAD state: {len(joints_now)} nodes · {len(members_now)} elements")
     st.markdown("**3D work area** — rotate, pan, zoom, then click a snap point or node.")
     clicked_points = cad_plotly_click(
-        cad_fig, key=f"jacket_cad_3d_click_{cad_mode}_{st.session_state['cad_click_nonce']}", height=680
+        cad_fig, key=f"jacket_cad_3d_click_{cad_mode}_{st.session_state['cad_click_nonce']}",
+        mode=cad_mode, height=680
     )
     if clicked_points:
         event = clicked_points[-1]
