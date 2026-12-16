@@ -7,6 +7,8 @@ from engineering_validation.geometry.fem_frame import assemble_global_stiffness
 from engineering_validation.geometry.fem_load_cases import (
     wave_number, build_load_case, solve_load_case, member_stress_envelope, combine_load_cases,
 )
+from engineering_validation.geometry.fem_advanced_stress import recover_member_force_diagrams, deform_member_coordinates
+from engineering_validation.geometry.fem_report_exports import export_fem_pdf, export_fem_xlsx, export_fem_docx
 
 class FEMLoadCaseTests(unittest.TestCase):
     def setUp(self):
@@ -66,13 +68,45 @@ class FEMLoadCaseTests(unittest.TestCase):
         np.testing.assert_allclose(combo["joint_displacements"]["B"],
             1.5*np.asarray(result["joint_displacements"]["B"]),rtol=1e-9,atol=1e-12)
 
+    def test_spanwise_recovery_has_expected_station_count_and_distributed_load_variation(self):
+        case=build_load_case(self.model,self.assembly,{"case_id":"L1","type":"LIVE","member_load_global_N_per_m":[100.0,0.0,0.0]})
+        result=solve_load_case(self.assembly,case,self.restraints)
+        diagrams=recover_member_force_diagrams(self.model,self.assembly,result,case,stations=21)
+        d=diagrams[0]
+        self.assertEqual(len(d["x_m"]),21)
+        self.assertGreater(abs(d["N_N"][0]-d["N_N"][-1]),0.0)
+        self.assertEqual(len(d["max_von_mises_Pa"]),21)
+
+    def test_spanwise_morison_stress_and_displacement_scaling(self):
+        case=build_load_case(self.model,self.assembly,{"case_id":"H2","type":"WAVE_MORISON",
+            "water_depth_m":10,"wave_height_m":4,"wave_period_s":8,"still_water_level_m":0,
+            "water_density_kg_m3":1025,"Cd":1.0,"Cm":2.0,"direction_global":[1,0,0],"phase_rad":0})
+        result=solve_load_case(self.assembly,case,self.restraints)
+        diagrams=recover_member_force_diagrams(self.model,self.assembly,result,case)
+        self.assertGreater(max(diagrams[0]["max_von_mises_Pa"]),0.0)
+        zero=deform_member_coordinates(self.model,result,0.0)
+        full=deform_member_coordinates(self.model,result,1.0)
+        self.assertEqual(zero["M1"]["start"],full["M1"]["start"])
+
+    def test_report_exporters_generate_three_document_formats(self):
+        case=build_load_case(self.model,self.assembly,{"case_id":"D4","type":"DEAD"})
+        result=solve_load_case(self.assembly,case,self.restraints)
+        diagrams={"D4":recover_member_force_diagrams(self.model,self.assembly,result,case)}
+        stress={"D4":diagrams["D4"]}
+        self.assertTrue(export_fem_pdf(self.model,[result],diagrams,stress).startswith(b"%PDF"))
+        self.assertTrue(export_fem_xlsx(self.model,[result],diagrams,stress).startswith(b"PK"))
+        self.assertTrue(export_fem_docx(self.model,[result],diagrams,stress).startswith(b"PK"))
+
     def test_stage4_page_syntax_and_canonical_model_source(self):
         page=Path(__file__).parents[1]/"ocean_intella"/"quacking_dolphin"/"pages"/"8_FEM_Load_Cases_And_Structural_Response.py"
         source=page.read_text(encoding="utf-8")
         ast.parse(source)
         self.assertIn('st.session_state.get("main_structure_model")',source)
         self.assertIn("WAVE_MORISON",source)
-        self.assertIn("member_stress_envelope",source)
+        self.assertIn("recover_member_force_diagrams",source)
+        self.assertIn("deform_member_coordinates",source)
+        self.assertIn("export_fem_pdf",source)
+        self.assertIn("von Mises",source)
 
 if __name__=="__main__":
     unittest.main()
