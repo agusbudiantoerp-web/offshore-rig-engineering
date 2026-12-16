@@ -17,7 +17,7 @@ from engineering_validation.pipelay_ga_project_adapter import (
     PipelayGABounds,
     run_project_pipelay_ga,
 )
-from engineering_validation.pipelay_report import build_pipelay_ga_report_pdf
+from engineering_validation.pipelay_report import build_pipelay_ga_report_pdf, build_slay_dynamic_report_pdf
 
 ROOT = Path(__file__).parents[1]
 
@@ -127,6 +127,26 @@ class ProjectPipelayGATests(unittest.TestCase):
             "limitations": ["Preliminary only."],
         }
         pdf = build_pipelay_ga_report_pdf(result)
+        self.assertTrue(pdf.startswith(b"%PDF"))
+
+    def test_slay_dynamic_report_is_a_pdf_with_project_context(self):
+        result = {
+            "project_context": {
+                "project_name": "Test Project", "project_code": "TEST-01",
+                "project_revision": "C", "engineering_domains": ["Offshore Installation Engineering"],
+                "design_basis_references": {"design_basis": "DB-01", "metocean": "MET-01"},
+                "input_maturity": "Client-issued",
+            },
+            "inputs": {"segments": 12, "water_depth_m": 34.0,
+                       "submerged_pipe_mass_per_length_kg_m": 179.7,
+                       "initial_horizontal_tension_N": 1515000.0, "duration_s": 5.0},
+            "solver_variant": "S-lay v8a", "source_sha256": "abc123",
+            "solver_success": True, "solver_message": "success",
+            "state_shape": [24, 963], "top_force_recovery_horizontal_N": [100.0, 120.0],
+            "execution_runtime_s": 10.0, "governing_equation_cells_modified": False,
+            "run_id": "run-123",
+        }
+        pdf = build_slay_dynamic_report_pdf(result)
         self.assertTrue(pdf.startswith(b"%PDF"))
 
 
