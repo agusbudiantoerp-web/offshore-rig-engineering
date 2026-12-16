@@ -73,3 +73,41 @@ def delete_node(joints: list[dict], members: list[dict], joint_id: str) -> list[
     if not any(str(row.get("joint_id")) == joint_id for row in joints):
         raise ValueError(f"Unknown joint ID: {joint_id}.")
     return [dict(row) for row in joints if str(row.get("joint_id")) != joint_id]
+
+
+def build_canonical_handoff(joints: list[dict], members: list[dict],
+                            profiles: list[dict], model_source: str) -> dict:
+    """Validate and publish the exact CAD records consumed by the canonical FEM pages."""
+    from .main_structure_model import to_legacy_geometry
+    from .geometry_register import validate_geometry
+    from .member_assignment import apply_member_assignments, validate_member_assignments
+
+    assignment = validate_member_assignments(members, profiles)
+    if not assignment["valid"]:
+        raise ValueError("Member assignments are invalid: " + "; ".join(assignment["issues"]))
+    assigned_members = apply_member_assignments(members, profiles)
+    legacy_joints, _ = to_legacy_geometry(joints, assigned_members)
+    _, legacy_members = to_legacy_geometry(joints, assigned_members)
+    geometry = validate_geometry(legacy_joints, legacy_members)
+    if not geometry["valid"]:
+        raise ValueError("Geometry is invalid: " + "; ".join(geometry["issues"]))
+    return {
+        "schema_version": "2.1",
+        "record_type": "main_structure_model",
+        "model_source": str(model_source),
+        "joints": legacy_joints,
+        "members": legacy_members,
+        "profile_catalog": [dict(row) for row in profiles],
+        "geometry_validation": geometry,
+        "assignment_validation": assignment,
+        "fem_handoff": {
+            "node_identity": "joint_id",
+            "member_connectivity": ["start_joint", "end_joint"],
+            "section_profile": "profile_id + section dimensions",
+            "material": "material_grade + material_properties",
+            "local_axes": ["local_y_reference", "section_roll_deg"],
+            "end_connections": ["start_connection_type", "end_connection_type"],
+            "status": "INPUTS_ASSIGNED_NOT_SOLVED",
+        },
+        "engineering_status": "REVIEW REQUIRED",
+    }
