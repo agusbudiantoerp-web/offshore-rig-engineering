@@ -13,6 +13,8 @@ from engineering_validation.standards_registry import get_default_design_basis, 
 from engineering_validation.geometry.structural_mechanics_screening import (
     mechanics_member_screen, tubular_member_diagnostics,
     tubular_joint_geometry_diagnostics, API_RP_2A_CLAUSE_TRACEABILITY,
+    local_buckling_descriptors, tubular_joint_action_distribution,
+    combined_load_interaction_screen,
 )
 
 st.set_page_config(page_title="FEM Validation & Design Checks", page_icon="🧪", layout="wide")
@@ -198,6 +200,40 @@ if isinstance(model, dict):
         if st.session_state.get("s6_general_mechanics"):
             st.json(st.session_state["s6_general_mechanics"])
             st.warning("The reported screening interaction is not a code equation and must not be used for design acceptance.")
+        if st.button("Run local-buckling geometry diagnostics"):
+            try:
+                mech_mat = mech_member.get("material_properties") or mech_profile
+                st.session_state["s6_local_buckling"] = local_buckling_descriptors(
+                    mech_profile, mech_mat.get("elastic_modulus_mpa", 200000.0))
+            except Exception as exc:
+                st.error(f"Local-buckling diagnostics failed: {exc}")
+        if st.session_state.get("s6_local_buckling"):
+            st.json(st.session_state["s6_local_buckling"])
+        st.subheader("Combined axial, bending, shear, torsion and pressure interaction")
+        ci1, ci2, ci3 = st.columns(3)
+        ci_t = ci1.number_input("Interaction tension (N)", min_value=0.0, value=0.0, key="s6_ci_t")
+        ci_c = ci1.number_input("Interaction compression (N)", min_value=0.0, value=0.0, key="s6_ci_c")
+        ci_v = ci2.number_input("Interaction shear (N)", min_value=0.0, value=0.0, key="s6_ci_v")
+        ci_torque = ci2.number_input("Interaction torque (Nm)", min_value=0.0, value=0.0, key="s6_ci_torque")
+        ci_my = ci3.number_input("Interaction My (Nm)", min_value=0.0, value=0.0, key="s6_ci_my")
+        ci_mz = ci3.number_input("Interaction Mz (Nm)", min_value=0.0, value=0.0, key="s6_ci_mz")
+        ci_area = st.number_input("Transverse shear area (m²; default gross area)", min_value=0.0, value=0.0, key="s6_ci_area")
+        ci_pint = ci1.number_input("Internal pressure (Pa)", min_value=0.0, value=0.0, key="s6_ci_pint")
+        ci_pext = ci2.number_input("External pressure (Pa)", min_value=0.0, value=0.0, key="s6_ci_pext")
+        if st.button("Run combined elastic stress interaction"):
+            try:
+                ci_actions = {"axial_tension_N":ci_t,"axial_compression_N":ci_c,
+                    "shear_N":ci_v,"torque_Nm":ci_torque,"My_Nm":ci_my,"Mz_Nm":ci_mz,
+                    "internal_pressure_pa":ci_pint,"external_pressure_pa":ci_pext}
+                if ci_area > 0:
+                    ci_actions["transverse_shear_area_m2"] = ci_area
+                st.session_state["s6_combined_interaction"] = combined_load_interaction_screen(
+                    mech_profile, mech_member.get("material_properties") or mech_profile, ci_actions)
+            except Exception as exc:
+                st.error(f"Combined interaction failed: {exc}")
+        if st.session_state.get("s6_combined_interaction"):
+            st.json(st.session_state["s6_combined_interaction"])
+            st.warning("Von Mises is an elastic stress estimate, not a code unity check or design acceptance criterion.")
         if str(mech_profile.get("section_shape", "")).upper() == "PIPE":
             st.subheader("Tubular member diagnostics")
             pc1, pc2 = st.columns(2)
@@ -232,6 +268,28 @@ if len(pipe_profiles) >= 2:
 else:
     st.info("At least two PIPE profiles are needed for tubular joint geometry descriptors.")
 
+st.subheader("Tubular joint connected-member force distribution")
+st.caption("Extracts local FEM end actions at a selected canonical joint and reports chord/brace topology candidates. Confirm the chord designation; this is not an API joint-strength classification.")
+solved_joint_cases = st.session_state.get("s5_solved", [])
+if isinstance(model, dict) and solved_joint_cases:
+    joint_ids = [str(j["joint_id"]) for j in model.get("joints", [])]
+    selected_joint = st.selectbox("Joint for force distribution", joint_ids, key="s6_joint_action_id")
+    case_ids = [str(x["result"].get("case_id")) for x in solved_joint_cases]
+    selected_case_id = st.selectbox("Solved load case", case_ids, key="s6_joint_action_case")
+    selected_solved = next(x for x in solved_joint_cases if str(x["result"].get("case_id")) == selected_case_id)
+    member_ids_for_joint = [str(m["member_id"]) for m in model.get("members", [])]
+    chord_ids = st.multiselect("Identify chord member(s)", member_ids_for_joint, key="s6_joint_chord_ids")
+    if st.button("Recover joint member actions"):
+        try:
+            st.session_state["s6_joint_action_distribution"] = tubular_joint_action_distribution(
+                model, assembly or {}, selected_solved["result"], selected_joint, chord_ids)
+        except Exception as exc:
+            st.error(f"Joint action recovery failed: {exc}")
+    if st.session_state.get("s6_joint_action_distribution"):
+        st.json(st.session_state["s6_joint_action_distribution"])
+else:
+    st.info("Solve at least one FEM load case before extracting tubular joint force distribution.")
+
 st.subheader("API RP 2A-LRFD clause traceability register")
 st.caption("Clause references intentionally remain blank until verified against the licensed 2019(R2024) publication and project amendments. No clause numbers are inferred.")
 st.dataframe(pd.DataFrame(API_RP_2A_CLAUSE_TRACEABILITY), use_container_width=True, hide_index=True)
@@ -250,6 +308,8 @@ audit_record = {
     "general_mechanics_screening": "AVAILABLE_NON_CODE_MECHANICS_ONLY",
     "tubular_member_diagnostics": "GEOMETRY_AND_THIN_WALL_STRESS_ONLY",
     "tubular_joint_strength": "NOT_IMPLEMENTED",
+    "local_buckling": "GEOMETRIC_AND_IDEAL_ELASTIC_REFERENCE_ONLY",
+    "combined_load_interaction": "ELASTIC_STRESS_ESTIMATE_NOT_CODE_EQUATION",
     "api_clause_traceability": API_RP_2A_CLAUSE_TRACEABILITY,
     "aisc_360_numerical_capacity": "LEGACY_PRELIMINARY_SCREEN_NOT_EDITION_VERIFIED",
     "engineering_status": "REVIEW REQUIRED",
@@ -271,6 +331,9 @@ evidence = {
     "general_mechanics_screening": st.session_state.get("s6_general_mechanics"),
     "tubular_member_diagnostics": st.session_state.get("s6_tubular_diagnostics"),
     "tubular_joint_geometry": st.session_state.get("s6_tubular_joint_geometry"),
+    "local_buckling_diagnostics": st.session_state.get("s6_local_buckling"),
+    "combined_load_interaction": st.session_state.get("s6_combined_interaction"),
+    "tubular_joint_action_distribution": st.session_state.get("s6_joint_action_distribution"),
     "api_rp_2a_clause_traceability": API_RP_2A_CLAUSE_TRACEABILITY,
     "selected_offshore_design_basis": selected_basis,
     "supporting_steel_reference": SUPPORTING_STEEL_DESIGN_BASIS,
@@ -279,6 +342,9 @@ evidence = {
         "API RP 2A numerical member resistance checks are not implemented.",
         "General mechanics screening uses gross-section yield, elastic Euler buckling, elastic first-yield bending and average shear estimates; it is not a code check.",
         "Tubular pressure diagnostics use thin-wall membrane estimates only; external-pressure collapse and tubular-joint strength are not implemented.",
+        "Local-buckling outputs are D/t or plate-width/t descriptors and an ideal elastic shell reference only; no API/AISC section classification or resistance is implemented.",
+        "Tubular-joint action recovery reports FEM local end actions and candidate topology only; chord/brace designation and API joint classification require engineering review.",
+        "Combined von Mises interaction is an elastic stress estimate only, not a code unity equation.",
         "API RP 2A clause references remain blank pending licensed clause verification; no clause numbers are fabricated.",
         "AISC output is a legacy preliminary screen and is not verified against ANSI/AISC 360-22.",
         "The selected API RP 2A-LRFD 2nd Edition (2019) basis is metadata only; numerical resistance checks remain blocked pending licensed clause verification.",
