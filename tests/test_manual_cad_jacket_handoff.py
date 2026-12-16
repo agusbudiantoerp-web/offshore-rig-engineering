@@ -85,6 +85,10 @@ class ManualCadJacketHandoffTests(unittest.TestCase):
             member["end_connection_type"] = "WELDED"
             member["start_connection_id"] = f"CAD_{member['member_id']}_A"
             member["end_connection_id"] = f"CAD_{member['member_id']}_B"
+            member["start_weld_leg_mm"] = 8.0
+            member["end_weld_leg_mm"] = 8.0
+            member["start_bolt_count"] = member["end_bolt_count"] = 4
+            member["start_bolt_diameter_mm"] = member["end_bolt_diameter_mm"] = 20.0
 
         self.assertEqual(len(joints), 16)
         self.assertEqual(len(members), 52)
