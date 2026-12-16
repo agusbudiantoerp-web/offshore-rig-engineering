@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from engineering_validation.geometry.cad_plotly_click import cad_plotly_click
 from engineering_validation.geometry.main_structure_model import (
     build_manual_grid, build_template, to_legacy_geometry,
 )
@@ -136,13 +137,9 @@ if mode == "3D CAD manual drawing":
         margin={"l":0,"r":0,"t":10,"b":0})
     st.caption(f"CAD state: {len(joints_now)} nodes · {len(members_now)} elements")
     st.markdown("**3D work area** — rotate, pan, zoom, then click a snap point or node.")
-    selection_state = st.plotly_chart(
-        cad_fig, use_container_width=True, on_select="rerun",
-        selection_mode="points", key=f"jacket_cad_3d_click_{cad_mode}",
-        config={"scrollZoom": True},
+    clicked_points = cad_plotly_click(
+        cad_fig, key=f"jacket_cad_3d_click_{cad_mode}", height=680
     )
-    selection = getattr(selection_state, "selection", {}) or {}
-    clicked_points = selection.get("points", []) if hasattr(selection, "get") else []
     if clicked_points:
         event = clicked_points[-1]
         target = resolve_plotly_click_target(
