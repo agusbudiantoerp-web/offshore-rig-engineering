@@ -53,7 +53,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
             "console": [], "page_errors": [], "failed_requests": [],
             "frame_events": [], "iframe_lifecycle": [],
         }
-        cls.page.add_init_script("""() => {
+        cls.page.add_init_script("""(() => {
             window.__cadIframeLifecycle = [];
             const record = (kind, iframe) => {
                 const item = {
@@ -89,7 +89,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
             };
             observe();
             document.addEventListener("DOMContentLoaded", observe, {once:true});
-        }""")
+        })()""")
         cls.page.on("console", lambda msg: cls.browser_diagnostics["console"].append(
             {"type": msg.type, "text": msg.text}
         ) if msg.type == "error" else None)
@@ -224,7 +224,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self._emit_plotly_click(0, 1, 0.0, 0.0, 2.0, "Place node")
         self.page.get_by_text("CAD state: 2 nodes · 0 elements", exact=True).wait_for(timeout=30000)
 
-        self.page.get_by_text("Connect elements", exact=True).click()
+        self.page.get_by_label("CAD menu").select_option(label="Element · Connect nodes")
         self._emit_plotly_click(0, 0, 0.0, 0.0, 0.0, "Connect elements")
         self.page.get_by_text("Selected connection nodes: N_MAN_001", exact=True).wait_for(timeout=30000)
         self._emit_plotly_click(0, 1, 0.0, 0.0, 2.0, "Connect elements")
