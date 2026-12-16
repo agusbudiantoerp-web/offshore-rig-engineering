@@ -90,6 +90,11 @@ def build_load_case(model: dict, assembly: dict, case: dict) -> dict:
     if direction.shape!=(3,) or not np.all(np.isfinite(direction)) or np.linalg.norm(direction)==0:
         raise ValueError("Global load direction must be a finite nonzero 3-vector.")
     direction=direction/np.linalg.norm(direction)
+    live_q=None
+    if kind=="LIVE":
+        live_q=np.asarray(case.get("member_load_global_N_per_m",[0.,0.,0.]),dtype=float)
+        if live_q.shape!=(3,) or not np.all(np.isfinite(live_q)):
+            raise ValueError("LIVE member_load_global_N_per_m must have 3 finite values.")
     if kind=="WIND":
         rho=_finite(case.get("air_density_kg_m3",1.225),"air_density_kg_m3")
         speed=_finite(case.get("wind_speed_m_s",0),"wind_speed_m_s")
@@ -116,7 +121,9 @@ def build_load_case(model: dict, assembly: dict, case: dict) -> dict:
         L=element["length_m"]; R=element["rotation_local_from_global"]
         profile=profiles.get(str(m.get("profile_id")),m)
         A=element["section_properties"]["area_m2"]
-        rho_mat=float((m.get("material_properties") or {}).get("density_kg_m3",profile.get("density_kg_m3",7850.0)))
+        rho_mat=_finite((m.get("material_properties") or {}).get("density_kg_m3",profile.get("density_kg_m3",7850.0)),f"{mid} material density")
+        if rho_mat<=0:
+            raise ValueError(f"{mid} material density must be positive.")
         p0,p1=xyz[a],xyz[b]
         axis=(p1-p0)/L
         def q_global(r):
@@ -124,14 +131,12 @@ def build_load_case(model: dict, assembly: dict, case: dict) -> dict:
             if kind=="DEAD":
                 return np.array([0.,0.,-rho_mat*A*g])
             if kind=="LIVE":
-                q=np.asarray(case.get("member_load_global_N_per_m",[0.,0.,0.]),dtype=float)
-                if q.shape!=(3,) or not np.all(np.isfinite(q)): raise ValueError("LIVE member_load_global_N_per_m must have 3 finite values.")
-                return q
+                return live_q
             if kind=="WIND":
                 transverse=direction-np.dot(direction,axis)*axis
                 return pressure*_member_width(profile)*transverse
             if kind=="WAVE_MORISON":
-                z=float(point[2]); swl=float(case.get("still_water_level_m",0.0))
+                z=float(point[2]); swl=_finite(case.get("still_water_level_m",0.0),"still_water_level_m")
                 rel=z-swl
                 if rel>0 or rel < -depth:
                     return np.zeros(3)
@@ -151,14 +156,15 @@ def build_load_case(model: dict, assembly: dict, case: dict) -> dict:
         sample_x=np.linspace(0.0,1.0,81)
         distributed_local[mid]=[{"x_over_L":float(r),"q_local_N_per_m":(R@q_global(float(r))).tolist()} for r in sample_x]
     if kind=="SEISMIC":
-        accel=float(case.get("ground_acceleration_m_s2",0))
-        if not math.isfinite(accel): raise ValueError("Ground acceleration must be finite.")
+        accel=_finite(case.get("ground_acceleration_m_s2",0),"ground_acceleration_m_s2")
         # Lump half of each member's mass to each end node, preserving model mass basis.
         for m in members:
             mid=str(m["member_id"]); e=next(x for x in assembly["element_data"] if x["member_id"]==mid)
             profile=profiles.get(str(m.get("profile_id")),m)
             mat=m.get("material_properties") or {}
-            density=float(mat.get("density_kg_m3",profile.get("density_kg_m3",7850.0)))
+            density=_finite(mat.get("density_kg_m3",profile.get("density_kg_m3",7850.0)),f"{mid} material density")
+            if density<=0:
+                raise ValueError(f"{mid} material density must be positive.")
             mass=density*e["section_properties"]["area_m2"]*e["length_m"]
             force=mass*accel*direction/2
             nodal[str(m["start_joint"])][:3]+=force
