@@ -206,11 +206,18 @@ def local_buckling_descriptors(profile, elastic_modulus_mpa=200000.0, poisson_ra
 
 
 def tubular_joint_action_distribution(model, assembly, response, joint_id, chord_member_ids=None):
-    """Report connected-member end actions and candidate topology at one canonical joint."""
+    """Recover joint actions in local and global axes and describe tubular geometry.
+
+    This is a mechanics-level action/geometry assessment, not an API RP 2A
+    resistance check. Chord designations are user supplied and must be reviewed.
+    """
     joints={str(j["joint_id"]):j for j in model.get("joints",[])}
     if str(joint_id) not in joints:
         raise ValueError(f"Unknown joint_id {joint_id!r}.")
     xyz={jid:tuple(float(j[k+"_m"]) for k in ("x","y","z")) for jid,j in joints.items()}
+    elements={str(e["member_id"]):e for e in (assembly or {}).get("element_data",[])}
+    profiles={str(p.get("profile_id")):p for p in model.get("profile_catalog",[])}
+    chord_ids=set(str(x) for x in (chord_member_ids or []))
     connected=[]
     for m in model.get("members",[]):
         start=str(m["start_joint"]); end=str(m["end_joint"])
@@ -223,15 +230,37 @@ def tubular_joint_action_distribution(model, assembly, response, joint_id, chord
         row=next((r for r in response.get("member_responses",[]) if str(r["member_id"])==str(m["member_id"])),None)
         if row is None: raise ValueError(f"Missing member response for {m['member_id']}.")
         end_index=0 if start==str(joint_id) else 1
-        actions=[float(v) for v in row["end_actions_local_N_Nm"][end_index*6:(end_index+1)*6]]
-        if len(actions)!=6 or not all(math.isfinite(v) for v in actions):
-            raise ValueError(f"{m['member_id']}: invalid local end actions.")
-        connected.append({"member_id":str(m["member_id"]),"other_joint_id":other,
-          "is_chord":str(m["member_id"]) in set(chord_member_ids or []),
+        all_actions=[float(v) for v in row["end_actions_local_N_Nm"]]
+        if len(all_actions)!=12 or not all(math.isfinite(v) for v in all_actions):
+            raise ValueError(f"{m['member_id']}: expected 12 finite local end-action values.")
+        actions=all_actions[end_index*6:(end_index+1)*6]
+        entry={"member_id":str(m["member_id"]),"other_joint_id":other,
+          "is_chord":str(m["member_id"]) in chord_ids,
           "joint_to_other_unit_vector_global":unit,
           "local_end_actions_N_Nm":{"N":actions[0],"Vy":actions[1],"Vz":actions[2],
              "T":actions[3],"My":actions[4],"Mz":actions[5]},
-          "action_source":"FEM_LOCAL_END_ACTIONS_AS_RETURNED"})
+          "action_source":"FEM_LOCAL_END_ACTIONS"}
+        element=elements.get(str(m["member_id"]))
+        if element is not None:
+            R=element.get("rotation_local_from_global")
+            if R is None or len(R)!=3 or any(len(r)!=3 for r in R):
+                raise ValueError(f"{m['member_id']}: invalid local/global rotation matrix.")
+            # R maps global components to local components; transpose maps local to global.
+            global_force=[sum(float(R[j][i])*actions[j] for j in range(3)) for i in range(3)]
+            global_moment=[sum(float(R[j][i])*actions[j+3] for j in range(3)) for i in range(3)]
+            axial=sum(global_force[i]*unit[i] for i in range(3))
+            transverse=[global_force[i]-axial*unit[i] for i in range(3)]
+            entry.update({
+              "global_end_force_N":global_force,"global_end_moment_Nm":global_moment,
+              "axial_action_along_joint_ray_N":axial,
+              "transverse_action_magnitude_N":math.sqrt(sum(v*v for v in transverse)),
+              "global_action_status":"TRANSFORMED_USING_ELEMENT_ROTATION"})
+        else:
+            entry["global_action_status"]="NOT_AVAILABLE_ASSEMBLY_ELEMENT_MISSING"
+        profile=profiles.get(str(m.get("profile_id")),m)
+        entry["section_profile_id"]=m.get("profile_id")
+        entry["section_shape"]=str(profile.get("section_shape","")).upper()
+        connected.append(entry)
     chords=[x for x in connected if x["is_chord"]]
     braces=[x for x in connected if not x["is_chord"]]
     count=len(braces)
@@ -239,16 +268,44 @@ def tubular_joint_action_distribution(model, assembly, response, joint_id, chord
       "SINGLE_BRACE_TO_CHORD_CANDIDATE" if count==1 else
       "TWO_BRACE_TO_CHORD_CANDIDATE" if count==2 else "MULTI_BRACE_TO_CHORD_CANDIDATE")
     angles=[]
-    for i in range(len(braces)):
-        for j in range(i+1,len(braces)):
-            dot=sum(braces[i]["joint_to_other_unit_vector_global"][k]*braces[j]["joint_to_other_unit_vector_global"][k] for k in range(3))
-            angles.append({"brace_i":braces[i]["member_id"],"brace_j":braces[j]["member_id"],
-                           "included_angle_deg":math.degrees(math.acos(max(-1.0,min(1.0,dot))))})
+    geometry_pairs=[]
+    for chord in chords:
+      cp=profiles.get(str(next((m.get("profile_id") for m in model.get("members",[]) if str(m["member_id"])==chord["member_id"]), "")),{})
+      for brace in braces:
+        bp=profiles.get(str(next((m.get("profile_id") for m in model.get("members",[]) if str(m["member_id"])==brace["member_id"]), "")),{})
+        dot=sum(chord["joint_to_other_unit_vector_global"][k]*brace["joint_to_other_unit_vector_global"][k] for k in range(3))
+        angle=math.degrees(math.acos(max(-1.0,min(1.0,abs(dot)))))
+        angles.append({"chord_member_id":chord["member_id"],"brace_member_id":brace["member_id"],
+                       "acute_axis_angle_deg":angle})
+        descriptor={"chord_member_id":chord["member_id"],"brace_member_id":brace["member_id"],
+          "acute_axis_angle_deg":angle,"gap_m":"NOT_CAPTURED"}
+        if str(cp.get("section_shape","")).upper()=="PIPE" and str(bp.get("section_shape","")).upper()=="PIPE":
+            dc=_positive(cp.get("outer_diameter_m"),"chord OD")
+            tc=_positive(cp.get("wall_thickness_m"),"chord thickness")
+            db=_positive(bp.get("outer_diameter_m"),"brace OD")
+            tb=_positive(bp.get("wall_thickness_m"),"brace thickness")
+            descriptor.update({"beta_brace_to_chord_D_ratio":db/dc,
+              "gamma_chord_D_over_2t":dc/(2*tc),"tau_brace_to_chord_t_ratio":tb/tc})
+        else:
+            descriptor["geometry_ratios"]="UNAVAILABLE_NON_PIPE_OR_MISSING_PROFILE"
+        geometry_pairs.append(descriptor)
+    mechanisms=[
+      {"id":"CHORD_FACE_PLASTIFICATION","description":"Chord face yielding/plastification under brace load","status":"MECHANISM_REGISTER_ONLY"},
+      {"id":"CHORD_PUNCHING_SHEAR","description":"Punching shear around brace-to-chord intersection","status":"MECHANISM_REGISTER_ONLY"},
+      {"id":"CHORD_SIDEWALL_FAILURE","description":"Chord side-wall failure or crippling","status":"MECHANISM_REGISTER_ONLY"},
+      {"id":"CHORD_SHEAR","description":"Chord shear associated with joint action transfer","status":"MECHANISM_REGISTER_ONLY"},
+      {"id":"BRACE_FAILURE","description":"Brace member yielding, local buckling or fracture near joint","status":"MECHANISM_REGISTER_ONLY"},
+      {"id":"WELD_FAILURE","description":"Weld throat/length resistance and fracture","status":"MECHANISM_REGISTER_ONLY"},
+      {"id":"CHORD_LOCAL_BUCKLING","description":"Chord wall/local instability under combined chord stress","status":"MECHANISM_REGISTER_ONLY"},
+    ]
     return {"joint_id":str(joint_id),"candidate_topology":candidate,
       "connected_member_count":len(connected),"chord_member_count":len(chords),
       "brace_member_count":count,"brace_pair_angles":angles,
-      "connected_member_actions":connected,
-      "classification_warning":"Topology candidate only; not API RP 2A joint classification. Chord/brace designation must be confirmed by the engineer.",
+      "chord_brace_geometry_pairs":geometry_pairs,
+      "connected_member_actions":connected,"potential_failure_mechanisms":mechanisms,
+      "api_rp_2a_strength_check":"BLOCKED_NOT_IMPLEMENTED",
+      "resistance_factor_status":"PENDING_LICENSED_CLAUSE_VERIFICATION",
+      "classification_warning":"Topology and geometry descriptors only; not API RP 2A joint classification or resistance. Chord/brace designation and all geometry must be confirmed by the engineer.",
       "engineering_status":"REVIEW REQUIRED"}
 
 
