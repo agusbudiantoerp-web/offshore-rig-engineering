@@ -10,6 +10,10 @@ from engineering_validation.geometry.fem_validation import (
     convergence_audit, run_automatic_refinement_study, dispatch_member_capacity,
 )
 from engineering_validation.standards_registry import get_default_design_basis, SUPPORTING_STEEL_DESIGN_BASIS
+from engineering_validation.geometry.structural_mechanics_screening import (
+    mechanics_member_screen, tubular_member_diagnostics,
+    tubular_joint_geometry_diagnostics, API_RP_2A_CLAUSE_TRACEABILITY,
+)
 
 st.set_page_config(page_title="FEM Validation & Design Checks", page_icon="🧪", layout="wide")
 st.title("FEM Validation, Member Design Checks & Audit")
@@ -161,6 +165,77 @@ if model and assembly:
 else:
     st.info("A canonical FEM model and assembled analysis are required for member screening.")
 
+st.header("6 · General mechanics screening and offshore tubular diagnostics")
+st.caption("Independent mechanics estimates only. These are not API RP 2A-LRFD or AISC code checks; no code resistance factors are applied.")
+if isinstance(model, dict):
+    profile_map = {str(p.get("profile_id")): p for p in model.get("profile_catalog", [])}
+    available_members = [m for m in model.get("members", []) if str(m.get("profile_id")) in profile_map]
+    if available_members:
+        mech_member_id = st.selectbox("Mechanics screening member", [str(m.get("member_id")) for m in available_members], key="s6_mech_member")
+        mech_member = next(m for m in available_members if str(m.get("member_id")) == mech_member_id)
+        mech_profile = profile_map[str(mech_member.get("profile_id"))]
+        mc1, mc2, mc3 = st.columns(3)
+        mech_tension = mc1.number_input("Tension (N)", min_value=0.0, value=0.0, key="s6_mech_tension")
+        mech_compression = mc1.number_input("Compression (N)", min_value=0.0, value=0.0, key="s6_mech_compression")
+        mech_shear = mc2.number_input("Shear (N)", min_value=0.0, value=0.0, key="s6_mech_shear")
+        mech_torque = mc2.number_input("Torque (Nm)", min_value=0.0, value=0.0, key="s6_mech_torque")
+        mech_my = mc3.number_input("Moment My (Nm)", min_value=0.0, value=0.0, key="s6_mech_my")
+        mech_mz = mc3.number_input("Moment Mz (Nm)", min_value=0.0, value=0.0, key="s6_mech_mz")
+        mech_k = st.number_input("Effective length factor K (user input)", min_value=0.1, value=1.0, key="s6_mech_k")
+        if st.button("Run general mechanics screening"):
+            try:
+                selected_element = next((e for e in (assembly or {}).get("element_data", []) if e.get("member_id") == mech_member_id), None)
+                member_input = dict(mech_member)
+                if selected_element:
+                    member_input["length_m"] = selected_element["length_m"]
+                result = mechanics_member_screen(member_input, mech_profile, {
+                    "tension_N":mech_tension,"compression_N":mech_compression,
+                    "shear_N":mech_shear,"torque_Nm":mech_torque,"My_Nm":mech_my,"Mz_Nm":mech_mz
+                }, effective_length_factor=mech_k)
+                st.session_state["s6_general_mechanics"] = result
+            except Exception as exc:
+                st.error(f"Mechanics screening failed: {exc}")
+        if st.session_state.get("s6_general_mechanics"):
+            st.json(st.session_state["s6_general_mechanics"])
+            st.warning("The reported screening interaction is not a code equation and must not be used for design acceptance.")
+        if str(mech_profile.get("section_shape", "")).upper() == "PIPE":
+            st.subheader("Tubular member diagnostics")
+            pc1, pc2 = st.columns(2)
+            pint = pc1.number_input("Internal pressure (Pa)", min_value=0.0, value=0.0, key="s6_pipe_pint")
+            pext = pc2.number_input("External pressure (Pa)", min_value=0.0, value=0.0, key="s6_pipe_pext")
+            if st.button("Calculate tubular geometry and membrane diagnostics"):
+                st.session_state["s6_tubular_diagnostics"] = tubular_member_diagnostics(mech_profile, pint, pext)
+            if st.session_state.get("s6_tubular_diagnostics"):
+                st.json(st.session_state["s6_tubular_diagnostics"])
+    else:
+        st.info("No canonical member has a matching profile-catalog entry for mechanics screening.")
+else:
+    st.info("Publish the canonical structure model to enable mechanics screening.")
+
+st.subheader("Tubular joint geometry descriptors")
+st.caption("Geometry-only beta, gamma, tau, brace angle and gap descriptors. No joint strength or punching-shear equation is enabled.")
+pipe_profiles = [p for p in (model or {}).get("profile_catalog", []) if str(p.get("section_shape", "")).upper() == "PIPE"] if isinstance(model, dict) else []
+if len(pipe_profiles) >= 2:
+    chord_id = st.selectbox("Chord profile", [str(p["profile_id"]) for p in pipe_profiles], key="s6_chord_profile")
+    brace_id = st.selectbox("Brace profile", [str(p["profile_id"]) for p in pipe_profiles], index=1, key="s6_brace_profile")
+    angle = st.number_input("Brace angle (degrees)", min_value=0.1, max_value=90.0, value=45.0, key="s6_brace_angle")
+    gap = st.number_input("Brace gap (m)", min_value=0.0, value=0.1, key="s6_brace_gap")
+    if st.button("Calculate tubular joint geometry descriptors"):
+        try:
+            st.session_state["s6_tubular_joint_geometry"] = tubular_joint_geometry_diagnostics(
+                next(p for p in pipe_profiles if str(p["profile_id"]) == chord_id),
+                next(p for p in pipe_profiles if str(p["profile_id"]) == brace_id), angle, gap)
+        except Exception as exc:
+            st.error(f"Tubular joint geometry failed: {exc}")
+    if st.session_state.get("s6_tubular_joint_geometry"):
+        st.json(st.session_state["s6_tubular_joint_geometry"])
+else:
+    st.info("At least two PIPE profiles are needed for tubular joint geometry descriptors.")
+
+st.subheader("API RP 2A-LRFD clause traceability register")
+st.caption("Clause references intentionally remain blank until verified against the licensed 2019(R2024) publication and project amendments. No clause numbers are inferred.")
+st.dataframe(pd.DataFrame(API_RP_2A_CLAUSE_TRACEABILITY), use_container_width=True, hide_index=True)
+
 st.header("6 · Traceability and validation status")
 audit_record = {
     "model_schema": model.get("schema_version") if isinstance(model, dict) else None,
@@ -172,6 +247,10 @@ audit_record = {
     "selected_offshore_design_basis": selected_basis,
     "supporting_steel_reference": SUPPORTING_STEEL_DESIGN_BASIS,
     "api_rp2a_numerical_capacity": "NOT_IMPLEMENTED",
+    "general_mechanics_screening": "AVAILABLE_NON_CODE_MECHANICS_ONLY",
+    "tubular_member_diagnostics": "GEOMETRY_AND_THIN_WALL_STRESS_ONLY",
+    "tubular_joint_strength": "NOT_IMPLEMENTED",
+    "api_clause_traceability": API_RP_2A_CLAUSE_TRACEABILITY,
     "aisc_360_numerical_capacity": "LEGACY_PRELIMINARY_SCREEN_NOT_EDITION_VERIFIED",
     "engineering_status": "REVIEW REQUIRED",
 }
@@ -189,11 +268,18 @@ evidence = {
     "portal_frame_benchmark": st.session_state.get("s6_portal"),
     "space_frame_3d_benchmark": st.session_state.get("s6_space3d"),
     "member_capacity_screen": st.session_state.get("s6_member_check"),
+    "general_mechanics_screening": st.session_state.get("s6_general_mechanics"),
+    "tubular_member_diagnostics": st.session_state.get("s6_tubular_diagnostics"),
+    "tubular_joint_geometry": st.session_state.get("s6_tubular_joint_geometry"),
+    "api_rp_2a_clause_traceability": API_RP_2A_CLAUSE_TRACEABILITY,
     "selected_offshore_design_basis": selected_basis,
     "supporting_steel_reference": SUPPORTING_STEEL_DESIGN_BASIS,
     "limitations": [
         "Benchmark references validate the defined idealized frame cases only; they do not validate arbitrary project geometry or loads.",
         "API RP 2A numerical member resistance checks are not implemented.",
+        "General mechanics screening uses gross-section yield, elastic Euler buckling, elastic first-yield bending and average shear estimates; it is not a code check.",
+        "Tubular pressure diagnostics use thin-wall membrane estimates only; external-pressure collapse and tubular-joint strength are not implemented.",
+        "API RP 2A clause references remain blank pending licensed clause verification; no clause numbers are fabricated.",
         "AISC output is a legacy preliminary screen and is not verified against ANSI/AISC 360-22.",
         "The selected API RP 2A-LRFD 2nd Edition (2019) basis is metadata only; numerical resistance checks remain blocked pending licensed clause verification.",
         "Linear elastic Euler-Bernoulli frame model; no P-Delta, geometric imperfections, fatigue, nonlinear buckling, or connection stiffness.",
