@@ -115,6 +115,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self._emit_plotly_selection(0, 1, 0.0, 0.0, 2.0)
         self.page.get_by_role("button", name="Create element between selected nodes").click()
         self.page.get_by_text("CAD state: 2 nodes · 1 elements", exact=True).wait_for(timeout=30000)
+        self.page.get_by_text("Selected connection nodes: Click the first node, then the second node.", exact=True).wait_for(timeout=30000)
 
         # The canonical publish control is enabled only after geometry and
         # per-member assignment validation both pass.
