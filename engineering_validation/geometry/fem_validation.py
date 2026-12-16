@@ -90,10 +90,13 @@ def audit_global_equilibrium(model: dict, assembly: dict, load_case: dict,
     for jid, values in response.get("support_reactions",{}).items():
         add_nodal(jid,values)
     # Normalize force and moment independently; never mix N and Nm in one scale.
-    applied_force=np.zeros(3); applied_moment=np.zeros(3)
+    scale_f=0.0; scale_m=0.0
     for jid,values in load_case.get("nodal_loads",{}).items():
-        v=np.asarray(values,dtype=float); applied_force+=v[:3]
-        applied_moment+=v[3:]+np.cross(joints[jid],v[:3])
+        v=np.asarray(values,dtype=float)
+        if v.shape!=(6,) or not np.all(np.isfinite(v)):
+            raise ValueError(f"{jid}: invalid six-component nodal load.")
+        scale_f+=float(np.linalg.norm(v[:3]))
+        scale_m+=float(np.linalg.norm(v[3:]+np.cross(joints[jid],v[:3])))
     for mid,values in load_case.get("element_loads_local",{}).items():
         e=by_id[mid]; fl=np.asarray(values,dtype=float); R=e["rotation_local_from_global"]
         T=np.zeros((12,12))
@@ -101,11 +104,10 @@ def audit_global_equilibrium(model: dict, assembly: dict, load_case: dict,
         fg=T.T@fl
         member=next(m for m in model["members"] if m["member_id"]==mid)
         for end,jid in enumerate((member["start_joint"],member["end_joint"])):
-            v=fg[end*6:(end+1)*6]; applied_force+=v[:3]
-            applied_moment+=v[3:]+np.cross(joints[jid],v[:3])
-    scale_f=max(1.0,float(np.linalg.norm(applied_force)))
-    scale_m=max(1.0,float(np.linalg.norm(applied_moment)),
-                float(np.linalg.norm(applied_force))*max((np.linalg.norm(p) for p in joints.values()),default=1.0))
+            v=fg[end*6:(end+1)*6]
+            scale_f+=float(np.linalg.norm(v[:3]))
+            scale_m+=float(np.linalg.norm(v[3:]+np.cross(joints[jid],v[:3])))
+    scale_f=max(1.0,scale_f); scale_m=max(1.0,scale_m)
     rf=float(np.linalg.norm(force)/scale_f); rm=float(np.linalg.norm(moment)/scale_m)
     tol=float(tolerance)
     return {"force_residual_N":force.tolist(),"moment_residual_Nm":moment.tolist(),
