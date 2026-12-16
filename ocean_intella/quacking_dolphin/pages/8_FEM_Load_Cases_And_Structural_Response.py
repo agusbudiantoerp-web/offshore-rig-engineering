@@ -23,12 +23,17 @@ if not joints or not members or not profiles:
 st.info("One canonical model is used for all cases. Results are preliminary and remain REVIEW REQUIRED.")
 a,b,c=st.columns(3); a.metric("Joints",len(joints)); b.metric("Members",len(members)); c.metric("Profiles",len(profiles))
 signature=canonical_model_signature(model)
+restraint_signature=canonical_model_signature({
+    "joints": joints,
+    "connectivity": [{"member_id":m.get("member_id"),"start_joint":m.get("start_joint"),
+                      "end_joint":m.get("end_joint")} for m in members],
+})
 suffix=str(abs(hash(signature)))
 st.subheader("1 · Support restraints")
 cols=["joint_id","UX","UY","UZ","RX","RY","RZ"]
-if st.session_state.get("s5_signature")!=signature:
+if st.session_state.get("s5_signature")!=restraint_signature:
     st.session_state["s5_restraints"]=pd.DataFrame([{"joint_id":j["joint_id"],**{k:False for k in cols[1:]}} for j in joints])
-    st.session_state["s5_signature"]=signature
+    st.session_state["s5_signature"]=restraint_signature
 rdf=st.data_editor(st.session_state["s5_restraints"],key="s5_restraints_"+suffix,disabled=["joint_id"],hide_index=True,use_container_width=True)
 st.session_state["s5_restraints"]=rdf
 restraints={str(r["joint_id"]):[bool(r[k]) for k in cols[1:]] for r in rdf.to_dict("records")}
