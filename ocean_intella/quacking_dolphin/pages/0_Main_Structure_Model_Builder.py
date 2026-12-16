@@ -45,6 +45,30 @@ st.info(
     "profil penampang, dan konektivitas disimpan dalam format yang dapat dibaca Geometry Builder lama."
 )
 
+st.subheader("Canonical model JSON import")
+uploaded_model = st.file_uploader(
+    "Import canonical assigned model JSON", type=["json"],
+    key="main_structure_canonical_json_import",
+)
+if st.button("Validate and load imported model", disabled=uploaded_model is None,
+             key="main_structure_import_json"):
+    try:
+        restored = deserialize_canonical_model(uploaded_model.getvalue())
+        st.session_state["main_structure_joints"] = pd.DataFrame(restored["joints"])
+        st.session_state["main_structure_members"] = pd.DataFrame(restored["members"])
+        st.session_state["main_structure_profiles"] = pd.DataFrame(restored["profile_catalog"])
+        st.session_state["main_structure_model_source"] = restored.get("model_source", "IMPORTED CANONICAL MODEL")
+        st.session_state["main_structure_model"] = restored
+        st.session_state["main_structure_model_metadata"] = restored.get("model_metadata", {})
+        st.session_state["geometry_joints"] = pd.DataFrame(restored["joints"])
+        st.session_state["geometry_members"] = pd.DataFrame(restored["members"])
+        st.session_state["geometry_validation_report"] = restored["geometry_validation"]
+        _bump_main_structure_editor_revision()
+        st.success("Canonical model JSON passed validation and was loaded into the shared model session.")
+        st.rerun()
+    except Exception as exc:
+        st.error("Canonical model import blocked: " + str(exc))
+
 mode = st.radio("Modeling mode", ["3D CAD manual drawing", "Template structure", "Manual grid"], horizontal=True, key="main_model_mode")
 shape = st.selectbox("Main member section", ["PIPE", "BOX / RHS / SHS"], key="main_model_shape")
 profile_cols = st.columns(4)
@@ -605,30 +629,6 @@ if joints_df is not None and members_df is not None:
             st.success("Assigned model published to shared Geometry Builder session and canonical FEM handoff record.")
         except ValueError as exc:
             st.error(f"Model publication blocked: {exc}")
-
-    st.markdown("#### Canonical model JSON round-trip")
-    uploaded_model = st.file_uploader(
-        "Import canonical assigned model JSON", type=["json"],
-        key="main_structure_canonical_json_import",
-    )
-    if st.button("Validate and load imported model", disabled=uploaded_model is None,
-                 key="main_structure_import_json"):
-        try:
-            restored = deserialize_canonical_model(uploaded_model.getvalue())
-            st.session_state["main_structure_joints"] = pd.DataFrame(restored["joints"])
-            st.session_state["main_structure_members"] = pd.DataFrame(restored["members"])
-            st.session_state["main_structure_profiles"] = pd.DataFrame(restored["profile_catalog"])
-            st.session_state["main_structure_model_source"] = restored.get("model_source", "IMPORTED CANONICAL MODEL")
-            st.session_state["main_structure_model"] = restored
-            st.session_state["main_structure_model_metadata"] = restored.get("model_metadata", {})
-            st.session_state["geometry_joints"] = pd.DataFrame(restored["joints"])
-            st.session_state["geometry_members"] = pd.DataFrame(restored["members"])
-            st.session_state["geometry_validation_report"] = restored["geometry_validation"]
-            _bump_main_structure_editor_revision()
-            st.success("Canonical model JSON passed validation and was loaded into the shared model session.")
-            st.rerun()
-        except Exception as exc:
-            st.error("Canonical model import blocked: " + str(exc))
 
     payload = {
         "schema_version": "2.1", "record_type": "main_structure_model",
