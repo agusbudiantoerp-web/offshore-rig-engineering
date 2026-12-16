@@ -150,7 +150,8 @@ audit_record = {
     "benchmark_status": "CANTILEVER_ONLY" if bench else "NOT_RUN",
     "portal_frame_benchmark": "PASS" if st.session_state.get("s6_portal", {}).get("passed") else "NOT_RUN_OR_FAILED",
     "3d_frame_independent_benchmark": "PASS" if st.session_state.get("s6_space3d", {}).get("passed") else "NOT_RUN_OR_FAILED",
-    "automatic_refinement": "COMPLETED" if auto_ref else "NOT_RUN",\n    "api_rp2a_numerical_capacity": "NOT_IMPLEMENTED",
+    "automatic_refinement": "COMPLETED" if auto_ref else "NOT_RUN",
+    "api_rp2a_numerical_capacity": "NOT_IMPLEMENTED",
     "aisc_360_numerical_capacity": "PRELIMINARY_SCREEN_ONLY",
     "engineering_status": "REVIEW REQUIRED",
 }
