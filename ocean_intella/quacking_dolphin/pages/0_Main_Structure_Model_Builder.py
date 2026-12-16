@@ -22,7 +22,7 @@ from engineering_validation.geometry.main_structure_model import (
 from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, delete_node
 from engineering_validation.geometry.geometry_register import validate_geometry
 from engineering_validation.geometry.member_assignment import (
-    MATERIALS, apply_member_assignments, default_profile_catalog,
+    MATERIALS, apply_member_assignments, default_profile_catalog, infer_local_y_reference,
     validate_member_assignments, validate_profile_catalog,
 )
 
@@ -323,7 +323,7 @@ if joints_df is not None and members_df is not None:
     members_df = members_df.copy()
     assignment_defaults = {
         "profile_id": "MODEL_DEFAULT", "material_grade": "S355",
-        "section_roll_deg": 0.0, "local_y_reference": "GLOBAL_Z",
+        "section_roll_deg": 0.0, "local_y_reference": "",
         "start_connection_type": "WELDED", "end_connection_type": "WELDED",
         "start_connection_id": "", "end_connection_id": "",
         "start_bolt_count": 4, "start_bolt_diameter_mm": 20.0, "start_weld_leg_mm": 8.0,
@@ -334,11 +334,20 @@ if joints_df is not None and members_df is not None:
             members_df[column] = default
         else:
             members_df[column] = members_df[column].where(members_df[column].notna(), default)
+    joint_lookup = {str(r["joint_id"]): r for r in joints_df.to_dict("records")}
     for row_index, row in members_df.iterrows():
         if not str(row.get("start_connection_id", "")).strip():
             members_df.at[row_index, "start_connection_id"] = f'CONN_{row.get("start_joint", "START")}'
         if not str(row.get("end_connection_id", "")).strip():
             members_df.at[row_index, "end_connection_id"] = f'CONN_{row.get("end_joint", "END")}'
+        if not str(row.get("local_y_reference", "")).strip():
+            start = joint_lookup.get(str(row.get("start_joint")))
+            end = joint_lookup.get(str(row.get("end_joint")))
+            if start is not None and end is not None:
+                members_df.at[row_index, "local_y_reference"] = infer_local_y_reference(
+                    [start["x_m"], start["y_m"], start["z_m"]],
+                    [end["x_m"], end["y_m"], end["z_m"]],
+                )
     profile_ids = profiles_df["profile_id"].dropna().astype(str).tolist() if "profile_id" in profiles_df else []
     if "MODEL_DEFAULT" in profile_ids:
         pass
