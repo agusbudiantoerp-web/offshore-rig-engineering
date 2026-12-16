@@ -74,20 +74,11 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
                     continue
                 try:
                     state = frame.evaluate(
-                        """() => {
-                            const gd = document.querySelector('.js-plotly-plot');
-                            return {
-                                ready: window.__cadPlotReady === true,
-                                traceNames: gd ? gd.data.map(trace => trace.name) : []
-                            };
-                        }"""
+                        "() => ({ready:window.__cadPlotReady === true, mode:window.__cadPlotMode || ''})"
                     )
-                    names = state["traceNames"]
-                    mode_ready = (
-                        "Snap points" in names if expected_mode == "Place node"
-                        else "Nodes" in names and "Snap points" not in names
-                    )
-                    if frame.locator(".js-plotly-plot").count() and state["ready"] and mode_ready:
+                    if (frame.locator(".js-plotly-plot").count()
+                            and state["ready"]
+                            and state["mode"] == expected_mode):
                         return frame
                 except Exception:
                     continue
