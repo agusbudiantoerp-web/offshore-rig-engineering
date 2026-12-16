@@ -17,7 +17,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Marine-blue design system. Kept in the entrypoint so every page shares it.
+# Marine-blue navigation with a warm sunset-orange canvas. Shared by every page.
 st.markdown(
     """
     <style>
@@ -27,12 +27,25 @@ st.markdown(
         --ocean-700: #075477;
         --ocean-500: #0786A8;
         --ocean-300: #63C5D8;
-        --seafoam: #DDF3F5;
-        --canvas: #F3F8FB;
-        --ink: #102F43;
+        --sunset-100: #FFF4E8;
+        --sunset-200: #FCE6D1;
+        --sunset-300: #F7D2B4;
+        --canvas: #FBE7D5;
+        --panel: #FFFCF8;
+        --ink: #183247;
     }
-    .stApp { background: var(--canvas); color: var(--ink); }
-    [data-testid="stHeader"] { background: rgba(243,248,251,.92); }
+    .stApp,
+    [data-testid="stAppViewContainer"],
+    [data-testid="stMain"] {
+        background: var(--canvas);
+        color: var(--ink);
+    }
+    [data-testid="stMain"] .block-container {
+        background: transparent;
+    }
+    [data-testid="stHeader"] {
+        background: rgba(251,231,213,.96);
+    }
     [data-testid="stSidebar"] {
         background: linear-gradient(180deg, #06283D 0%, #0A3B59 58%, #075477 100%);
         border-right: 1px solid rgba(99,197,216,.24);
@@ -62,15 +75,38 @@ st.markdown(
         font-size: .88rem;
     }
     [data-testid="stSidebar"] hr { border-color: rgba(189,226,237,.22); }
-    h1, h2, h3 { color: #0A3B59; letter-spacing: -.025em; }
-    [data-testid="stMetric"] {
-        background: #FFFFFF;
-        border: 1px solid #D6E7EE;
-        border-radius: 12px;
-        padding: 14px 16px;
-        box-shadow: 0 2px 8px rgba(6,40,61,.035);
+    [data-testid="stMain"] h1,
+    [data-testid="stMain"] h2,
+    [data-testid="stMain"] h3,
+    [data-testid="stMain"] p,
+    [data-testid="stMain"] label,
+    [data-testid="stMain"] [data-testid="stMarkdownContainer"] {
+        color: var(--ink);
     }
-    [data-testid="stMetricLabel"] { color: #42677A; }
+    [data-testid="stMetric"],
+    [data-testid="stExpander"],
+    [data-testid="stDataFrame"],
+    [data-testid="stTable"] {
+        background: var(--panel);
+        border: 1px solid #EAD2BD;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(75,45,22,.045);
+    }
+    [data-testid="stMetric"] { padding: 14px 16px; }
+    [data-testid="stMetricLabel"] { color: #5E6870; }
+    [data-testid="stMetricValue"],
+    [data-testid="stMetricDelta"] { color: #183247; }
+    [data-testid="stMain"] input,
+    [data-testid="stMain"] textarea,
+    [data-testid="stMain"] [data-baseweb="select"] > div {
+        background: #FFFCF8;
+        color: #183247;
+        border-color: #D9B99D;
+    }
+    [data-testid="stMain"] input::placeholder,
+    [data-testid="stMain"] textarea::placeholder {
+        color: #786D65;
+    }
     div.stButton > button[kind="primary"],
     div.stFormSubmitButton > button[kind="primary"] {
         background: #087F9F;
