@@ -111,3 +111,29 @@ def build_canonical_handoff(joints: list[dict], members: list[dict],
         },
         "engineering_status": "REVIEW REQUIRED",
     }
+
+
+def resolve_plotly_click_target(event: dict, mode: str, member_trace_ids: list[str],
+                                joints: list[dict], snap_points: list[tuple]) -> dict | None:
+    """Resolve streamlit-plotly-events payloads using curve/point indices.
+
+    The upstream component forwards x/y and curve/point indices only; it drops
+    z and customdata. This resolver maps those indices back to canonical data.
+    """
+    try:
+        curve = int(event.get("curveNumber", -1))
+        point = int(event.get("pointNumber", -1))
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if mode == "Place node":
+        if curve == len(member_trace_ids) and 0 <= point < len(snap_points):
+            xyz = tuple(float(v) for v in snap_points[point])
+            return {"kind": "snap_node", "xyz": xyz}
+        return None
+    if mode == "Select / inspect" and 0 <= curve < len(member_trace_ids):
+        return {"kind": "member", "member_id": str(member_trace_ids[curve])}
+    node_curve = len(member_trace_ids)
+    if mode in ("Connect elements", "Select / inspect") and curve == node_curve:
+        if 0 <= point < len(joints):
+            return {"kind": "node", "joint_id": str(joints[point].get("joint_id"))}
+    return None
