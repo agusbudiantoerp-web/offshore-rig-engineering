@@ -137,10 +137,10 @@ These are **stored notebook output snapshots**, not fresh reproducibility runs a
 ## 6. Numerical audit items before result use
 
 1. The dynamic integrator is called as `solve_ivp(dynamic_func, (0,max_t),q0,args=(q,))` with default adaptive controls; no explicit `rtol`, `atol`, `max_step` or `t_eval` is recorded.
-2. The post-processing cell computes `dt = max_t / us_.shape[0]` and uses it to finite-difference velocity history. `solve_ivp` returns adaptive, generally non-uniform `us.t` samples. Using one constant `dt` rather than actual `np.diff(us.t)` is not justified by the notebook and makes the recovered dynamic top-force baseline provisional.
+2. The original source notebook still contains `dt = max_t / us_.shape[0]`. The in-memory adapter now replaces this with `np.diff(us.t)` and interval-midpoint force timestamps in cells 141–142, 146–147 and 149. The original notebook remains unchanged; the corrected dynamic result still needs long-run reproduction and review.
 3. `C` computes a numerical gradient of `M` with `numdifftools` inside the ODE right-hand side. The saved v8a run takes about 26 minutes; v8b was interrupted. Interactive execution and mesh/time-step studies require runtime/performance assessment.
 4. `fip`, `kp`, `kd`, generalized-force sign conventions, RAO wave input, vessel restoring derivation and some reference coordinates need documented units/derivations.
-5. The saved v8a dynamic force result must not be treated as an independent verified baseline until non-uniform time post-processing and repeatability are resolved.
+5. The saved v8a dynamic force result remains a historical snapshot. The corrected adapter output must be reproduced, compared with the historical snapshot, and reviewed for mesh/time-step sensitivity before acceptance.
 
 ## 7. J-lay source search
 
