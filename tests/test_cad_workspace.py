@@ -1,6 +1,6 @@
 import unittest
 
-from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, delete_node
+from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, delete_node, resolve_plotly_click_target
 from engineering_validation.geometry.geometry_register import validate_geometry
 
 
@@ -32,6 +32,30 @@ class CADWorkspaceTests(unittest.TestCase):
             connect_nodes(joints, members, b, a, self.profile)
         with self.assertRaises(ValueError):
             delete_node(joints, members, a)
+
+    def test_plotly_event_indices_recover_z_and_entity_identity(self):
+        joints = [
+            {"joint_id": "J1", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "J2", "x_m": 0.0, "y_m": 0.0, "z_m": 8.0},
+        ]
+        snap_points = [(0.0, 0.0, 0.0), (0.0, 0.0, 8.0)]
+        # streamlit-plotly-events only returns x/y and curve/point indices;
+        # z and customdata are intentionally absent from this payload.
+        place = resolve_plotly_click_target(
+            {"curveNumber": 0, "pointNumber": 1, "x": 0.0, "y": 0.0},
+            "Place node", [], joints, snap_points,
+        )
+        self.assertEqual(place, {"kind": "snap_node", "xyz": (0.0, 0.0, 8.0)})
+        connect = resolve_plotly_click_target(
+            {"curveNumber": 0, "pointNumber": 1, "x": 0.0, "y": 0.0},
+            "Connect elements", [], joints, [],
+        )
+        self.assertEqual(connect, {"kind": "node", "joint_id": "J2"})
+        select_member = resolve_plotly_click_target(
+            {"curveNumber": 1, "pointNumber": 0},
+            "Select / inspect", ["E1", "E2"], joints, [],
+        )
+        self.assertEqual(select_member, {"kind": "member", "member_id": "E2"})
 
     def test_unused_node_can_be_deleted(self):
         joints, a = add_node([], 1, 2, 3)
