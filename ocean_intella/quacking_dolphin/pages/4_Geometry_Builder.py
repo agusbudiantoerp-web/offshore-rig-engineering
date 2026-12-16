@@ -15,7 +15,6 @@ if str(REPO_ROOT) not in sys.path:
 from engineering_validation.geometry.geometry_register import validate_geometry
 from engineering_validation.standards_registry import METHODS, list_standards, resolve_design_basis
 
-st.set_page_config(page_title="Geometry Builder", page_icon="📐", layout="wide")
 st.title("Geometry Builder")
 st.caption("JOINT & MEMBER REGISTER · CONNECTIVITY SCREENING · NO STRUCTURAL SOLVER")
 st.warning("Geometry entered here is user-supplied. This page checks data integrity and basic section dimensions only. It does not verify drawings, code compliance, joint capacity, buckling, fatigue, marine growth, corrosion allowance, or design suitability.")
