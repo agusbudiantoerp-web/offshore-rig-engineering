@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
 from engineering_validation.geometry.main_structure_model import (
     build_manual_grid, build_template, to_legacy_geometry,
 )
-from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, delete_node, build_canonical_handoff
+from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, delete_node, build_canonical_handoff, resolve_plotly_click_target
 from engineering_validation.geometry.geometry_register import validate_geometry
 from engineering_validation.geometry.member_assignment import (
     MATERIALS, apply_member_assignments, default_profile_catalog, infer_local_y_reference, update_member_assignment,
@@ -101,10 +101,12 @@ if mode == "3D CAD manual drawing":
     members_now = st.session_state["main_structure_members"].to_dict("records")
     node_map_cad = {str(r["joint_id"]): r for r in joints_now if r.get("joint_id")}
     cad_fig = go.Figure()
+    member_trace_ids = []
     for member in members_now:
         a = node_map_cad.get(str(member.get("start_joint")))
         b = node_map_cad.get(str(member.get("end_joint")))
         if a is not None and b is not None:
+            member_trace_ids.append(str(member.get("member_id")))
             cad_fig.add_trace(go.Scatter3d(
                 x=[float(a["x_m"]), float(b["x_m"])], y=[float(a["y_m"]), float(b["y_m"])],
                 z=[float(a["z_m"]), float(b["z_m"])], mode="lines",
@@ -112,6 +114,7 @@ if mode == "3D CAD manual drawing":
                 customdata=[str(member.get("member_id")), str(member.get("member_id"))],
                 name=str(member.get("member_id", "Element")),
                 hovertemplate=f'{member.get("member_id", "Element")} · {member.get("start_joint")} → {member.get("end_joint")}<extra></extra>'))
+    snap_points = []
     if show_snap and snap_count <= 5000:
         snap_points = list(itertools.product(x_values, y_values, z_values))
         cad_fig.add_trace(go.Scatter3d(
@@ -132,14 +135,17 @@ if mode == "3D CAD manual drawing":
                "aspectmode":"data", "xaxis":{"range":[0,float(x_extent)]},
                "yaxis":{"range":[0,float(y_extent)]}, "zaxis":{"range":[0,float(z_extent)]}},
         margin={"l":0,"r":0,"t":10,"b":0})
+    st.caption(f"CAD state: {len(joints_now)} nodes · {len(members_now)} elements")
     st.markdown("**3D work area** — rotate, pan, zoom, then click a snap point or node.")
     clicked = plotly_events(cad_fig, click_event=True, select_event=False, hover_event=False,
                             override_height=680, key=f"jacket_cad_3d_click_{cad_mode}")
     if clicked:
         event = clicked[-1]
-        if cad_mode == "Place node" and snap_count <= 5000:
-            xyz = (round(float(event.get("x", 0.0)), 6), round(float(event.get("y", 0.0)), 6),
-                   round(float(event.get("z", 0.0)), 6))
+        target = resolve_plotly_click_target(
+            event, cad_mode, member_trace_ids, joints_now, snap_points
+        )
+        if target and target["kind"] == "snap_node":
+            xyz = tuple(round(float(v), 6) for v in target["xyz"])
             signature = ("place",) + xyz
             if st.session_state.get("cad_last_event") != signature:
                 try:
@@ -148,40 +154,29 @@ if mode == "3D CAD manual drawing":
                     st.session_state["main_structure_model_source"] = "MANUAL 3D CAD"
                     st.session_state["cad_last_event"] = signature
                     st.session_state["cad_selected_nodes"] = [new_id]
-                    st.success(f"Node {new_id} created at X={xyz[0]:.3f}, Y={xyz[1]:.3f}, Z={xyz[2]:.3f} m.")
                     st.rerun()
                 except ValueError as exc:
                     st.warning(str(exc))
-        elif cad_mode in ("Connect elements", "Select / inspect"):
-            if cad_mode == "Select / inspect" and event.get("customdata"):
-                member_candidate = event.get("customdata")
-                if isinstance(member_candidate, (list, tuple)):
-                    member_candidate = member_candidate[0] if member_candidate else None
-                if member_candidate and any(str(m.get("member_id")) == str(member_candidate) for m in members_now):
-                    st.session_state["cad_selected_member"] = str(member_candidate)
-                    st.session_state["cad_last_event"] = ("member", str(member_candidate))
-                    st.rerun()
-            node_id = event.get("customdata")
-            if isinstance(node_id, (list, tuple)):
-                node_id = node_id[0] if node_id else None
-            if node_id is None:
-                candidates = sorted(node_map_cad.items(), key=lambda kv: (
-                    (float(kv[1]["x_m"])-float(event.get("x", 0)))**2 +
-                    (float(kv[1]["y_m"])-float(event.get("y", 0)))**2 +
-                    (float(kv[1]["z_m"])-float(event.get("z", 0)))**2))
-                node_id = candidates[0][0] if candidates else None
-            if node_id in node_map_cad:
-                signature = (cad_mode, str(node_id))
-                if st.session_state.get("cad_last_event") != signature:
-                    if cad_mode == "Connect elements":
-                        chosen = list(st.session_state["cad_selected_nodes"])
-                        if str(node_id) not in chosen:
-                            chosen.append(str(node_id))
-                        st.session_state["cad_selected_nodes"] = chosen[-2:]
-                    else:
-                        st.session_state["cad_selected_nodes"] = [str(node_id)]
-                    st.session_state["cad_last_event"] = signature
-                    st.rerun()
+        elif target and target["kind"] == "member":
+            member_candidate = target["member_id"]
+            signature = ("member", member_candidate)
+            if st.session_state.get("cad_last_event") != signature:
+                st.session_state["cad_selected_member"] = member_candidate
+                st.session_state["cad_last_event"] = signature
+                st.rerun()
+        elif target and target["kind"] == "node":
+            node_id = target["joint_id"]
+            signature = (cad_mode, node_id)
+            if st.session_state.get("cad_last_event") != signature:
+                if cad_mode == "Connect elements":
+                    chosen = list(st.session_state["cad_selected_nodes"])
+                    if node_id not in chosen:
+                        chosen.append(node_id)
+                    st.session_state["cad_selected_nodes"] = chosen[-2:]
+                else:
+                    st.session_state["cad_selected_nodes"] = [node_id]
+                st.session_state["cad_last_event"] = signature
+                st.rerun()
     if cad_mode == "Connect elements":
         chosen_nodes = list(st.session_state["cad_selected_nodes"])
         st.write("Selected connection nodes:", " → ".join(chosen_nodes) if chosen_nodes else "Click the first node, then the second node.")
