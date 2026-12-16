@@ -77,6 +77,10 @@ if mode == "3D CAD manual drawing":
     if "cad_selected_nodes" not in st.session_state:
         st.session_state["cad_selected_nodes"] = []
     cad_mode = st.radio("CAD tool", ["Place node", "Connect elements", "Select / inspect"], horizontal=True, key="cad_tool_mode")
+    if st.session_state.get("cad_previous_tool") != cad_mode:
+        st.session_state["cad_selected_nodes"] = []
+        st.session_state["cad_last_event"] = None
+        st.session_state["cad_previous_tool"] = cad_mode
     w1, w2, w3, w4 = st.columns(4)
     with w1:
         snap_step = st.number_input("Snap spacing (m)", min_value=0.25, max_value=10.0, value=2.0, step=0.25, key="cad_snap_step")
@@ -130,7 +134,7 @@ if mode == "3D CAD manual drawing":
         margin={"l":0,"r":0,"t":10,"b":0})
     st.markdown("**3D work area** — rotate, pan, zoom, then click a snap point or node.")
     clicked = plotly_events(cad_fig, click_event=True, select_event=False, hover_event=False,
-                            override_height=680, key="jacket_cad_3d_click")
+                            override_height=680, key=f"jacket_cad_3d_click_{cad_mode}")
     if clicked:
         event = clicked[-1]
         if cad_mode == "Place node" and snap_count <= 5000:
