@@ -42,7 +42,7 @@ class CADWorkspaceTests(unittest.TestCase):
         # streamlit-plotly-events only returns x/y and curve/point indices;
         # z and customdata are intentionally absent from this payload.
         place = resolve_plotly_click_target(
-            {"curveNumber": 0, "pointNumber": 1, "x": 0.0, "y": 0.0},
+            {"curve_number": 0, "point_number": 1, "point_index": 1, "x": 0.0, "y": 0.0},
             "Place node", [], joints, snap_points,
         )
         self.assertEqual(place, {"kind": "snap_node", "xyz": (0.0, 0.0, 8.0)})
@@ -52,7 +52,7 @@ class CADWorkspaceTests(unittest.TestCase):
         )
         self.assertEqual(connect, {"kind": "node", "joint_id": "J2"})
         select_member = resolve_plotly_click_target(
-            {"curveNumber": 1, "pointNumber": 0},
+            {"curve_number": 1, "point_number": 0, "point_index": 0},
             "Select / inspect", ["E1", "E2"], joints, [],
         )
         self.assertEqual(select_member, {"kind": "member", "member_id": "E2"})
