@@ -163,8 +163,23 @@ def run_project_pipelay_ga(
     issues = _validate_project(project) + _validate_bounds(bounds) + _validate_config(config)
     if issues:
         raise ValidationError("Pipelay GA preflight failed: " + " ".join(issues))
-    if constraints.penalty_multiplier <= 1 or constraints.invalid_result_fitness <= 0:
-        raise ValidationError("GA penalty settings are invalid.")
+    constraint_values = (
+        constraints.touchdown_stress_ratio_min,
+        constraints.touchdown_stress_ratio_max,
+        constraints.barge_stress_ratio_max,
+        constraints.penalty_multiplier,
+        constraints.invalid_result_fitness,
+    )
+    if not all(math.isfinite(float(value)) for value in constraint_values):
+        raise ValidationError("GA constraint values must be finite.")
+    if (
+        constraints.touchdown_stress_ratio_min < 0
+        or constraints.touchdown_stress_ratio_min >= constraints.touchdown_stress_ratio_max
+        or constraints.barge_stress_ratio_max <= 0
+        or constraints.penalty_multiplier <= 1
+        or constraints.invalid_result_fitness <= 0
+    ):
+        raise ValidationError("GA penalty or stress-ratio constraint settings are invalid.")
 
     try:
         from deap import base, creator, tools
@@ -258,8 +273,11 @@ def run_project_pipelay_ga(
 
     source_manifest = {
         "static_solver": "ocean_intella/pipelay_profile_optimization/static_pipelay.py",
+        "static_solver_git_blob_sha": "ce2886dd38c1ab849a95325e0adb3f29cf2c6968",
         "legacy_ga_source": "ocean_intella/pipelay_profile_optimization/pipelay_profile_ga_optimization.py",
+        "legacy_ga_git_blob_sha": "a36b70bb1963bf6fc2faed99115225dbe568f950",
         "elitism_helper": "ocean_intella/pipelay_profile_optimization/elitism.py",
+        "elitism_helper_git_blob_sha": "b47dd443ae5cad9ab2d656550fb8e0bc4d8f8e95",
         "objective": "minimize top tension in kN",
         "constraints": asdict(constraints),
         "legacy_ga_settings": {
