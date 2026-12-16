@@ -116,8 +116,15 @@ def build_pipelay_ga_report_pdf(
     config_rows = [["Setting", "Value"]] + [[str(k), str(v)] for k, v in config.items()]
     config_rows += [["Evaluations", str(result.get("evaluation_count", "Not recorded"))]]
     manifest = result.get("source_manifest", {})
-    for label, key in (("Legacy static solver", "static_solver"), ("Legacy GA source", "legacy_ga_source"),
-                       ("Elitism helper", "elitism_helper"), ("Governing equations modified", "legacy_equations_modified")):
+    for label, key in (
+        ("Legacy static solver", "static_solver"),
+        ("Static solver Git blob SHA", "static_solver_git_blob_sha"),
+        ("Legacy GA source", "legacy_ga_source"),
+        ("Legacy GA Git blob SHA", "legacy_ga_git_blob_sha"),
+        ("Elitism helper", "elitism_helper"),
+        ("Elitism helper Git blob SHA", "elitism_helper_git_blob_sha"),
+        ("Governing equations modified", "legacy_equations_modified"),
+    ):
         config_rows.append([label, str(manifest.get(key, ""))])
     story.append(Table(config_rows, colWidths=[65*mm, 111*mm], style=TableStyle([
         ("BACKGROUND", (0,0), (0,-1), colors.whitesmoke),
