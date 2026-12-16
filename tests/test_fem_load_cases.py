@@ -24,6 +24,28 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assembly=assemble_global_stiffness(self.model)
         self.restraints={"A":[True]*6}
 
+    def test_distributed_load_reactions_and_tip_deflection_match_closed_form(self):
+        q = 100.0
+        length = 10.0
+        case = build_load_case(self.model, self.assembly, {
+            "case_id": "LQ1", "type": "LIVE",
+            "member_load_global_N_per_m": [q, 0.0, 0.0],
+        })
+        result = solve_load_case(self.assembly, case, self.restraints)
+        reaction = np.asarray(result["support_reactions"]["A"])
+        inertia = self.assembly["element_data"][0]["section_properties"]["Iz_m4"]
+        modulus = self.assembly["element_data"][0]["E_pa"]
+        self.assertAlmostEqual(abs(reaction[0]), q*length, places=7)
+        self.assertAlmostEqual(abs(reaction[4]), q*length**2/2.0, places=6)
+        expected_tip = q*length**4/(8.0*modulus*inertia)
+        self.assertAlmostEqual(result["joint_displacements"]["B"][0], expected_tip, places=10)
+        self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
+
+    def test_load_case_solver_rejects_non_boolean_restraint_flags(self):
+        case = build_load_case(self.model, self.assembly, {"case_id": "D1", "type": "DEAD"})
+        with self.assertRaisesRegex(ValueError, "must be Boolean"):
+            solve_load_case(self.assembly, case, {"A": [1, True, True, True, True, True]})
+
     def test_wave_number_satisfies_finite_depth_dispersion(self):
         T=10.0; h=40.0; k=wave_number(T,h)
         omega=2*np.pi/T
