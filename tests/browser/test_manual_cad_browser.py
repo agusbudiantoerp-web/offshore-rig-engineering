@@ -73,7 +73,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
                 if frame == self.page.main_frame:
                     continue
                 try:
-                    if frame.locator(".js-plotly-plot").count():
+                    if frame.locator(".js-plotly-plot").count() and frame.evaluate("() => window.__cadPlotReady === true"):
                         return frame
                 except Exception:
                     continue
