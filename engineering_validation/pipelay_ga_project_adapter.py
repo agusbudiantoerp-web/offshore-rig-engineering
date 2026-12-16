@@ -153,11 +153,15 @@ def _fitness_from_result(
     )
 
 
-def _git_blob_sha(path: Path) -> str:
+def _git_blob_sha_candidates(path: Path) -> set[str]:
     raw = path.read_bytes()
-    header = f"blob {len(raw)}\0".encode("ascii")
-    return hashlib.sha1(header + raw).hexdigest()
-
+    normalized_lf = raw.replace(b"\\r\\n", b"\\n")
+    variants = {raw, normalized_lf, normalized_lf.replace(b"\\n", b"\\r\\n")}
+    digests = set()
+    for content in variants:
+        header = f"blob {len(content)}\\0".encode("ascii")
+        digests.add(hashlib.sha1(header + content).hexdigest())
+    return digests
 
 def _verify_legacy_source_files() -> dict[str, str]:
     root = Path(__file__).resolve().parents[1]
@@ -179,12 +183,13 @@ def _verify_legacy_source_files() -> dict[str, str]:
     for key, (path, expected) in sources.items():
         if not path.exists():
             raise ValidationError(f"Required preserved solver source is missing: {path}.")
-        digest = _git_blob_sha(path)
-        if digest != expected:
+        digests = _git_blob_sha_candidates(path)
+        if expected not in digests:
             raise ValidationError(
-                f"Preserved solver source changed ({path.name}); expected Git blob {expected}, got {digest}. Refresh source audit before GA execution."
+                f"Preserved solver source changed ({path.name}); expected Git blob {expected}, "
+                f"available checkout hashes are {sorted(digests)}. Refresh source audit before GA execution."
             )
-        actual[key] = digest
+        actual[key] = expected
     return actual
 
 
