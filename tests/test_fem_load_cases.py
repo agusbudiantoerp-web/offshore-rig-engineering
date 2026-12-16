@@ -264,7 +264,7 @@ class FEMLoadCaseTests(unittest.TestCase):
     def test_live_load_vector_rejects_nonfinite_values_before_member_iteration(self):
         for vector in ([float("nan"), 0.0, 0.0], [0.0, float("inf"), 0.0]):
             with self.subTest(vector=vector):
-                with self.assertRaisesRegex(ValueError, "three finite values"):
+                with self.assertRaisesRegex(ValueError, "3 finite values"):
                     build_load_case(self.model, self.assembly, {
                         "case_id": "LIVE_BAD", "type": "LIVE",
                         "member_load_global_N_per_m": vector,
