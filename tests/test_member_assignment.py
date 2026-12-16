@@ -4,7 +4,7 @@ from pathlib import Path
 
 from engineering_validation.geometry.member_assignment import (
     MATERIALS, apply_member_assignments, default_profile_catalog,
-    validate_member_assignments, validate_profile_catalog,
+    validate_member_assignments, validate_profile_catalog, update_member_assignment,
 )
 
 
