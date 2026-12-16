@@ -22,7 +22,7 @@ from engineering_validation.geometry.main_structure_model import (
 from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, delete_node
 from engineering_validation.geometry.geometry_register import validate_geometry
 from engineering_validation.geometry.member_assignment import (
-    MATERIALS, apply_member_assignments, default_profile_catalog, infer_local_y_reference,
+    MATERIALS, apply_member_assignments, default_profile_catalog, infer_local_y_reference, update_member_assignment,
     validate_member_assignments, validate_profile_catalog,
 )
 
@@ -353,7 +353,8 @@ if joints_df is not None and members_df is not None:
         pass
     elif profile_ids:
         members_df["profile_id"] = members_df["profile_id"].where(members_df["profile_id"].isin(profile_ids), profile_ids[0])
-    members_df = st.data_editor(
+    members_before_edit = members_df.to_dict("records")
+    members_edited = st.data_editor(
         members_df, num_rows="dynamic", use_container_width=True, key="main_structure_member_assignment_editor",
         column_config={
             "member_id": st.column_config.TextColumn("Member ID", disabled=True),
@@ -372,6 +373,27 @@ if joints_df is not None and members_df is not None:
             "end_bolt_diameter_mm": st.column_config.NumberColumn("End bolt Ø (mm)", min_value=1.0),
             "end_weld_leg_mm": st.column_config.NumberColumn("End weld leg (mm)", min_value=1.0),
         })
+    assignment_fields = (
+        "profile_id", "material_grade", "section_roll_deg", "local_y_reference",
+        "start_connection_type", "end_connection_type", "start_connection_id", "end_connection_id",
+        "start_bolt_count", "start_bolt_diameter_mm", "start_weld_leg_mm",
+        "end_bolt_count", "end_bolt_diameter_mm", "end_weld_leg_mm",
+    )
+    working_members = [dict(row) for row in members_before_edit]
+    original_ids = {str(row.get("member_id")) for row in members_before_edit}
+    edited_records = members_edited.to_dict("records")
+    edited_ids = {str(row.get("member_id")) for row in edited_records}
+    for edited_row in edited_records:
+        member_id = str(edited_row.get("member_id", ""))
+        if member_id in original_ids:
+            updates = {field: edited_row.get(field) for field in assignment_fields}
+            working_members = update_member_assignment(working_members, member_id, updates)
+        else:
+            working_members.append(dict(edited_row))
+    members_df = pd.DataFrame([
+        row for row in working_members
+        if str(row.get("member_id", "")) in edited_ids
+    ])
     st.session_state["main_structure_members"] = members_df
     st.markdown("#### Element selection and deletion")
     existing_member_ids = members_df["member_id"].dropna().astype(str).tolist() if "member_id" in members_df else []
