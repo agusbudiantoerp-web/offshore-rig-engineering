@@ -1,7 +1,7 @@
-"""Real Chromium browser smoke for native Streamlit 3D CAD point selection.
+"""Real Chromium browser smoke for local Streamlit 3D CAD click events.
 
-The test emits Plotly selection events on the native chart and verifies the
-Streamlit app updates the CAD model and publishes its canonical handoff.
+The test emits Plotly click events inside the local component iframe and verifies
+the Streamlit app updates the CAD model and publishes its canonical handoff.
 """
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self.page.get_by_text("CAD state: 1 nodes · 0 elements", exact=True).wait_for(timeout=30000)
 
         # With the default 2 m snap spacing, snap point #1 is (0,0,2).
-        self._emit_plotly_selection(0, 1, 0.0, 0.0, 2.0)
+        self._emit_plotly_click(0, 1, 0.0, 0.0, 2.0)
         self.page.get_by_text("CAD state: 2 nodes · 0 elements", exact=True).wait_for(timeout=30000)
 
         self.page.get_by_text("Connect elements", exact=True).click()
