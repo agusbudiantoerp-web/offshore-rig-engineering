@@ -18,6 +18,9 @@ class MemberAssignmentTests(unittest.TestCase):
                       "start_connection_type", "end_connection_type",
                       "start_bolt_diameter_mm", "start_weld_leg_mm"):
             self.assertIn(field, source)
+        self.assertIn("main_structure_editor_revision", source)
+        self.assertIn("main_structure_member_assignment_editor_{st.session_state['main_structure_editor_revision']}", source)
+        self.assertIn("_bump_main_structure_editor_revision()", source)
 
     def setUp(self):
         self.members = [
