@@ -170,3 +170,20 @@ def update_member_assignment(members: list[dict], member_id: str,
         raise ValueError(f"Expected exactly one member with ID {member_id!r}; found {len(matches)}.")
     rows[matches[0]].update(updates)
     return rows
+
+
+def infer_local_y_reference(start_xyz, end_xyz) -> str:
+    """Choose the global axis least parallel to a member's local x-axis."""
+    try:
+        delta = [float(b) - float(a) for a, b in zip(start_xyz, end_xyz)]
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Member end coordinates must be finite 3-vectors.") from exc
+    if len(delta) != 3 or not all(math.isfinite(v) for v in delta):
+        raise ValueError("Member end coordinates must be finite 3-vectors.")
+    length = math.sqrt(sum(v * v for v in delta))
+    if length <= 1e-12:
+        raise ValueError("Cannot infer local axes for a zero-length member.")
+    direction = [v / length for v in delta]
+    axes = {"GLOBAL_X": (1.0, 0.0, 0.0), "GLOBAL_Y": (0.0, 1.0, 0.0),
+            "GLOBAL_Z": (0.0, 0.0, 1.0)}
+    return min(axes, key=lambda name: abs(sum(a * b for a, b in zip(direction, axes[name]))))
