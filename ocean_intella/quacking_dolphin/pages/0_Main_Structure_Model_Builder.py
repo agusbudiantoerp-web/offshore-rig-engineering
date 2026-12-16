@@ -77,7 +77,64 @@ if mode == "3D CAD manual drawing":
         st.session_state["cad_selected_nodes"] = []
     if "cad_click_nonce" not in st.session_state:
         st.session_state["cad_click_nonce"] = 0
-    cad_mode = st.radio("CAD tool", ["Place node", "Connect elements", "Delete node", "Select / inspect"], horizontal=True, key="cad_tool_mode")
+    # CAD history stores canonical geometry snapshots so undo/redo never edits the FEM handoff separately.
+    for history_key in ("cad_undo_stack", "cad_redo_stack"):
+        if history_key not in st.session_state:
+            st.session_state[history_key] = []
+
+    def _cad_snapshot():
+        return {
+            "joints": st.session_state["main_structure_joints"].to_dict("records"),
+            "members": st.session_state["main_structure_members"].to_dict("records"),
+            "profiles": st.session_state["main_structure_profiles"].to_dict("records"),
+            "source": st.session_state.get("main_structure_model_source", "MANUAL 3D CAD"),
+        }
+
+    def _cad_restore(snapshot):
+        st.session_state["main_structure_joints"] = pd.DataFrame(snapshot["joints"])
+        st.session_state["main_structure_members"] = pd.DataFrame(snapshot["members"])
+        st.session_state["main_structure_profiles"] = pd.DataFrame(snapshot["profiles"])
+        st.session_state["main_structure_model_source"] = snapshot["source"]
+        st.session_state["cad_selected_nodes"] = []
+        st.session_state["cad_selected_member"] = None
+        st.session_state["cad_last_event"] = None
+        st.session_state["cad_click_nonce"] += 1
+
+    def _cad_record_change(before):
+        st.session_state["cad_undo_stack"].append(before)
+        st.session_state["cad_redo_stack"] = []
+
+    tool_col, undo_col, redo_col = st.columns([3, 1, 1])
+    with tool_col:
+        cad_mode = st.selectbox(
+            "CAD menu",
+            ["Place node", "Element · Connect nodes", "Node · Delete", "Select / inspect"],
+            index=["Place node", "Element · Connect nodes", "Node · Delete", "Select / inspect"].index(
+                st.session_state.get("cad_tool_mode", "Place node")
+                if st.session_state.get("cad_tool_mode", "Place node") in
+                ["Place node", "Element · Connect nodes", "Node · Delete", "Select / inspect"]
+                else "Place node"
+            ),
+            key="cad_menu_selection",
+        )
+    cad_mode = {
+        "Element · Connect nodes": "Connect elements",
+        "Node · Delete": "Delete node",
+    }.get(cad_mode, cad_mode)
+    with undo_col:
+        if st.button("↶ Undo", disabled=not st.session_state["cad_undo_stack"], key="cad_undo_action", use_container_width=True):
+            st.session_state["cad_redo_stack"].append(_cad_snapshot())
+            _cad_restore(st.session_state["cad_undo_stack"].pop())
+            st.rerun()
+    with redo_col:
+        if st.button("↷ Redo", disabled=not st.session_state["cad_redo_stack"], key="cad_redo_action", use_container_width=True):
+            st.session_state["cad_undo_stack"].append(_cad_snapshot())
+            _cad_restore(st.session_state["cad_redo_stack"].pop())
+            st.rerun()
+    st.caption(
+        f"History: {len(st.session_state['cad_undo_stack'])} undo · "
+        f"{len(st.session_state['cad_redo_stack'])} redo"
+    )
     if st.session_state.get("cad_previous_tool") != cad_mode:
         st.session_state["cad_selected_nodes"] = []
         st.session_state["cad_last_event"] = None
@@ -137,7 +194,7 @@ if mode == "3D CAD manual drawing":
                "yaxis":{"range":[0,float(y_extent)]}, "zaxis":{"range":[0,float(z_extent)]}},
         margin={"l":0,"r":0,"t":10,"b":0})
     st.caption(f"CAD state: {len(joints_now)} nodes · {len(members_now)} elements")
-    st.markdown("**3D work area** — rotate, pan, zoom, then click a snap point or node.")
+    st.markdown("**3D work area** — rotate, pan, zoom, then click a snap point or node. Use the CAD menu for node placement/deletion or **Element · Connect nodes** to create a member between two nodes. Undo/Redo applies to geometry edits.")
     clicked_points = cad_plotly_click(
         cad_fig, key=f"jacket_cad_3d_click_{cad_mode}_{st.session_state['cad_click_nonce']}",
         mode=cad_mode, height=680
@@ -152,7 +209,7 @@ if mode == "3D CAD manual drawing":
             signature = ("place",) + xyz
             if st.session_state.get("cad_last_event") != signature:
                 try:
-                    new_joints, new_id = add_node(joints_now, *xyz)
+                    before_change = _cad_snapshot()\n                    new_joints, new_id = add_node(joints_now, *xyz)
                     st.session_state["main_structure_joints"] = pd.DataFrame(new_joints)
                     st.session_state["main_structure_model_source"] = "MANUAL 3D CAD"
                     st.session_state["cad_last_event"] = signature
