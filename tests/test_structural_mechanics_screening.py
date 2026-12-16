@@ -74,6 +74,32 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
         self.assertEqual(result["brace_member_count"],1)
         self.assertEqual(result["connected_member_actions"][1]["local_end_actions_N_Nm"]["N"],13.0)
 
+    def test_joint_actions_transform_to_global_and_report_geometry_and_failure_modes(self):
+        model={"joints":[{"joint_id":"C","x_m":0,"y_m":0,"z_m":0},
+          {"joint_id":"CH_END","x_m":2,"y_m":0,"z_m":0},
+          {"joint_id":"BR_END","x_m":0,"y_m":1,"z_m":0}],
+          "profile_catalog":[
+            {"profile_id":"CH","section_shape":"PIPE","outer_diameter_m":0.5,"wall_thickness_m":0.02},
+            {"profile_id":"BR","section_shape":"PIPE","outer_diameter_m":0.2,"wall_thickness_m":0.01}],
+          "members":[{"member_id":"CH1","start_joint":"C","end_joint":"CH_END","profile_id":"CH"},
+            {"member_id":"BR1","start_joint":"C","end_joint":"BR_END","profile_id":"BR"}]}
+        assembly={"element_data":[
+          {"member_id":"CH1","rotation_local_from_global":[[1,0,0],[0,1,0],[0,0,1]]},
+          {"member_id":"BR1","rotation_local_from_global":[[1,0,0],[0,1,0],[0,0,1]]}]}
+        response={"member_responses":[
+          {"member_id":"CH1","end_actions_local_N_Nm":[10,20,30,40,50,60,0,0,0,0,0,0]},
+          {"member_id":"BR1","end_actions_local_N_Nm":[100,200,300,400,500,600,0,0,0,0,0,0]}]}
+        result=tubular_joint_action_distribution(model,assembly,response,"C",["CH1"])
+        brace=result["connected_member_actions"][1]
+        self.assertEqual(brace["global_end_force_N"],[100.0,200.0,300.0])
+        self.assertAlmostEqual(brace["axial_action_along_joint_ray_N"],200.0)
+        pair=result["chord_brace_geometry_pairs"][0]
+        self.assertAlmostEqual(pair["beta_brace_to_chord_D_ratio"],0.4)
+        self.assertAlmostEqual(pair["gamma_chord_D_over_2t"],12.5)
+        self.assertGreaterEqual(len(result["potential_failure_mechanisms"]),5)
+        self.assertEqual(result["api_rp_2a_strength_check"],"BLOCKED_NOT_IMPLEMENTED")
+        self.assertEqual(result["engineering_status"],"REVIEW REQUIRED")
+
     def test_combined_load_interaction_includes_pressure_and_shear(self):
         result=combined_load_interaction_screen(self.profile,self.member["material_properties"],{
           "axial_tension_N":1e5,"My_Nm":1e4,"Mz_Nm":5e3,"shear_N":2e4,
