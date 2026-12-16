@@ -430,5 +430,56 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
 
 
+
+    def test_wave_only_morison_resultant_matches_independent_airy_quadrature(self):
+        # Independent numerical integration of linear Airy kinematics and
+        # Morison drag + inertia along the fully submerged vertical member.
+        rho = 1025.0
+        cd = 1.2
+        cm = 2.0
+        height = 2.0
+        period = 8.0
+        depth = 10.0
+        phase = 0.37
+        diameter = self.profile["outer_diameter_m"]
+        omega = 2.0 * np.pi / period
+        k = wave_number(period, depth)
+        amplitude = height / 2.0
+
+        case = build_load_case(self.model, self.assembly, {
+            "case_id": "WAVE_AIRY_INDEPENDENT",
+            "type": "WAVE_MORISON",
+            "water_density_kg_m3": rho,
+            "Cd": cd,
+            "Cm": cm,
+            "water_depth_m": depth,
+            "wave_height_m": height,
+            "wave_period_s": period,
+            "still_water_level_m": 0.0,
+            "current_speed_m_s": 0.0,
+            "phase_rad": phase,
+            "direction_global": [1.0, 0.0, 0.0],
+        })
+
+        # High-order Gauss-Legendre quadrature is independent of the
+        # production four-point consistent-load integration.
+        points, weights = np.polynomial.legendre.leggauss(160)
+        z = 0.5 * depth * (points + 1.0) - depth
+        dz_weights = 0.5 * depth * weights
+        z_relative = z + depth
+        ratio = np.cosh(k * z_relative) / np.sinh(k * depth)
+        velocity = amplitude * omega * ratio * np.cos(phase)
+        acceleration = amplitude * omega**2 * ratio * np.sin(phase)
+        drag = 0.5 * rho * cd * diameter * np.abs(velocity) * velocity
+        inertia = rho * cm * (np.pi * diameter**2 / 4.0) * acceleration
+        expected_resultant = float(np.sum((drag + inertia) * dz_weights))
+
+        equivalent = np.asarray(case["element_loads_local"]["M1"], dtype=float)
+        actual_resultant = equivalent[1] + equivalent[7]
+        self.assertGreater(expected_resultant, 0.0)
+        self.assertAlmostEqual(actual_resultant, expected_resultant, delta=2e-4 * expected_resultant)
+        self.assertLess(np.linalg.norm(equivalent[[0, 2, 3, 4, 6, 8, 9, 10]]), 1e-7)
+
+
 if __name__=="__main__":
     unittest.main()
