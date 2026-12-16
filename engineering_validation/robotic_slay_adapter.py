@@ -150,7 +150,14 @@ def prepare_v8a_notebook(
     path = NOTEBOOKS["v8a"]
     if not path.exists():
         raise RoboticPipelayAdapterError(f"Original v8a notebook is missing: {path}")
-    notebook = json.loads(path.read_text(encoding="utf-8"))
+    source_bytes = path.read_bytes()
+    git_blob_header = f"blob {len(source_bytes)}\\0".encode("ascii")
+    actual_blob_sha = hashlib.sha1(git_blob_header + source_bytes).hexdigest()
+    if actual_blob_sha != SOURCE_BLOB_SHA["v8a"]:
+        raise RoboticPipelayAdapterError(
+            "Original v8a notebook blob SHA changed; refresh the source audit before execution."
+        )
+    notebook = json.loads(source_bytes.decode("utf-8"))
     cells = notebook.get("cells", [])
     expected_count = 168
     if len(cells) != expected_count:
@@ -236,8 +243,9 @@ def prepare_v8a_notebook(
         "variant": "v8a",
         "source_path": str(path.relative_to(REPOSITORY_ROOT)),
         "source_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-        "source_blob_sha": SOURCE_BLOB_SHA["v8a"],
-        "changed_cell_indexes": sorted(changed_cells),
+        "source_blob_sha": actual_blob_sha,
+        "compatibility_shim": "Removed unused scipy.misc.derivative import from in-memory copy only.",
+        "changed_cell_indexes: sorted(changed_cells),
         "governing_equation_cells_modified": False,
         "inputs": asdict(inputs),
         "solver_controls": asdict(controls),
