@@ -295,9 +295,13 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self.assertEqual(len(exported["members"]), 1)
         self.assertEqual(exported["members"][0]["member_id"], "E_MAN_001")
 
-        uploader = self.page.locator('input[type="file"]').first
+        # Target the canonical-model uploader by its Streamlit container rather
+        # than the first file input on the page (other widgets may add inputs).
+        uploader = self.page.locator('div[data-testid="stFileUploader"] input[type="file"]').first
         uploader.set_input_files(exported_path)
-        self.page.get_by_role("button", name="Validate and load imported model").click()
+        import_button = self.page.get_by_role("button", name="Validate and load imported model")
+        expect(import_button).to_be_enabled(timeout=15000)
+        import_button.click()
         self.page.get_by_text("Canonical model JSON passed validation", exact=False).wait_for(timeout=30000)
         self.page.get_by_text("CAD state: 2 nodes · 1 elements", exact=True).wait_for(timeout=30000)
         self.page.get_by_text("E_MAN_001", exact=False).first.wait_for(timeout=30000)
