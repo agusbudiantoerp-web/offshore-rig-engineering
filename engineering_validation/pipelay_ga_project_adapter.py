@@ -33,6 +33,12 @@ LEGACY_BOUNDS_HIGH = (5.0, 150.0, 250.0, 15.0, 20.0, 20.0, 10.0, 250.0, 80.0)
 @dataclass(frozen=True)
 class PipelayGAProjectInputs:
     project_id: str
+    project_revision: str = ""
+    client: str = ""
+    facility_type: str = ""
+    design_basis_reference: str = ""
+    metocean_reference: str = ""
+    input_maturity: str = ""
     ODs: float = 323.9
     ts: float = 14.2
     Es: float = 207.0
@@ -87,8 +93,12 @@ def _validate_project(project: PipelayGAProjectInputs) -> list[str]:
     issues = []
     if not project.project_id.strip():
         issues.append("project_id is required for traceable optimization.")
+    metadata_fields = {
+        "project_id", "project_revision", "client", "facility_type",
+        "design_basis_reference", "metocean_reference", "input_maturity",
+    }
     for name, value in asdict(project).items():
-        if name == "project_id":
+        if name in metadata_fields:
             continue
         if not math.isfinite(float(value)):
             issues.append(f"{name} must be finite.")
