@@ -161,8 +161,19 @@ with tab_slay:
                 timeout_s=int(timeout),
             )
             try:
+                project_context = {
+                    "project_name": project.get("name", ""),
+                    "project_code": project.get("code", ""),
+                    "client": project.get("client", ""),
+                    "facility_type": project.get("facility_type", ""),
+                    "project_phase": project.get("phase", ""),
+                    "project_revision": project.get("revision", ""),
+                    "engineering_domains": project.get("engineering_domains", []),
+                    "design_basis_references": project_register.get("design_basis_references", {}),
+                    "input_maturity": project_register.get("input_governance", {}).get("maturity", ""),
+                }
                 with st.spinner("Executing the preserved S-lay v8a notebook. This may take a long time..."):
-                    result = run_v8a_original_notebook(inputs, controls)
+                    result = run_v8a_original_notebook(inputs, controls, project_context=project_context)
                 result["record_type"] = "robotic_slay_dynamic_calculation_record"
                 result["project_id"] = project_id
                 st.session_state["ocean_intella_slay_v8a_result"] = result
