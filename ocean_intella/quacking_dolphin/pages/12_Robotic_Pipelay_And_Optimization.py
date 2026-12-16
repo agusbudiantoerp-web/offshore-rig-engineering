@@ -92,6 +92,5 @@ st.markdown(
 st.error(
     "CURRENT STATUS: REVIEW REQUIRED · NOT FOR DESIGN OR OFFSHORE OPERATIONS. "
     "This page is a source-audit and integration-control milestone, not a "
-    "validated robotic pipelay simulator. No dynamic notebook or GA run is "
-    "executed from this page."
+    "validated robotic pipelay simulator. No dynamic notebook or GA run is executed from this page."
 )
