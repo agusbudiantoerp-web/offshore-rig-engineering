@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 import random
+from pathlib import Path
 from typing import Any, Callable
 
 from .pipelay_guardrails import StaticPipelayInputs, ValidationError
@@ -152,6 +153,41 @@ def _fitness_from_result(
     )
 
 
+def _git_blob_sha(path: Path) -> str:
+    raw = path.read_bytes()
+    header = f"blob {len(raw)}\\0".encode("ascii")
+    return hashlib.sha1(header + raw).hexdigest()
+
+
+def _verify_legacy_source_files() -> dict[str, str]:
+    root = Path(__file__).resolve().parents[1]
+    sources = {
+        "static_solver_git_blob_sha": (
+            root / "ocean_intella/pipelay_profile_optimization/static_pipelay.py",
+            "ce2886dd38c1ab849a95325e0adb3f29cf2c6968",
+        ),
+        "legacy_ga_git_blob_sha": (
+            root / "ocean_intella/pipelay_profile_optimization/pipelay_profile_ga_optimization.py",
+            "a36b70bb1963bf6fc2faed99115225dbe568f950",
+        ),
+        "elitism_helper_git_blob_sha": (
+            root / "ocean_intella/pipelay_profile_optimization/elitism.py",
+            "b47dd443ae5cad9ab2d656550fb8e0bc4d8f8e95",
+        ),
+    }
+    actual = {}
+    for key, (path, expected) in sources.items():
+        if not path.exists():
+            raise ValidationError(f"Required preserved solver source is missing: {path}.")
+        digest = _git_blob_sha(path)
+        if digest != expected:
+            raise ValidationError(
+                f"Preserved solver source changed ({path.name}); refresh source audit before GA execution."
+            )
+        actual[key] = digest
+    return actual
+
+
 def run_project_pipelay_ga(
     project: PipelayGAProjectInputs,
     bounds: PipelayGABounds = PipelayGABounds(),
@@ -163,6 +199,7 @@ def run_project_pipelay_ga(
     issues = _validate_project(project) + _validate_bounds(bounds) + _validate_config(config)
     if issues:
         raise ValidationError("Pipelay GA preflight failed: " + " ".join(issues))
+    source_hashes = _verify_legacy_source_files()
     constraint_values = (
         constraints.touchdown_stress_ratio_min,
         constraints.touchdown_stress_ratio_max,
@@ -273,11 +310,11 @@ def run_project_pipelay_ga(
 
     source_manifest = {
         "static_solver": "ocean_intella/pipelay_profile_optimization/static_pipelay.py",
-        "static_solver_git_blob_sha": "ce2886dd38c1ab849a95325e0adb3f29cf2c6968",
+        "static_solver_git_blob_sha": source_hashes["static_solver_git_blob_sha"],
         "legacy_ga_source": "ocean_intella/pipelay_profile_optimization/pipelay_profile_ga_optimization.py",
-        "legacy_ga_git_blob_sha": "a36b70bb1963bf6fc2faed99115225dbe568f950",
+        "legacy_ga_git_blob_sha": source_hashes["legacy_ga_git_blob_sha"],
         "elitism_helper": "ocean_intella/pipelay_profile_optimization/elitism.py",
-        "elitism_helper_git_blob_sha": "b47dd443ae5cad9ab2d656550fb8e0bc4d8f8e95",
+        "elitism_helper_git_blob_sha": source_hashes["elitism_helper_git_blob_sha"],
         "objective": "minimize top tension in kN",
         "constraints": asdict(constraints),
         "legacy_ga_settings": {
