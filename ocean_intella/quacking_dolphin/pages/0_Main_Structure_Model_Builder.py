@@ -179,7 +179,7 @@ if mode == "3D CAD manual drawing":
                 st.rerun()
     if cad_mode == "Connect elements":
         chosen_nodes = list(st.session_state["cad_selected_nodes"])
-        st.write("Selected connection nodes:", " → ".join(chosen_nodes) if chosen_nodes else "Click the first node, then the second node.")
+        st.caption("Selected connection nodes: " + (" → ".join(chosen_nodes) if chosen_nodes else "Click the first node, then the second node."))
         if len(chosen_nodes) == 2:
             if st.button("Create element between selected nodes", type="primary", key="cad_create_element"):
                 try:
