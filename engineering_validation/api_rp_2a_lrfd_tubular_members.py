@@ -51,10 +51,10 @@ def api_rp_2a_lrfd_tubular_axial_check(
         raise ValueError("Axial tension/compression demands must be finite nonnegative magnitudes.")
     if D <= 2*t:
         raise ValueError("Circular tubular requires D > 2t.")
-    if t < 0.006 or D/t > 120.0:
+    if Pc > 0 and (t < 0.006 or D/t > 120.0):
         raise NotImplementedError(
             "Section 13.2.3.3 Equation (13.2-10) implementation is limited to t >= 6 mm and D/t <= 120; "
-            "refer to Annex A guidance for members outside this range."
+            "refer to Annex A guidance for members outside this range. Tension-only yielding is not gated by this local-buckling limit."
         )
 
     tensile_stress = Pt / A
