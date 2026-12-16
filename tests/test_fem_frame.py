@@ -121,6 +121,57 @@ class FrameFEMFoundationTests(unittest.TestCase):
         expected=1000*2**3/(3*200e9*I)
         self.assertAlmostEqual(out["joint_displacements"]["B"][1],expected,places=10)
 
+    def test_three_member_portal_frame_satisfies_global_force_and_moment_equilibrium(self):
+        # Two fixed-base columns and one beam form a stable multi-element portal.
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "B", "x_m": 0.0, "y_m": 0.0, "z_m": 3.0},
+            {"joint_id": "C", "x_m": 4.0, "y_m": 0.0, "z_m": 3.0},
+            {"joint_id": "D", "x_m": 4.0, "y_m": 0.0, "z_m": 0.0},
+        ]
+        profile = {
+            "profile_id": "PORTAL_PIPE", "section_shape": "PIPE",
+            "outer_diameter_m": 0.30, "wall_thickness_m": 0.015,
+            "elastic_modulus_mpa": 200000.0,
+        }
+        members = [
+            {"member_id": "COL_L", "start_joint": "A", "end_joint": "B",
+             "profile_id": "PORTAL_PIPE", "local_y_reference": "GLOBAL_X"},
+            {"member_id": "BEAM", "start_joint": "B", "end_joint": "C",
+             "profile_id": "PORTAL_PIPE", "local_y_reference": "GLOBAL_Z"},
+            {"member_id": "COL_R", "start_joint": "D", "end_joint": "C",
+             "profile_id": "PORTAL_PIPE", "local_y_reference": "GLOBAL_X"},
+        ]
+        model = {"joints": joints, "members": members, "profile_catalog": [profile]}
+        assembly = assemble_global_stiffness(model)
+        applied_force = np.array([10000.0, 0.0, 0.0])
+        result = solve_displacements(
+            assembly,
+            {"C": [*applied_force, 0.0, 0.0, 0.0]},
+            {"A": [True] * 6, "D": [True] * 6},
+        )
+
+        self.assertEqual(len(assembly["element_data"]), 3)
+        self.assertEqual(set(result["reactions"]), {"A", "D"})
+        reaction_force = np.zeros(3)
+        reaction_moment_about_origin = np.zeros(3)
+        joint_xyz = {j["joint_id"]: np.array([j["x_m"], j["y_m"], j["z_m"]]) for j in joints}
+        for joint_id, values in result["reactions"].items():
+            action = np.asarray(values, dtype=float)
+            force = action[:3]
+            reaction_force += force
+            reaction_moment_about_origin += action[3:] + np.cross(joint_xyz[joint_id], force)
+
+        applied_moment_about_origin = np.cross(joint_xyz["C"], applied_force)
+        np.testing.assert_allclose(reaction_force + applied_force, np.zeros(3), rtol=1e-9, atol=1e-6)
+        np.testing.assert_allclose(
+            reaction_moment_about_origin + applied_moment_about_origin,
+            np.zeros(3), rtol=1e-9, atol=1e-5,
+        )
+        self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
+        self.assertGreater(np.linalg.norm(result["reactions"]["A"][:3]), 0.0)
+        self.assertGreater(np.linalg.norm(result["reactions"]["D"][:3]), 0.0)
+
     def test_unrestrained_model_reports_singularity(self):
         joints=[{"joint_id":"A","x_m":0,"y_m":0,"z_m":0},{"joint_id":"B","x_m":1,"y_m":0,"z_m":0}]
         p={"profile_id":"P","section_shape":"PIPE","outer_diameter_m":.2,"wall_thickness_m":.01}
