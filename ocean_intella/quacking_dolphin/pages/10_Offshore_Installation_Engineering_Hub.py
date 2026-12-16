@@ -1,7 +1,6 @@
 """Registry and integration status for preserved Ocean Intella installation engines."""
 import streamlit as st
 
-st.set_page_config(page_title="Installation Engineering Hub", page_icon="⚓", layout="wide")
 st.title("⚓ B. Offshore Installation Engineering")
 st.caption("ORIGINAL OCEAN INTELLA ENGINE REGISTRY · PRESERVE FIRST · INTEGRATE WITH EVIDENCE")
 
