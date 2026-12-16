@@ -17,7 +17,6 @@ from engineering_validation.geometry.structural_mechanics_screening import (
     combined_load_interaction_screen,
 )
 
-st.set_page_config(page_title="FEM Validation & Design Checks", page_icon="🧪", layout="wide")
 st.title("FEM Validation, Member Design Checks & Audit")
 st.caption("Stage 6 · Verification tools and preliminary screening · SI units")
 st.warning("REVIEW REQUIRED — this page does not issue design approval. API RP 2A numerical resistance checks are not implemented. The existing AISC screen is a legacy preliminary screen and is not verified against AISC 360-22.")
