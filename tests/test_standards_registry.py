@@ -1,7 +1,7 @@
 import unittest
 
 from engineering_validation.standards_registry import (
-    METHODS, get_standard, list_standards, resolve_design_basis,
+    METHODS, get_standard, list_standards, resolve_design_basis, get_default_design_basis,
 )
 
 
@@ -29,6 +29,20 @@ class StandardsRegistryTests(unittest.TestCase):
             resolve_design_basis("MADE-UP CODE", "LRFD")
         with self.assertRaises(ValueError):
             resolve_design_basis("AISC 360", "MADE-UP METHOD")
+
+    def test_selected_offshore_basis_is_api_lrfd_2019_and_fail_closed(self):
+        basis = get_default_design_basis()
+        self.assertEqual(basis["standard_code"], "API RP 2A-LRFD")
+        self.assertEqual(basis["method"], "LRFD")
+        self.assertEqual(basis["edition"], "2nd Edition (2019)")
+        self.assertFalse(basis["numerical_code_checks_enabled"])
+        self.assertEqual(basis["engineering_status"], "REVIEW REQUIRED")
+
+    def test_registered_api_editions_are_exact(self):
+        self.assertEqual(resolve_design_basis("API RP 2A-LRFD", "LRFD",
+            "2nd Edition (2019)")["method"], "LRFD")
+        with self.assertRaises(ValueError):
+            resolve_design_basis("API RP 2A-LRFD", "LRFD", "1st Edition (1993)")
 
     def test_method_catalog_is_nonempty(self):
         self.assertIn("ASD", METHODS)
