@@ -74,7 +74,7 @@ class FEMLoadCaseTests(unittest.TestCase):
         diagrams=recover_member_force_diagrams(self.model,self.assembly,result,case,stations=21)
         d=diagrams[0]
         self.assertEqual(len(d["x_m"]),21)
-        self.assertGreater(abs(d["N_N"][0]-d["N_N"][-1]),0.0)
+        self.assertGreater(abs(d["Vy_N"][0]-d["Vy_N"][-1]),0.0)
         self.assertEqual(len(d["max_von_mises_Pa"]),21)
 
     def test_spanwise_morison_stress_and_displacement_scaling(self):
