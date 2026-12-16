@@ -1,3 +1,4 @@
+import ast
 import json
 import unittest
 from pathlib import Path
@@ -145,6 +146,14 @@ class ProjectPipelayGATests(unittest.TestCase):
         }
         pdf = build_pipelay_ga_report_pdf(result)
         self.assertTrue(pdf.startswith(b"%PDF"))
+
+    def test_long_run_validation_runner_is_valid_python_and_workflow_is_manual(self):
+        runner = ROOT / "engineering_validation/run_robotic_slay_validation.py"
+        ast.parse(runner.read_text(encoding="utf-8"))
+        workflow = (ROOT / ".github/workflows/robotic-slay-long-run.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("timeout-minutes: 360", workflow)
+        self.assertIn("actions/upload-artifact@v4", workflow)
 
     def test_slay_dynamic_report_is_a_pdf_with_project_context(self):
         result = {
