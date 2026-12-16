@@ -18,7 +18,6 @@ def cad_plotly_click(figure: Any, *, key: str, height: int = 680) -> list[dict]:
     value = _component(
         plot_obj=figure.to_json(),
         height=int(height),
-        render_id=str(key),
         key=key,
         default=[],
     )
