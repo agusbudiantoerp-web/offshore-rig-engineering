@@ -3,7 +3,7 @@ import json
 import math
 import unittest
 
-from engineering_validation.geometry.cad_workspace import add_node, connect_nodes
+from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, build_canonical_handoff
 from engineering_validation.geometry.geometry_register import validate_geometry
 from engineering_validation.geometry.member_assignment import (
     MATERIALS, apply_member_assignments, default_profile_catalog,
@@ -102,14 +102,8 @@ class ManualCadJacketHandoffTests(unittest.TestCase):
         geometry = validate_geometry(joints, enriched)
         self.assertTrue(geometry["valid"], geometry["issues"])
 
-        payload = {
-            "schema_version": "2.1",
-            "model_source": "MANUAL 3D CAD",
-            "joints": joints,
-            "members": enriched,
-            "profile_catalog": profiles,
-            "engineering_status": "REVIEW REQUIRED",
-        }
+        # Use the exact publication function invoked by the Streamlit UI.
+        payload = build_canonical_handoff(joints, raw_members, profiles, "MANUAL 3D CAD")
         published = json.loads(json.dumps(payload, sort_keys=True))
         self.assertEqual(published["joints"], joints)
         self.assertEqual(len(published["members"]), len(raw_members))
