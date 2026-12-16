@@ -13,11 +13,12 @@ _component = components.declare_component(
 )
 
 
-def cad_plotly_click(figure: Any, *, key: str, height: int = 680) -> list[dict]:
+def cad_plotly_click(figure: Any, *, key: str, mode: str, height: int = 680) -> list[dict]:
     """Render a Plotly figure and return full point data from actual browser clicks."""
     value = _component(
         plot_obj=figure.to_json(),
         height=int(height),
+        mode=str(mode),
         key=key,
         default=[],
     )
