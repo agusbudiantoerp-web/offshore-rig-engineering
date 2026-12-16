@@ -58,7 +58,7 @@ class IntegratedWorkspaceSourceTests(unittest.TestCase):
         baseline = ROOT / "engineering_validation" / "fixtures" / "robotic_slay_saved_baseline.json"
         text = source_map.read_text(encoding="utf-8")
         for term in ("pipe_weight_per_unit_length", "solve_ivp", "tau_stinger",
-                     "KeyboardInterrupt", "J-lay source search", "constant dt"):
+                     "KeyboardInterrupt", "J-lay source search", "one constant `dt`"):
             self.assertIn(term, text)
         import json
         record = json.loads(baseline.read_text(encoding="utf-8"))
