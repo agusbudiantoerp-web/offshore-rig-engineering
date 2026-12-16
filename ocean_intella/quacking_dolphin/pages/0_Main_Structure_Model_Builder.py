@@ -10,7 +10,6 @@ from pathlib import Path
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from streamlit_plotly_events import plotly_events
 
 ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
@@ -137,10 +136,15 @@ if mode == "3D CAD manual drawing":
         margin={"l":0,"r":0,"t":10,"b":0})
     st.caption(f"CAD state: {len(joints_now)} nodes · {len(members_now)} elements")
     st.markdown("**3D work area** — rotate, pan, zoom, then click a snap point or node.")
-    clicked = plotly_events(cad_fig, click_event=True, select_event=False, hover_event=False,
-                            override_height=680, key=f"jacket_cad_3d_click_{cad_mode}")
-    if clicked:
-        event = clicked[-1]
+    selection_state = st.plotly_chart(
+        cad_fig, use_container_width=True, on_select="rerun",
+        selection_mode="points", key=f"jacket_cad_3d_click_{cad_mode}",
+        config={"scrollZoom": True},
+    )
+    selection = getattr(selection_state, "selection", {}) or {}
+    clicked_points = selection.get("points", []) if hasattr(selection, "get") else []
+    if clicked_points:
+        event = clicked_points[-1]
         target = resolve_plotly_click_target(
             event, cad_mode, member_trace_ids, joints_now, snap_points
         )
