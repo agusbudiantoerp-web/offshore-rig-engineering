@@ -195,5 +195,51 @@ class IndependentAxialBenchmarks(unittest.TestCase):
         self.assertEqual(check["api_compliance_status"],"PARTIAL_IMPLEMENTATION_NOT_APPROVAL")
 
 
+    def test_axial_end_section_envelope_selects_larger_demand_at_either_end(self):
+        # FEM vector layout: [end-i six components, end-j six components].
+        # Internal axial convention is -Fxi at i and +Fxj at j.
+        end_i_governs_tension = [ -1.20e6, 0, 0, 0, 0, 0,
+                                    0.80e6, 0, 0, 0, 0, 0 ]
+        tension = axial_demands_from_fem_end_actions(end_i_governs_tension)
+        self.assertAlmostEqual(tension["end_i_internal_axial_N"], 1.20e6, places=5)
+        self.assertAlmostEqual(tension["end_j_internal_axial_N"], 0.80e6, places=5)
+        self.assertAlmostEqual(tension["axial_tension_N"], 1.20e6, places=5)
+        self.assertEqual(tension["axial_compression_N"], 0.0)
+
+        end_j_governs_compression = [ 0.70e6, 0, 0, 0, 0, 0,
+                                     -1.10e6, 0, 0, 0, 0, 0 ]
+        compression = axial_demands_from_fem_end_actions(end_j_governs_compression)
+        self.assertAlmostEqual(compression["end_i_internal_axial_N"], -0.70e6, places=5)
+        self.assertAlmostEqual(compression["end_j_internal_axial_N"], -1.10e6, places=5)
+        self.assertAlmostEqual(compression["axial_compression_N"], 1.10e6, places=5)
+        self.assertEqual(compression["axial_tension_N"], 0.0)
+
+    def test_end_to_end_compressive_combination_reaches_section_13_2_utilization(self):
+        model, assembly = one_member_model()
+        magnitudes = {"G1":0.30e6,"G2":0.20e6,"Q1":0.40e6,"Q2":0.10e6,"Eo":0.15e6,"Do":0.05e6}
+        forces = {key:-value for key,value in magnitudes.items()}
+        solved = {key:solve_axial_case(assembly,key,value) for key,value in forces.items()}
+        combination = build_api_rp_2a_lrfd_fem_combination(
+            solved, exposure_level="L-1", design_situation="OPERATING",
+            combination_id="INDEPENDENT_COMPRESSION_END_TO_END")
+        expected_signed_force = (1.3*forces["G1"] + 1.3*forces["G2"] +
+            1.5*forces["Q1"] + 1.5*forces["Q2"] +
+            0.9*1.35*forces["Eo"] + 0.9*1.35*1.25*forces["Do"])
+        response = combination["member_responses"][0]
+        demands = axial_demands_from_fem_end_actions(response["end_actions_local_N_Nm"])
+        self.assertAlmostEqual(demands["axial_compression_N"],abs(expected_signed_force),places=5)
+        self.assertEqual(demands["axial_tension_N"],0.0)
+
+        args = dict(axial_tension_n=0.0, axial_compression_n=demands["axial_compression_N"],
+            unbraced_length_y_m=8.0, unbraced_length_z_m=8.0,
+            effective_length_factor_y=1.0, effective_length_factor_z=1.0)
+        check = production_check(member_id="M", **args)
+        expected = analytical_member(**args)
+        self.assertAlmostEqual(check["compression"]["utilization"],
+            expected["compression_utilization"],places=12)
+        self.assertEqual(check["engineering_status"],"REVIEW REQUIRED")
+        self.assertEqual(check["api_compliance_status"],"PARTIAL_IMPLEMENTATION_NOT_APPROVAL")
+
+
 if __name__ == "__main__":
     unittest.main()
