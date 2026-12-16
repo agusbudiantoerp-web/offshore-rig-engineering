@@ -18,6 +18,7 @@ def validate_geometry(joints: list[dict], members: list[dict]) -> dict:
             issues.append(f"Duplicate {label} IDs: {', '.join(duplicates)}.")
 
     joint_map = {}
+    coordinate_rows: list[tuple[str, tuple[float, float, float]]] = []
     for index, row in enumerate(joints, start=1):
         jid = str(row.get("joint_id", "")).strip()
         try:
@@ -27,6 +28,14 @@ def validate_geometry(joints: list[dict], members: list[dict]) -> dict:
         except (KeyError, TypeError, ValueError, OverflowError):
             issues.append(f"Joint row {index} ({jid or 'unnamed'}) has invalid finite X/Y/Z coordinates.")
             continue
+        for previous_id, previous_xyz in coordinate_rows:
+            if math.dist(previous_xyz, xyz) <= 1e-9:
+                issues.append(
+                    f"Joint {jid or index} is coincident with joint {previous_id} "
+                    "within the 1e-9 m geometry tolerance."
+                )
+                break
+        coordinate_rows.append((jid or f"row {index}", xyz))
         if jid:
             joint_map[jid] = xyz
 
