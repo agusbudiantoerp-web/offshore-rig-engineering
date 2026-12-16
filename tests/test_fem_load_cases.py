@@ -260,5 +260,37 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertTrue(all(errors[i+1] < errors[i] for i in range(len(errors)-1)), errors)
         self.assertLess(errors[-1], 0.002)
 
+
+    def test_live_load_vector_rejects_nonfinite_values_before_member_iteration(self):
+        for vector in ([float("nan"), 0.0, 0.0], [0.0, float("inf"), 0.0]):
+            with self.subTest(vector=vector):
+                with self.assertRaisesRegex(ValueError, "three finite values"):
+                    build_load_case(self.model, self.assembly, {
+                        "case_id": "LIVE_BAD", "type": "LIVE",
+                        "member_load_global_N_per_m": vector,
+                    })
+
+    def test_dead_and_seismic_loads_reject_invalid_material_density(self):
+        for kind in ("DEAD", "SEISMIC"):
+            for density in (0.0, float("nan"), float("inf")):
+                with self.subTest(kind=kind, density=density):
+                    model = {**self.model, "members": [
+                        {**self.model["members"][0],
+                         "material_properties": {"density_kg_m3": density}}
+                    ]}
+                    assembly = assemble_global_stiffness(model)
+                    case = {"case_id": "DENSITY_BAD", "type": kind,
+                            "ground_acceleration_m_s2": 1.0}
+                    with self.assertRaisesRegex(ValueError, "density"):
+                        build_load_case(model, assembly, case)
+
+    def test_wave_load_rejects_nonfinite_still_water_level(self):
+        with self.assertRaisesRegex(ValueError, "still_water_level_m"):
+            build_load_case(self.model, self.assembly, {
+                "case_id": "WAVE_SWL_BAD", "type": "WAVE_MORISON",
+                "water_depth_m": 10.0, "wave_height_m": 2.0,
+                "wave_period_s": 8.0, "still_water_level_m": float("nan"),
+            })
+
 if __name__=="__main__":
     unittest.main()
