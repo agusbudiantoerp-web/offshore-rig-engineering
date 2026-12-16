@@ -74,6 +74,56 @@ class FEMLoadCaseTests(unittest.TestCase):
                         "wave_period_s": 8, field: value,
                     })
 
+    def test_multi_support_portal_distributed_load_reactions_satisfy_global_equilibrium(self):
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "B", "x_m": 0.0, "y_m": 0.0, "z_m": 3.0},
+            {"joint_id": "C", "x_m": 4.0, "y_m": 0.0, "z_m": 3.0},
+            {"joint_id": "D", "x_m": 4.0, "y_m": 0.0, "z_m": 0.0},
+        ]
+        profile = {
+            "profile_id": "PORTAL_PIPE", "section_shape": "PIPE",
+            "outer_diameter_m": 0.30, "wall_thickness_m": 0.015,
+            "elastic_modulus_mpa": 200000.0, "density_kg_m3": 7850.0,
+        }
+        members = [
+            {"member_id": "COL_L", "start_joint": "A", "end_joint": "B",
+             "profile_id": "PORTAL_PIPE", "local_y_reference": "GLOBAL_X"},
+            {"member_id": "BEAM", "start_joint": "B", "end_joint": "C",
+             "profile_id": "PORTAL_PIPE", "local_y_reference": "GLOBAL_Z"},
+            {"member_id": "COL_R", "start_joint": "D", "end_joint": "C",
+             "profile_id": "PORTAL_PIPE", "local_y_reference": "GLOBAL_X"},
+        ]
+        model = {"joints": joints, "members": members, "profile_catalog": [profile]}
+        assembly = assemble_global_stiffness(model)
+        qx = 100.0
+        load_case = build_load_case(model, assembly, {
+            "case_id": "PORTAL_LIVE_X", "type": "LIVE",
+            "member_load_global_N_per_m": [qx, 0.0, 0.0],
+        })
+        result = solve_load_case(
+            assembly, load_case,
+            {"A": [True] * 6, "D": [True] * 6},
+        )
+
+        # The global resultant is q times total member length (3 + 4 + 3 m).
+        applied_force = np.array([qx * 10.0, 0.0, 0.0])
+        # First moment of the line load about the global origin:
+        # columns: q*(1.5*3) each; beam: q*(3*4), about global Y.
+        applied_moment = np.array([0.0, qx * (1.5*3.0 + 3.0*4.0 + 1.5*3.0), 0.0])
+        coordinates = {j["joint_id"]: np.array([j["x_m"], j["y_m"], j["z_m"]]) for j in joints}
+        reaction_force = np.zeros(3)
+        reaction_moment = np.zeros(3)
+        for joint_id, values in result["support_reactions"].items():
+            action = np.asarray(values, dtype=float)
+            reaction_force += action[:3]
+            reaction_moment += action[3:] + np.cross(coordinates[joint_id], action[:3])
+
+        np.testing.assert_allclose(reaction_force + applied_force, np.zeros(3), rtol=1e-9, atol=1e-5)
+        np.testing.assert_allclose(reaction_moment + applied_moment, np.zeros(3), rtol=1e-9, atol=1e-4)
+        self.assertEqual(set(result["support_reactions"]), {"A", "D"})
+        self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
+
     def test_dead_load_is_consistent_element_load_and_solves(self):
         case=build_load_case(self.model,self.assembly,{"case_id":"D1","type":"DEAD"})
         self.assertEqual(len(case["element_loads_local"]["M1"]),12)
