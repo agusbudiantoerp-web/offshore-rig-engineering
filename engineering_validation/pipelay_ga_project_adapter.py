@@ -36,6 +36,8 @@ class PipelayGAProjectInputs:
     project_revision: str = ""
     client: str = ""
     facility_type: str = ""
+    project_phase: str = ""
+    engineering_domains: str = ""
     design_basis_reference: str = ""
     metocean_reference: str = ""
     input_maturity: str = ""
@@ -95,7 +97,8 @@ def _validate_project(project: PipelayGAProjectInputs) -> list[str]:
         issues.append("project_id is required for traceable optimization.")
     metadata_fields = {
         "project_id", "project_revision", "client", "facility_type",
-        "design_basis_reference", "metocean_reference", "input_maturity",
+        "project_phase", "engineering_domains", "design_basis_reference",
+        "metocean_reference", "input_maturity",
     }
     for name, value in asdict(project).items():
         if name in metadata_fields:
