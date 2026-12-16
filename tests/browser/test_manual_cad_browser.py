@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 import unittest
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 APP = "ocean_intella/quacking_dolphin/app.py"
@@ -275,12 +275,37 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
 
         publish = self.page.get_by_role("button", name="Publish assigned model to shared geometry register")
         publish.wait_for(timeout=30000)
-        self.assertTrue(
-            publish.is_enabled(),
-            "CAD model did not pass publish preflight. Visible page diagnostics: "
-            + self.page.locator("body").inner_text()[-7000:],
-        )
+        # Streamlit may briefly disable controls while the preceding rerun settles.
+        expect(publish).to_be_enabled(timeout=30000)
         publish.click()
+        self.page.get_by_text("Assigned model published", exact=False).wait_for(timeout=30000)
+
+        # Export the published model, then import that exact file into the active
+        # session and verify that geometry can be read back without identity loss.
+        with self.page.expect_download(timeout=30000) as download_info:
+            self.page.get_by_role("button", name="Export canonical assigned model JSON").click()
+        download = download_info.value
+        exported_path = download.path()
+        self.assertIsNotNone(exported_path)
+        import json
+        with open(exported_path, "r", encoding="utf-8") as stream:
+            exported = json.load(stream)
+        self.assertEqual(exported["record_type"], "main_structure_model")
+        self.assertEqual(len(exported["joints"]), 2)
+        self.assertEqual(len(exported["members"]), 1)
+        self.assertEqual(exported["members"][0]["member_id"], "E_MAN_001")
+
+        uploader = self.page.locator('input[type="file"]').first
+        uploader.set_input_files(exported_path)
+        self.page.get_by_role("button", name="Validate and load imported model").click()
+        self.page.get_by_text("Canonical model JSON passed validation", exact=False).wait_for(timeout=30000)
+        self.page.get_by_text("CAD state: 2 nodes · 1 elements", exact=True).wait_for(timeout=30000)
+        self.page.get_by_text("E_MAN_001", exact=False).first.wait_for(timeout=30000)
+
+        # A second publish after import must reproduce the shared geometry handoff.
+        republish = self.page.get_by_role("button", name="Publish assigned model to shared geometry register")
+        expect(republish).to_be_enabled(timeout=30000)
+        republish.click()
         self.page.get_by_text("Assigned model published", exact=False).wait_for(timeout=30000)
 
 
