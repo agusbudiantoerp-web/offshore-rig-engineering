@@ -156,7 +156,7 @@ def _fitness_from_result(
 def _git_blob_sha_candidates(path: Path) -> set[str]:
     raw = path.read_bytes()
     normalized_lf = raw.replace(b"\r\n", b"\n")
-    variants = {raw, normalized_lf, normalized_lf.replace(b"\\n", b"\\r\\n")}
+    variants = {raw, normalized_lf, normalized_lf.replace(b"\n", b"\r\n")}
     digests = set()
     for content in variants:
         header = f"blob {len(content)}\0".encode("ascii")
