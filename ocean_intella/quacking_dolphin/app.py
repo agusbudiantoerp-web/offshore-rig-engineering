@@ -5,6 +5,7 @@ A. Offshore Structural Engineering
 B. Offshore Installation Engineering
 C. Onshore Structural Engineering
 Open Project Setup
+Engineering domains · Domain-specific
 """
 from __future__ import annotations
 
