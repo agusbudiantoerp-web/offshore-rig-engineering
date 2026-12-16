@@ -123,7 +123,7 @@ class CADWorkspaceTests(unittest.TestCase):
                 [joint_map[row["start_joint"]][k] for k in ("x_m", "y_m", "z_m")],
                 [joint_map[row["end_joint"]][k] for k in ("x_m", "y_m", "z_m")],
             )
-            row["section_roll_deg"] = 0.0
+            row.setdefault("section_roll_deg", 0.0)
             row["start_connection_type"] = "WELDED"
             row["end_connection_type"] = "WELDED"
             row["start_connection_id"] = "CONN_" + row["start_joint"]
