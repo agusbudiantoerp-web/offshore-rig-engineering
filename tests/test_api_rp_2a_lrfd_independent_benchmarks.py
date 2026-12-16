@@ -169,10 +169,18 @@ class IndependentAxialBenchmarks(unittest.TestCase):
             solved, exposure_level="L-1", design_situation="OPERATING",
             combination_id="INDEPENDENT_END_TO_END")
         factors = combination["partial_load_action_factors"]
-        expected_force = sum(factors[key]*forces[key] for key in forces)
+        # Independent Table 9.10-1 operating-factor calculation (not read back from engine output).
+        expected_force = (1.3*forces["G1"] + 1.3*forces["G2"] +
+            1.5*forces["Q1"] + 1.5*forces["Q2"] +
+            0.9*1.35*forces["Eo"] + 0.9*1.35*1.25*forces["Do"])
+        self.assertAlmostEqual(combination["partial_load_action_factors"]["Eo"],1.215,places=12)
+        self.assertAlmostEqual(combination["partial_load_action_factors"]["Do"],1.51875,places=12)
         response = combination["member_responses"][0]
         demands = axial_demands_from_fem_end_actions(response["end_actions_local_N_Nm"])
         self.assertAlmostEqual(demands["axial_tension_N"],expected_force,places=5)
+        # Independent closed-form axial-bar displacement: delta = P L / (A E).
+        expected_tip_displacement = expected_force*4.0/(A*E)
+        self.assertAlmostEqual(combination["joint_displacements"]["B"][2],expected_tip_displacement,places=12)
         check = production_check(member_id="M", axial_tension_n=demands["axial_tension_N"],
             axial_compression_n=0.0)
         expected_util = expected_force/A/(FY/GAMMA_T)
