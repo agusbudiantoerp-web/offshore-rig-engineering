@@ -269,7 +269,7 @@ else:
     st.info("At least two PIPE profiles are needed for tubular joint geometry descriptors.")
 
 st.subheader("Tubular joint connected-member force distribution")
-st.caption("Extracts local FEM end actions at a selected canonical joint and reports chord/brace topology candidates. Confirm the chord designation; this is not an API joint-strength classification.")
+st.caption("Recovers FEM end actions in local and global axes, projects axial/transverse actions along each member ray, and reports chord/brace geometry ratios plus potential failure mechanisms. These are mechanics descriptors, not API joint resistance checks.")
 solved_joint_cases = st.session_state.get("s5_solved", [])
 if isinstance(model, dict) and solved_joint_cases:
     joint_ids = [str(j["joint_id"]) for j in model.get("joints", [])]
