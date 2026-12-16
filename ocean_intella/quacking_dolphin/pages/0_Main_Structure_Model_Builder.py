@@ -76,6 +76,8 @@ if mode == "3D CAD manual drawing":
         st.session_state["main_structure_members"] = pd.DataFrame(columns=["member_id", "member_type", "start_joint", "end_joint"])
     if "cad_selected_nodes" not in st.session_state:
         st.session_state["cad_selected_nodes"] = []
+    if "cad_click_nonce" not in st.session_state:
+        st.session_state["cad_click_nonce"] = 0
     cad_mode = st.radio("CAD tool", ["Place node", "Connect elements", "Select / inspect"], horizontal=True, key="cad_tool_mode")
     if st.session_state.get("cad_previous_tool") != cad_mode:
         st.session_state["cad_selected_nodes"] = []
@@ -138,7 +140,7 @@ if mode == "3D CAD manual drawing":
     st.caption(f"CAD state: {len(joints_now)} nodes · {len(members_now)} elements")
     st.markdown("**3D work area** — rotate, pan, zoom, then click a snap point or node.")
     clicked_points = cad_plotly_click(
-        cad_fig, key=f"jacket_cad_3d_click_{cad_mode}", height=680
+        cad_fig, key=f"jacket_cad_3d_click_{cad_mode}_{st.session_state['cad_click_nonce']}", height=680
     )
     if clicked_points:
         event = clicked_points[-1]
@@ -203,7 +205,8 @@ if mode == "3D CAD manual drawing":
                     st.session_state["main_structure_members"] = pd.DataFrame(new_members)
                     st.session_state["main_structure_model_source"] = "MANUAL 3D CAD"
                     st.session_state["cad_selected_nodes"] = []
-                    st.session_state.pop("cad_last_event", None)
+                    st.session_state["cad_last_event"] = None
+                    st.session_state["cad_click_nonce"] += 1
                     st.success(f"Element {new_id} created.")
                     st.rerun()
                 except (ValueError, KeyError) as exc:
