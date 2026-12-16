@@ -47,6 +47,10 @@ st.info(
     "Adapters pass explicit project inputs into those sources and record source identity, "
     "solver controls and results. All outputs remain REVIEW REQUIRED."
 )
+st.markdown(
+    "[S-lay source-to-variable map](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/blob/audit/engineering-hardening/engineering_validation/ROBOTIC_SLAY_SOURCE_TO_VARIABLE_MAP.md) · "
+    "[Saved baseline and sensitivity register](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/blob/audit/engineering-hardening/engineering_validation/fixtures/robotic_slay_saved_baseline.json)"
+)
 
 tab_slay, tab_stinger, tab_ga = st.tabs([
     "S-lay v8a Dynamic Solver",
