@@ -237,7 +237,70 @@ if solved and ass is not None and st.session_state.get("s5_signature_solved")==s
             for x in api_combo_diagrams]), use_container_width=True)
         st.caption("API factors are applied to solved linear-static FEM results. Confirmed project action mapping, dynamic-equivalent action derivation, independent verification and qualified review remain outstanding.")
 
-    st.subheader("10 · Calculation report exports")
+    st.subheader("10 · API RP 2A-LRFD Section 13.2 · Tubular axial checks")
+    if api_combo:
+        api_member_ids = [str(x["member_id"]) for x in api_combo["member_responses"]]
+        selected_api_member = st.selectbox("Tubular member for Section 13.2 check",
+            api_member_ids, key="s5_api_member_132")
+        member_by_id = {str(x["member_id"]): x for x in members}
+        profile_by_id = {str(x["profile_id"]): x for x in profiles}
+        member_row = member_by_id[selected_api_member]
+        profile_row = profile_by_id.get(str(member_row.get("profile_id")), member_row)
+        material_row = member_row.get("material_properties") or profile_row
+        element_row = next(x for x in ass["element_data"] if str(x["member_id"]) == selected_api_member)
+        if str(profile_row.get("section_shape", "")).upper() != "PIPE":
+            st.warning("Section 13.2 implementation currently supports circular PIPE only. BOX/RHS/SHS is blocked.")
+        else:
+            fy_mpa = material_row.get("fy_mpa", profile_row.get("fy_mpa"))
+            if fy_mpa is None:
+                st.warning("Yield strength fy is missing from this member's material record. Add a verified material property before checking.")
+            else:
+                length_m = float(element_row["length_m"])
+                demand_row = next(x for x in api_combo["member_responses"] if str(x["member_id"]) == selected_api_member)
+                axial_demand = axial_demands_from_fem_end_actions(demand_row["end_actions_local_N_Nm"])
+                st.caption(f"Factored FEM axial envelope: tension {axial_demand['axial_tension_N']:,.3f} N · compression {axial_demand['axial_compression_N']:,.3f} N.")
+                k1, k2, l1, l2 = st.columns(4)
+                ky = k1.number_input("Effective length factor Ky", min_value=0.1, max_value=10.0, value=1.0, step=0.1, key="s5_api_ky")
+                kz = k2.number_input("Effective length factor Kz", min_value=0.1, max_value=10.0, value=1.0, step=0.1, key="s5_api_kz")
+                ly = l1.number_input("Unbraced length Ly (m)", min_value=0.1, max_value=500.0, value=length_m, key="s5_api_ly")
+                lz = l2.number_input("Unbraced length Lz (m)", min_value=0.1, max_value=500.0, value=length_m, key="s5_api_lz")
+                confirm_lengths = st.checkbox("I confirm Ky/Kz and Ly/Lz are project-verified restraint inputs.", key="s5_api_confirm_lengths")
+                confirm_no_pressure = st.checkbox("I confirm hydrostatic pressure is absent for this compression check.", key="s5_api_no_hydrostatic")
+                if st.button("Run Section 13.2.2 / 13.2.3 axial checks",
+                        disabled=not (confirm_lengths and confirm_no_pressure),
+                        key="s5_api_run_member_check"):
+                    try:
+                        member_check = api_rp_2a_lrfd_tubular_axial_check(
+                            member_id=selected_api_member,
+                            outer_diameter_m=float(profile_row["outer_diameter_m"]),
+                            wall_thickness_m=float(profile_row["wall_thickness_m"]),
+                            area_m2=float(element_row["section_properties"]["area_m2"]),
+                            iy_m4=float(element_row["section_properties"]["Iy_m4"]),
+                            iz_m4=float(element_row["section_properties"]["Iz_m4"]),
+                            yield_strength_pa=float(fy_mpa)*1e6,
+                            elastic_modulus_pa=float(element_row["E_pa"]),
+                            axial_tension_n=axial_demand["axial_tension_N"],
+                            axial_compression_n=axial_demand["axial_compression_N"],
+                            unbraced_length_y_m=ly, unbraced_length_z_m=lz,
+                            effective_length_factor_y=ky, effective_length_factor_z=kz,
+                            hydrostatic_pressure_present=False)
+                        st.session_state["s5_api_member_check"] = member_check
+                    except Exception as exc:
+                        st.error("Section 13.2 check blocked: " + str(exc))
+                member_check = st.session_state.get("s5_api_member_check")
+                if member_check and member_check.get("member_id") == selected_api_member:
+                    st.dataframe(pd.DataFrame([
+                        {"limit state":"Axial tension · Eq. 13.2-1/2",
+                         "utilization":member_check["tension"]["utilization"],
+                         "status":"PASS" if member_check["tension"]["pass"] else "NOT PASS"},
+                        {"limit state":"Axial compression / column buckling · Eq. 13.2-3/10",
+                         "utilization":member_check["compression"].get("utilization"),
+                         "status":("NOT EVALUATED" if "pass" not in member_check["compression"] else
+                                   ("PASS" if member_check["compression"]["pass"] else "NOT PASS"))},
+                    ]), use_container_width=True)
+                    st.json(member_check)
+                    st.warning("Preliminary Section 13.2 implementation only. Local-buckling dimensional limits, absence of hydrostatic pressure, effective-length assumptions, independent benchmarks and qualified engineering review remain mandatory.")
+    st.subheader("11 · Calculation report exports")
     try:
         pdf=export_fem_pdf(model,all_results,all_diagrams,all_stresses,combo)
         xlsx=export_fem_xlsx(model,all_results,all_diagrams,all_stresses,combo)
