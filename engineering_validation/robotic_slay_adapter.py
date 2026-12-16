@@ -312,6 +312,7 @@ def prepare_v8b_notebook(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
 def run_v8a_original_notebook(
     inputs: SLayProjectInputs,
     controls: SLaySolverControls = SLaySolverControls(),
+    project_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Execute an in-memory parameterized copy of the original v8a notebook.
 
@@ -382,7 +383,17 @@ print("OCEAN_INTELLA_RESULT:" + _oi_json.dumps(_oi_result, allow_nan=False))
     if payload is None:
         raise RoboticPipelayExecutionError("Notebook completed but did not emit the expected result payload.")
 
+    project_context = project_context or {}
+    run_identity = {
+        "source_sha256": prepared["_ocean_intella_adapter"]["source_sha256"],
+        "inputs": asdict(inputs),
+        "solver_controls": asdict(controls),
+        "project_context": project_context,
+    }
+    run_id = hashlib.sha256(json.dumps(run_identity, sort_keys=True).encode("utf-8")).hexdigest()[:16]
     payload.update({
+        "run_id": run_id,
+        "project_context": project_context,
         "assessment_status": "REVIEW_REQUIRED",
         "solver_variant": "S-lay v8a",
         "source_path": prepared["_ocean_intella_adapter"]["source_path"],
