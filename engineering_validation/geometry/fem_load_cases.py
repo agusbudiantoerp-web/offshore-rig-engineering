@@ -91,14 +91,21 @@ def build_load_case(model: dict, assembly: dict, case: dict) -> dict:
         raise ValueError("Global load direction must be a finite nonzero 3-vector.")
     direction=direction/np.linalg.norm(direction)
     if kind=="WIND":
-        rho=float(case.get("air_density_kg_m3",1.225)); speed=float(case.get("wind_speed_m_s",0))
-        cd=float(case.get("drag_coefficient",1.2))
-        if rho<=0 or speed<0 or cd<0: raise ValueError("Wind density must be positive; speed and Cd nonnegative.")
+        rho=_finite(case.get("air_density_kg_m3",1.225),"air_density_kg_m3")
+        speed=_finite(case.get("wind_speed_m_s",0),"wind_speed_m_s")
+        cd=_finite(case.get("drag_coefficient",1.2),"drag_coefficient")
+        if rho<=0 or speed<0 or cd<0:
+            raise ValueError("Wind density must be positive; speed and Cd nonnegative.")
         pressure=0.5*rho*speed**2*cd
     if kind=="WAVE_MORISON":
-        rho=float(case.get("water_density_kg_m3",1025)); cd=float(case.get("Cd",1.0)); cm=float(case.get("Cm",2.0))
-        depth=float(case.get("water_depth_m",0)); H=float(case.get("wave_height_m",0)); T=float(case.get("wave_period_s",0))
-        current=float(case.get("current_speed_m_s",0)); phase=float(case.get("phase_rad",0))
+        rho=_finite(case.get("water_density_kg_m3",1025),"water_density_kg_m3")
+        cd=_finite(case.get("Cd",1.0),"Cd")
+        cm=_finite(case.get("Cm",2.0),"Cm")
+        depth=_finite(case.get("water_depth_m",0),"water_depth_m")
+        H=_finite(case.get("wave_height_m",0),"wave_height_m")
+        T=_finite(case.get("wave_period_s",0),"wave_period_s")
+        current=_finite(case.get("current_speed_m_s",0),"current_speed_m_s")
+        phase=_finite(case.get("phase_rad",0),"phase_rad")
         if rho<=0 or depth<=0 or H<0 or T<=0 or cd<0 or cm<0:
             raise ValueError("Wave inputs require rho>0, depth>0, H>=0, period>0, Cd/Cm>=0.")
         omega=2*math.pi/T; k=wave_number(T,depth)
