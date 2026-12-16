@@ -120,6 +120,26 @@ def validate_solver_controls(controls: SLaySolverControls) -> list[str]:
     return issues
 
 
+def nonuniform_time_acceleration(time_s: Any, velocity_history: Any) -> tuple[Any, Any]:
+    """Return interval-midpoint times and finite-difference acceleration on actual samples."""
+    try:
+        import numpy as np
+    except ImportError as exc:
+        raise RuntimeError("NumPy is required for nonuniform-time acceleration recovery.") from exc
+    t = np.asarray(time_s, dtype=float)
+    velocity = np.asarray(velocity_history, dtype=float)
+    if t.ndim != 1 or velocity.ndim != 2 or velocity.shape[0] != t.size:
+        raise RoboticPipelayAdapterError("time_s must be 1D and velocity_history must have one row per time sample.")
+    if t.size < 2 or not np.all(np.isfinite(t)) or not np.all(np.isfinite(velocity)):
+        raise RoboticPipelayAdapterError("At least two finite time and velocity samples are required.")
+    dt = np.diff(t)
+    if np.any(dt <= 0):
+        raise RoboticPipelayAdapterError("Solver time samples must be strictly increasing.")
+    midpoint_time = 0.5 * (t[:-1] + t[1:])
+    acceleration = np.diff(velocity, axis=0) / dt[:, None]
+    return midpoint_time, acceleration
+
+
 def _replace_assignment(cells: list[dict[str, Any]], variable: str, value: str) -> int:
     pattern = re.compile(rf"(?m)^(\s*){re.escape(variable)}\s*=.*$")
     matches = []
@@ -225,6 +245,27 @@ def prepare_v8a_notebook(
         src = src.replace(old, new, 1)
         cells[integration_cell]["source"] = src.splitlines(keepends=True)
         changed_cells.add(integration_cell)
+
+    # Correct legacy post-processing: solve_ivp returns adaptive, nonuniform us.t.
+    # Acceleration is interval-based and is therefore paired with interval midpoints.
+    postprocess_replacements = {
+        141: ("dt=max_t/us_.shape[0]", "dt = np.diff(t_)\nt_force_ = 0.5 * (t_[:-1] + t_[1:])\nif np.any(dt <= 0):\n    raise ValueError('solve_ivp time samples must be strictly increasing')"),
+        142: ("(velocities_1.reshape(len(velocities_1),len(q),1)\n                                  - velocities_0.reshape(len(velocities_0),len(q),1))/dt", "(velocities_1.reshape(len(velocities_1),len(q),1)\n                                  - velocities_0.reshape(len(velocities_0),len(q),1))/dt[:, None, None]"),
+        146: ("plt.plot(t_[:len(tmp__)],tmp__[:,0],'-')", "plt.plot(t_force_[:len(tmp__)],tmp__[:,0],'-')"),
+        147: ("plt.plot(t_[:len(tmp__)],tmp__[:,1],'-')", "plt.plot(t_force_[:len(tmp__)],tmp__[:,1],'-')"),
+        149: ("indices = np.where((t_ > 3.5) & (t_<4.0))", "indices = np.where((t_force_ > 3.5) & (t_force_<4.0))"),
+    }
+    for cell_index, (old_source, new_source) in postprocess_replacements.items():
+        if cell_index >= len(cells) or cells[cell_index].get("cell_type") != "code":
+            raise RoboticPipelayAdapterError(f"Expected v8a post-processing code cell {cell_index} is missing.")
+        cell_source = "".join(cells[cell_index].get("source", []))
+        if old_source not in cell_source:
+            raise RoboticPipelayAdapterError(
+                f"v8a post-processing cell {cell_index} no longer matches the audited source; refresh audit."
+            )
+        cell_source = cell_source.replace(old_source, new_source, 1)
+        cells[cell_index]["source"] = cell_source.splitlines(keepends=True)
+        changed_cells.add(cell_index)
 
     # scipy.misc.derivative is imported but not used by this notebook; remove only
     # this obsolete import from the in-memory copy for modern SciPy compatibility.
@@ -350,7 +391,11 @@ _oi_result = {
     "state_shape": list(us.y.shape),
     "top_force_recovery_horizontal_N": _oi_np.asarray(tmp__[:, 0], dtype=float).tolist(),
     "top_force_recovery_vertical_N": _oi_np.asarray(tmp__[:, 1], dtype=float).tolist(),
-    "top_force_recovery_time_s": _oi_np.asarray(t_[:len(tmp__)], dtype=float).tolist(),
+    "top_force_recovery_peak_horizontal_N": float(_oi_np.max(tmp__[:, 0])),
+    "top_force_recovery_selected_interval_peak_horizontal_N": float(_oi_np.max(tmp__[indices[0], 0])) if len(indices[0]) else None,
+    "top_force_recovery_selected_interval_start_s": 3.5,
+    "top_force_recovery_selected_interval_end_s": 4.0,
+    "top_force_recovery_time_s": _oi_np.asarray(t_force_[:len(tmp__)], dtype=float).tolist(),
     "max_abs_bending_strain_snapshot": float(eps_bending_max),
     "mesh_segments": int(N),
 }
@@ -404,9 +449,11 @@ print("OCEAN_INTELLA_RESULT:" + _oi_json.dumps(_oi_result, allow_nan=False))
         "execution_runtime_s": time.perf_counter() - start,
         "governing_equation_cells_modified": False,
         "dynamic_force_recovery_warning": (
-            "Inherited notebook post-processing uses a constant dt derived from "
-            "sample count although solve_ivp uses adaptive non-uniform time points."
+            "Acceleration recovery now uses diff(us.t) and interval-midpoint times. "
+            "This corrects time discretization only; the inherited force reconstruction "
+            "and physical model still require independent validation."
         ),
+        "dynamic_force_recovery_method": "FINITE_DIFFERENCE_ACTUAL_SOLVER_TIME_INTERVALS",
     })
     return payload
 
@@ -432,8 +479,8 @@ def run_v8a_sensitivity_study(
                 "solver_success": result["solver_success"],
                 "runtime_s": result["execution_runtime_s"],
                 "state_shape": result["state_shape"],
-                "top_force_horizontal_peak_N": max(result["top_force_recovery_horizontal_N"]),
-                "top_force_metric_status": "PROVISIONAL_CONSTANT_DT_POSTPROCESSING",
+                "top_force_horizontal_peak_N": result["top_force_recovery_selected_interval_peak_horizontal_N"],
+                "top_force_metric_status": "CORRECTED_ACTUAL_TIME_POSTPROCESSING_REVIEW_REQUIRED",
                 "assessment_status": "REVIEW_REQUIRED",
                 "source_sha256": result["source_sha256"],
             })
@@ -442,5 +489,5 @@ def run_v8a_sensitivity_study(
         "cases": cases,
         "assessment_status": "REVIEW_REQUIRED",
         "note": "This study changes only mesh input and solve_ivp controls, not governing equations.",
-        "dynamic_top_force_warning": "Legacy top-force recovery uses constant dt with adaptive solve_ivp samples; do not use this metric as validated until independently corrected and reviewed.",
+        "dynamic_top_force_warning": "Top-force acceleration recovery now uses actual solve_ivp time intervals. This is a numerical post-processing correction, not independent physical validation."
     }
