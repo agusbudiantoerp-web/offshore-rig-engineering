@@ -149,3 +149,24 @@ def validate_member_assignments(members: list[dict], profiles: list[dict]) -> di
     return {"valid": not issues and bool(members), "issues": issues,
             "member_count": len(members), "profile_count": len(profiles),
             "scope": "Assignment/input validation only; no member FEM or connection capacity checks."}
+
+
+def update_member_assignment(members: list[dict], member_id: str,
+                             updates: dict[str, Any]) -> list[dict]:
+    """Update assignment fields on exactly one member; preserve every other row."""
+    allowed = {
+        "profile_id", "material_grade", "section_roll_deg", "local_y_reference",
+        "start_connection_type", "end_connection_type",
+        "start_connection_id", "end_connection_id",
+        "start_bolt_count", "start_bolt_diameter_mm", "start_weld_leg_mm",
+        "end_bolt_count", "end_bolt_diameter_mm", "end_weld_leg_mm",
+    }
+    unknown = sorted(set(updates) - allowed)
+    if unknown:
+        raise ValueError(f"Unsupported member assignment fields: {', '.join(unknown)}.")
+    rows = [dict(row) for row in members]
+    matches = [i for i, row in enumerate(rows) if str(row.get("member_id")) == str(member_id)]
+    if len(matches) != 1:
+        raise ValueError(f"Expected exactly one member with ID {member_id!r}; found {len(matches)}.")
+    rows[matches[0]].update(updates)
+    return rows
