@@ -293,9 +293,12 @@ with tab_ga:
         st.divider()
         st.subheader("Latest project GA calculation record")
         o1, o2, o3 = st.columns(3)
-        o1.metric("Best top tension", f"{ga_result['objective'].get('best_top_tension_kN') or 0:,.3f} kN")
+        best_top_tension = ga_result["objective"].get("best_top_tension_kN")
+        o1.metric("Best top tension", f"{best_top_tension:,.3f} kN" if best_top_tension is not None else "Unavailable")
         o2.metric("Fitness", f"{ga_result['objective']['best_fitness_kN']:,.3f} kN")
         o3.metric("Evaluations", f"{ga_result['evaluation_count']:,}")
+        if best_top_tension is None:
+            st.warning("No candidate produced an accepted finite solver result. The best fitness is a rejection penalty, not a tension result.")
         st.write("**Best candidate parameters**")
         st.dataframe(ga_result["search_parameters"], use_container_width=True)
         st.write("**Legacy solver result**")
