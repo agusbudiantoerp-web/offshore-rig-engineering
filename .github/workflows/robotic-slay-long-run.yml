@@ -87,7 +87,7 @@ jobs:
           if [ -n "$MAX_STEP" ]; then
             ARGS+=(--max-step-s "$MAX_STEP")
           fi
-          python engineering_validation/run_robotic_slay_validation.py "${ARGS[@]}"
+          python -m engineering_validation.run_robotic_slay_validation "${ARGS[@]}"
       - name: Upload raw response, calculation report and provenance
         if: always()
         uses: actions/upload-artifact@v4
