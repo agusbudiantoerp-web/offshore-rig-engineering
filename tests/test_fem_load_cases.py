@@ -292,5 +292,51 @@ class FEMLoadCaseTests(unittest.TestCase):
                 "wave_period_s": 8.0, "still_water_level_m": float("nan"),
             })
 
+
+    def test_global_vertical_load_mapping_satisfies_portal_equilibrium(self):
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "B", "x_m": 0.0, "y_m": 0.0, "z_m": 3.0},
+            {"joint_id": "C", "x_m": 4.0, "y_m": 0.0, "z_m": 3.0},
+            {"joint_id": "D", "x_m": 4.0, "y_m": 0.0, "z_m": 0.0},
+        ]
+        profile = {
+            "profile_id": "PORTAL_PIPE_Z", "section_shape": "PIPE",
+            "outer_diameter_m": 0.30, "wall_thickness_m": 0.015,
+            "elastic_modulus_mpa": 200000.0, "density_kg_m3": 7850.0,
+        }
+        members = [
+            {"member_id": "COL_L", "start_joint": "A", "end_joint": "B",
+             "profile_id": "PORTAL_PIPE_Z", "local_y_reference": "GLOBAL_X"},
+            {"member_id": "BEAM", "start_joint": "B", "end_joint": "C",
+             "profile_id": "PORTAL_PIPE_Z", "local_y_reference": "GLOBAL_Z"},
+            {"member_id": "COL_R", "start_joint": "D", "end_joint": "C",
+             "profile_id": "PORTAL_PIPE_Z", "local_y_reference": "GLOBAL_X"},
+        ]
+        model = {"joints": joints, "members": members, "profile_catalog": [profile]}
+        assembly = assemble_global_stiffness(model)
+        qz = 75.0
+        load_case = build_load_case(model, assembly, {
+            "case_id": "PORTAL_LIVE_Z", "type": "LIVE",
+            "member_load_global_N_per_m": [0.0, 0.0, qz],
+        })
+        result = solve_load_case(
+            assembly, load_case, {"A": [True]*6, "D": [True]*6},
+        )
+        # Applied vertical resultant is qz*10 m. Its global-Y moment is
+        # -qz times the first moment of member-line x coordinates (4*3 + 4*2).
+        applied_force = np.array([0.0, 0.0, qz*10.0])
+        applied_moment = np.array([0.0, -qz*(4.0*3.0 + 4.0*2.0), 0.0])
+        coordinates = {j["joint_id"]: np.array([j["x_m"], j["y_m"], j["z_m"]]) for j in joints}
+        reaction_force = np.zeros(3)
+        reaction_moment = np.zeros(3)
+        for joint_id, values in result["support_reactions"].items():
+            action = np.asarray(values, dtype=float)
+            reaction_force += action[:3]
+            reaction_moment += action[3:] + np.cross(coordinates[joint_id], action[:3])
+        np.testing.assert_allclose(reaction_force + applied_force, np.zeros(3), rtol=1e-9, atol=1e-5)
+        np.testing.assert_allclose(reaction_moment + applied_moment, np.zeros(3), rtol=1e-9, atol=1e-4)
+        self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
+
 if __name__=="__main__":
     unittest.main()
