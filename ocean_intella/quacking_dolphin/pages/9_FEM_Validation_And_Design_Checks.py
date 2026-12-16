@@ -17,9 +17,12 @@ st.caption("Stage 6 · Verification tools and preliminary screening · SI units"
 st.warning("REVIEW REQUIRED — this page does not issue design approval. API RP 2A numerical resistance checks are not implemented. The existing AISC screen is a legacy preliminary screen and is not verified against AISC 360-22.")
 selected_basis = get_default_design_basis()
 st.header("Project design basis")
-st.write("**Selected offshore basis:** API RP 2A-LRFD · 2nd Edition (2019)")
+st.write("**Selected offshore basis:** API RP 2A-LRFD · 2nd Edition (August 2019), reaffirmed July 2024")
 st.write("**Supporting steel reference:** ANSI/AISC 360-22 (2022) · LRFD")
-st.caption("Provisional selection only. Confirm contract, client specifications, Indonesian authority requirements, project amendments and licensed standard text before design use.")
+doc_control = selected_basis.get("document_control", {})
+st.caption("Bibliographic identity is verified from public publisher/catalogue metadata. Licensed full text, amendments/errata and clause-by-clause review are still required before numerical implementation.")
+with st.expander("API RP 2A-LRFD document control", expanded=True):
+    st.json(doc_control)
 st.json({
     "offshore_basis": selected_basis,
     "supporting_steel_reference": SUPPORTING_STEEL_DESIGN_BASIS,
