@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0",
+  "record_type": "robotic_slay_saved_notebook_baseline",
+  "status": "SAVED_NOTEBOOK_SNAPSHOT_NOT_REPRODUCED",
+  "source": {
+    "v8a_path": "ocean_intella/robotic_pipe/robotic_pipe_v8a_S_lay.ipynb",
+    "v8a_git_blob_sha": "ce43a824ab5096f4bef86be14f7b3ecdf6e76ec0",
+    "v8b_path": "ocean_intella/robotic_pipe/robotic_pipe_v8b_S_lay_with_stinger.ipynb",
+    "v8b_git_blob_sha": "68cce5ff9f1707234804ee3b88e380c90ad69059"
+  },
+  "common_reference_inputs": {
+    "submerged_pipe_mass_per_length_kg_m": 179.7,
+    "water_depth_m": 34.0,
+    "initial_horizontal_tension_N": 1515000.0,
+    "gravity_m_s2": 9.81
+  },
+  "v8a": {
+    "segments": 12,
+    "catenary": {
+      "horizontal_touchdown_distance_m": 240.95208595980233,
+      "target_depth_m": 34.0,
+      "suspended_arc_length_m": 244.1213361791536,
+      "source_saved_output_rounded": {
+        "horizontal_touchdown_distance_m": 240.95,
+        "depth_at_vessel_m": 34.0,
+        "suspended_arc_length_m": 244.12
+      }
+    },
+    "static_top_force_snapshot": {
+      "horizontal_N": 1532061.90740309,
+      "vertical_N": 2882.63164175
+    },
+    "dynamic_snapshot": {
+      "state_shape": [963, 24],
+      "selected_interval_peak_horizontal_top_force_N": 1503734.425638225,
+      "stored_solve_ivp_runtime_s": 1578.560562,
+      "dynamic_force_postprocessing_status": "PROVISIONAL_NONUNIFORM_TIME_STEP_AUDIT_REQUIRED"
+    }
+  },
+  "v8b": {
+    "segments": 42,
+    "stinger": {
+      "enabled_flag_in_notebook": true,
+      "stored_total_roller_reaction_kN": 2042.4,
+      "stored_tip_clearance_m": 0.548,
+      "force_assembly_status": "NOT_ASSEMBLED_IN_STATIC_OR_DYNAMIC_RESIDUAL"
+    },
+    "dynamic_snapshot": {
+      "execution_status": "KEYBOARD_INTERRUPT",
+      "interrupt_location": "numdifftools finite-difference gradient in C(q,dq,l,mn,In,mi)",
+      "accepted_dynamic_baseline_available": false
+    }
+  },
+  "limitations": [
+    "Notebook outputs are historical saved artifacts, not freshly reproduced test evidence.",
+    "The v8a dynamic top-force recovery uses a constant dt despite adaptive solve_ivp output times.",
+    "The v8b stinger force is not included in the static or dynamic residual.",
+    "No code compliance or engineering acceptance is implied."
+  ]
+}
