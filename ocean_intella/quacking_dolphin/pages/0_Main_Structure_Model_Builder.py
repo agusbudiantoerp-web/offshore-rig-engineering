@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
 from engineering_validation.geometry.cad_plotly_click import cad_plotly_click
 from engineering_validation.geometry.main_structure_model import (
     build_manual_grid, build_template, to_legacy_geometry, serialize_canonical_model, deserialize_canonical_model,
+    canonical_model_signature, invalidate_stale_fem_results,
 )
 from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, delete_node, delete_node_and_connected_elements, build_canonical_handoff, resolve_plotly_click_target
 from engineering_validation.geometry.geometry_register import validate_geometry
@@ -582,6 +583,32 @@ if joints_df is not None and members_df is not None:
     geometry_report = validate_geometry(legacy_joints, legacy_members)
     geometry_valid = geometry_report["valid"]
     assignment_valid = assignment_check["valid"]
+
+    # Compare the live CAD draft with the last published model. Any geometry or
+    # assignment edit makes prior FEM output unusable, even before republishing.
+    draft_signature = None
+    if geometry_valid and assignment_valid:
+        try:
+            draft_model = build_canonical_handoff(
+                joints_df.to_dict("records"), members_df.to_dict("records"),
+                profiles_df.to_dict("records"),
+                st.session_state.get("main_structure_model_source", "USER MODEL"),
+                st.session_state.get("main_structure_model_metadata", {}),
+            )
+            draft_signature = canonical_model_signature(draft_model)
+        except (TypeError, ValueError):
+            draft_signature = None
+    published_model = st.session_state.get("main_structure_model")
+    published_signature = (
+        canonical_model_signature(published_model)
+        if isinstance(published_model, dict) else None
+    )
+    if draft_signature != published_signature:
+        invalidated = invalidate_stale_fem_results(
+            st.session_state, draft_signature or "__INVALID_DRAFT__"
+        )
+        if invalidated:
+            st.warning("FEM results invalidated: geometry or member assignments changed. Re-solve after publishing the updated model.")
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Joints", geometry_report["joint_count"])
     c2.metric("Members", geometry_report["member_count"])
@@ -621,6 +648,7 @@ if joints_df is not None and members_df is not None:
                 members_df.to_dict("records"),
                 profiles_df.to_dict("records"),
                 st.session_state.get("main_structure_model_source", "USER MODEL"),
+                st.session_state.get("main_structure_model_metadata", {}),
             )
             st.session_state["geometry_joints"] = pd.DataFrame(published_model["joints"])
             st.session_state["geometry_members"] = pd.DataFrame(published_model["members"])
