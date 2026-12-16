@@ -188,8 +188,11 @@ def solve_load_case(assembly: dict, load_case: dict, restraints: dict) -> dict:
         dofs=e["dofs"]; F[dofs]+=T.T@fl
     fixed=set()
     for jid,flags in restraints.items():
-        if jid not in node_index or len(flags)!=6: raise ValueError(f"{jid}: invalid restraint definition.")
-        fixed.update(node_index[jid]*6+i for i,v in enumerate(flags) if bool(v))
+        if jid not in node_index or len(flags)!=6:
+            raise ValueError(f"{jid}: invalid restraint definition.")
+        if any(not isinstance(v,(bool,np.bool_)) for v in flags):
+            raise ValueError(f"{jid}: restraint flags must be Boolean.")
+        fixed.update(node_index[jid]*6+i for i,v in enumerate(flags) if v)
     free=np.array([i for i in range(n) if i not in fixed],dtype=int)
     U=np.zeros(n)
     if free.size:
