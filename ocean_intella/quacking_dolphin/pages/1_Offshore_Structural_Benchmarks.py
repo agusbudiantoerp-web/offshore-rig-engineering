@@ -25,7 +25,6 @@ from engineering_validation.benchmarks.jackup_independent_spectral_benchmark imp
 )
 from engineering_validation.standards_registry import METHODS, list_standards, resolve_design_basis
 
-st.set_page_config(page_title="Offshore Structural Benchmarks", page_icon="🌊", layout="wide")
 st.title("Offshore Structural Reference Benchmarks")
 st.caption("ILLUSTRATIVE ONLY · Independent Morison and spectral benchmarks · Not project design or approval")
 
