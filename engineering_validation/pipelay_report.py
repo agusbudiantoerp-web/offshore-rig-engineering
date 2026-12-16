@@ -6,39 +6,36 @@ from io import BytesIO
 from typing import Any
 
 
-def build_pipelay_ga_report_pdf(
-    result: dict[str, Any],
-    project_register: dict[str, Any] | None = None,
-) -> bytes:
-    """Build an auditable PDF summary; never label screening as code approval."""
+def _reportlab():
     try:
         from reportlab.lib import colors
         from reportlab.lib.enums import TA_CENTER
         from reportlab.lib.pagesizes import A4
         from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
         from reportlab.lib.units import mm
-        from reportlab.platypus import (
-            SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
-            KeepTogether,
-        )
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+        return colors, A4, getSampleStyleSheet, ParagraphStyle, mm, SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
     except ImportError as exc:
         raise RuntimeError("Install reportlab to export the pipelay calculation PDF.") from exc
 
+
+def build_pipelay_ga_report_pdf(
+    result: dict[str, Any],
+    project_register: dict[str, Any] | None = None,
+) -> bytes:
+    """Build an auditable PDF summary; never label screening as code approval."""
+    (colors, A4, getSampleStyleSheet, ParagraphStyle, mm,
+     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle) = _reportlab()
     buffer = BytesIO()
     doc = SimpleDocTemplate(
         buffer, pagesize=A4, rightMargin=16*mm, leftMargin=16*mm,
         topMargin=15*mm, bottomMargin=15*mm,
-        title="Ocean Intella — Pipelay GA Calculation Record",
-        author="Ocean Intella",
+        title="Ocean Intella — Pipelay GA Calculation Record", author="Ocean Intella",
     )
     styles = getSampleStyleSheet()
-    styles.add(ParagraphStyle(
-        name="OIHeading", parent=styles["Title"], alignment=TA_CENTER,
-        fontSize=16, leading=19, spaceAfter=6*mm,
-    ))
-    styles.add(ParagraphStyle(
-        name="OISmall", parent=styles["BodyText"], fontSize=8, leading=10,
-    ))
+    styles.add(ParagraphStyle(name="OIHeading", parent=styles["Title"], alignment=1,
+                              fontSize=16, leading=19, spaceAfter=6*mm))
+    styles.add(ParagraphStyle(name="OISmall", parent=styles["BodyText"], fontSize=8, leading=10))
     story = [
         Paragraph("OCEAN INTELLA — PIPELAY OPTIMIZATION CALCULATION RECORD", styles["OIHeading"]),
         Paragraph("<b>ASSESSMENT STATUS: REVIEW REQUIRED</b>", styles["Heading2"]),
@@ -51,44 +48,28 @@ def build_pipelay_ga_report_pdf(
         ),
         Spacer(1, 4*mm),
     ]
-
     project = result.get("project", {})
-    if project_register:
-        shared = project_register.get("project", {})
-        project_name = shared.get("name", project.get("project_id", "Not recorded"))
-        project_code = shared.get("code", "")
-        phase = shared.get("phase", "")
-        domains = ", ".join(shared.get("engineering_domains", []))
-    else:
-        project_name = project.get("project_id", "Not recorded")
-        project_code, phase, domains = "", "", ""
-
+    shared = (project_register or {}).get("project", {})
+    project_name = shared.get("name", project.get("project_id", "Not recorded"))
     rows = [
         ["Project", str(project_name)],
-        ["Project code", str(project_code or "Not supplied")],
-        ["Project phase", str(phase or "Not supplied")],
-        ["Engineering domains", str(domains or "Not recorded")],
-        ["Project ID in solver run", str(project.get("project_id", "Not recorded"))],
+        ["Project code", str(shared.get("code") or "Not supplied")],
+        ["Project phase", str(shared.get("phase") or "Not supplied")],
+        ["Engineering domains", ", ".join(shared.get("engineering_domains", []))],
+        ["Solver project ID", str(project.get("project_id", "Not recorded"))],
         ["Run ID", str(result.get("run_id", "Not recorded"))],
-        ["Input revision", str(project.get("revision", "Not recorded"))],
     ]
     story.extend([
         Paragraph("1. Project and run identity", styles["Heading2"]),
         Table(rows, colWidths=[48*mm, 128*mm], style=TableStyle([
             ("BACKGROUND", (0,0), (0,-1), colors.whitesmoke),
             ("GRID", (0,0), (-1,-1), 0.35, colors.lightgrey),
-            ("VALIGN", (0,0), (-1,-1), "TOP"),
-            ("FONTSIZE", (0,0), (-1,-1), 8),
-            ("LEFTPADDING", (0,0), (-1,-1), 5),
-            ("RIGHTPADDING", (0,0), (-1,-1), 5),
-            ("TOPPADDING", (0,0), (-1,-1), 4),
-            ("BOTTOMPADDING", (0,0), (-1,-1), 4),
+            ("VALIGN", (0,0), (-1,-1), "TOP"), ("FONTSIZE", (0,0), (-1,-1), 8),
         ])),
         Spacer(1, 4*mm),
         Paragraph("2. Optimization objective and constraints", styles["Heading2"]),
     ])
-    objective = result.get("objective", {})
-    constraints = result.get("constraints", {})
+    objective, constraints = result.get("objective", {}), result.get("constraints", {})
     objective_rows = [
         ["Objective", str(objective.get("name", "Not recorded"))],
         ["Objective unit", str(objective.get("unit", "Not recorded"))],
@@ -100,33 +81,23 @@ def build_pipelay_ga_report_pdf(
     ]
     story.append(Table(objective_rows, colWidths=[58*mm, 118*mm], style=TableStyle([
         ("BACKGROUND", (0,0), (0,-1), colors.whitesmoke),
-        ("GRID", (0,0), (-1,-1), 0.35, colors.lightgrey),
-        ("FONTSIZE", (0,0), (-1,-1), 8),
-        ("VALIGN", (0,0), (-1,-1), "TOP"),
+        ("GRID", (0,0), (-1,-1), 0.35, colors.lightgrey), ("FONTSIZE", (0,0), (-1,-1), 8),
     ])))
     story.extend([Spacer(1, 4*mm), Paragraph("3. Project pipe and environmental inputs", styles["Heading2"])])
+    units = {"ODs":"mm", "ts":"mm", "Es":"GPa", "SMYS":"MPa", "rho_s":"kg/m³",
+             "tFBE":"mm", "rhoFBE":"kg/m³", "tconc":"mm", "rho_conc":"kg/m³",
+             "d":"m", "rho_sea":"kg/m³", "mu_roller":"dimensionless"}
     input_rows = [["Input", "Value", "Unit / convention"]]
-    units = {
-        "ODs":"mm", "ts":"mm", "Es":"GPa", "SMYS":"MPa",
-        "rho_s":"kg/m³", "tFBE":"mm", "rhoFBE":"kg/m³",
-        "tconc":"mm", "rho_conc":"kg/m³", "d":"m",
-        "rho_sea":"kg/m³", "mu_roller":"dimensionless",
-    }
-    for key, value in project.items():
-        if key != "project_id":
-            input_rows.append([key, str(value), units.get(key, "")])
+    input_rows += [[k, str(v), units.get(k, "")] for k, v in project.items() if k != "project_id"]
     story.append(Table(input_rows, colWidths=[60*mm, 48*mm, 68*mm], repeatRows=1, style=TableStyle([
         ("BACKGROUND", (0,0), (-1,0), colors.lightgrey),
-        ("GRID", (0,0), (-1,-1), 0.35, colors.lightgrey),
-        ("FONTSIZE", (0,0), (-1,-1), 7),
-        ("VALIGN", (0,0), (-1,-1), "TOP"),
+        ("GRID", (0,0), (-1,-1), 0.35, colors.lightgrey), ("FONTSIZE", (0,0), (-1,-1), 7),
     ])))
     story.extend([Spacer(1, 4*mm), Paragraph("4. Best candidate", styles["Heading2"])])
     candidate = result.get("best_candidate", {})
-    variables = candidate.get("variables", {})
+    units_by_name = {x["name"]: x["unit"] for x in result.get("search_parameters", [])}
     search_rows = [["Variable", "Best value", "Unit"]]
-    units_by_name = {item["name"]: item["unit"] for item in result.get("search_parameters", [])}
-    for key, value in variables.items():
+    for key, value in candidate.get("variables", {}).items():
         search_rows.append([key, f"{float(value):.8g}", units_by_name.get(key, "")])
     solver_output = candidate.get("solver_output", {})
     if solver_output:
@@ -138,24 +109,19 @@ def build_pipelay_ga_report_pdf(
         ])
     story.append(Table(search_rows, colWidths=[65*mm, 60*mm, 51*mm], repeatRows=1, style=TableStyle([
         ("BACKGROUND", (0,0), (-1,0), colors.lightgrey),
-        ("GRID", (0,0), (-1,-1), 0.35, colors.lightgrey),
-        ("FONTSIZE", (0,0), (-1,-1), 8),
-        ("VALIGN", (0,0), (-1,-1), "TOP"),
+        ("GRID", (0,0), (-1,-1), 0.35, colors.lightgrey), ("FONTSIZE", (0,0), (-1,-1), 8),
     ])))
     story.extend([Spacer(1, 4*mm), Paragraph("5. Optimizer configuration and provenance", styles["Heading2"])])
     config = result.get("optimizer", {})
     config_rows = [["Setting", "Value"]] + [[str(k), str(v)] for k, v in config.items()]
     config_rows += [["Evaluations", str(result.get("evaluation_count", "Not recorded"))]]
     manifest = result.get("source_manifest", {})
-    config_rows += [["Legacy static solver", str(manifest.get("static_solver", ""))]]
-    config_rows += [["Legacy GA source", str(manifest.get("legacy_ga_source", ""))]]
-    config_rows += [["Elitism helper", str(manifest.get("elitism_helper", ""))]]
-    config_rows += [["Governing equations modified", str(manifest.get("legacy_equations_modified", "Unknown"))]]
+    for label, key in (("Legacy static solver", "static_solver"), ("Legacy GA source", "legacy_ga_source"),
+                       ("Elitism helper", "elitism_helper"), ("Governing equations modified", "legacy_equations_modified")):
+        config_rows.append([label, str(manifest.get(key, ""))])
     story.append(Table(config_rows, colWidths=[65*mm, 111*mm], style=TableStyle([
         ("BACKGROUND", (0,0), (0,-1), colors.whitesmoke),
-        ("GRID", (0,0), (-1,-1), 0.35, colors.lightgrey),
-        ("FONTSIZE", (0,0), (-1,-1), 7),
-        ("VALIGN", (0,0), (-1,-1), "TOP"),
+        ("GRID", (0,0), (-1,-1), 0.35, colors.lightgrey), ("FONTSIZE", (0,0), (-1,-1), 7),
     ])))
     story.extend([Spacer(1, 4*mm), Paragraph("6. Engineering limitations and review", styles["Heading2"])])
     for item in result.get("limitations", []):
@@ -169,5 +135,67 @@ def build_pipelay_ga_report_pdf(
         "independent engineering review.",
         styles["BodyText"],
     ))
+    doc.build(story)
+    return buffer.getvalue()
+
+
+def build_slay_dynamic_report_pdf(
+    result: dict[str, Any],
+    project_register: dict[str, Any] | None = None,
+) -> bytes:
+    """Build a summary report for an executed original S-lay v8a notebook run."""
+    (colors, A4, getSampleStyleSheet, ParagraphStyle, mm,
+     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle) = _reportlab()
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=16*mm, leftMargin=16*mm,
+                            topMargin=15*mm, bottomMargin=15*mm,
+                            title="Ocean Intella — S-lay Dynamic Calculation Record")
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="OIHeading", parent=styles["Title"], alignment=1,
+                              fontSize=15, leading=18, spaceAfter=6*mm))
+    project = (project_register or {}).get("project", {})
+    inputs = result.get("inputs", {})
+    rows = [
+        ["Project", str(project.get("name", "Not registered"))],
+        ["Project code", str(project.get("code", "Not supplied"))],
+        ["Solver", str(result.get("solver_variant", "S-lay v8a"))],
+        ["Source SHA-256", str(result.get("source_sha256", ""))],
+        ["Solver success", str(result.get("solver_success"))],
+        ["Solver message", str(result.get("solver_message", ""))],
+        ["Segments", str(inputs.get("segments"))],
+        ["Water depth", f"{inputs.get('water_depth_m')} m"],
+        ["Submerged pipe mass / length", f"{inputs.get('submerged_pipe_mass_per_length_kg_m')} kg/m"],
+        ["Initial horizontal tension", f"{inputs.get('initial_horizontal_tension_N')} N"],
+        ["Simulation duration", f"{inputs.get('duration_s')} s"],
+        ["State shape", str(result.get("state_shape"))],
+        ["Peak recovered horizontal top force", f"{max(result.get('top_force_recovery_horizontal_N') or [0]):.6g} N"],
+        ["Execution runtime", f"{result.get('execution_runtime_s', 0):.2f} s"],
+        ["Equation cells modified", str(result.get("governing_equation_cells_modified"))],
+    ]
+    story = [
+        Paragraph("OCEAN INTELLA — ROBOTIC S-LAY DYNAMIC CALCULATION RECORD", styles["OIHeading"]),
+        Paragraph("<b>ASSESSMENT STATUS: REVIEW REQUIRED</b>", styles["Heading2"]),
+        Paragraph(
+            "This report records an execution of the original S-lay v8a notebook using "
+            "an in-memory input adapter. It is not a validated installation analysis, "
+            "design approval, or offshore operational authorization.",
+            styles["BodyText"],
+        ),
+        Spacer(1, 4*mm),
+        Table(rows, colWidths=[62*mm, 114*mm], style=TableStyle([
+            ("BACKGROUND", (0,0), (0,-1), colors.whitesmoke),
+            ("GRID", (0,0), (-1,-1), 0.35, colors.lightgrey),
+            ("VALIGN", (0,0), (-1,-1), "TOP"), ("FONTSIZE", (0,0), (-1,-1), 7),
+        ])),
+        Spacer(1, 4*mm),
+        Paragraph("<b>Inherited post-processing warning:</b> top-force recovery in the source notebook "
+                  "uses a constant dt based on sample count although solve_ivp returns adaptive, "
+                  "non-uniform time samples. Treat the recovered dynamic force as provisional.",
+                  styles["BodyText"]),
+        Spacer(1, 3*mm),
+        Paragraph("Independent validation of the governing equations, input provenance, "
+                  "boundary conditions, convergence, mesh sensitivity and time-step sensitivity "
+                  "is still required.", styles["BodyText"]),
+    ]
     doc.build(story)
     return buffer.getvalue()
