@@ -20,7 +20,6 @@ from logic import (
 from engineering_validation.chat_response import extract_assistant_text
 
 
-st.set_page_config(page_title="Quacking Dolphin | Pipelay Assistant", page_icon="🐬", layout="wide")
 
 
 SYSTEM_PROMPT = """You are Quacking Dolphin, an offshore pipeline installation engineering
