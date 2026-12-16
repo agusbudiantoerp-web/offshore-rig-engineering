@@ -115,11 +115,7 @@ def build_canonical_handoff(joints: list[dict], members: list[dict],
 
 def resolve_plotly_click_target(event: dict, mode: str, member_trace_ids: list[str],
                                 joints: list[dict], snap_points: list[tuple]) -> dict | None:
-    """Resolve streamlit-plotly-events payloads using curve/point indices.
-
-    The upstream component forwards x/y and curve/point indices only; it drops
-    z and customdata. This resolver maps those indices back to canonical data.
-    """
+    """Resolve native Plotly selection payloads using curve/point indices."""
     try:
         curve = int(event.get("curveNumber", event.get("curve_number", -1)))
         point = int(event.get("pointNumber", event.get("point_number", event.get("point_index", -1))))
