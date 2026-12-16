@@ -9,7 +9,7 @@
 ## 1. Executive status
 
 - **Overall platform:** PARTIAL IMPLEMENTATION — REVIEW REQUIRED.
-- **Latest CI baseline:** PASS, 4/4 jobs on commit `8ae44cff2ddb24f2f51d40e6d7fa7ff98755d715`: unit tests, manual CAD browser interaction, OpenSCAD CAD reference, Streamlit startup smoke.
+- **Latest CI baseline:** PASS, 4/4 jobs on commit `bffb4497825c2e03be9319bb1f2558f2d84d58e1`: unit tests, manual CAD browser interaction, OpenSCAD CAD reference, Streamlit startup smoke. [Run 49816931903](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49816931903).
 - **Manual CAD browser scenario confirmed:** place two nodes, connect one element, publish to shared geometry register.
 - **Engineering code basis:** API RP 2A-LRFD Second Edition (August 2019), reaffirmed July 2024; LRFD selected.
 - **No merge to main is authorized by this register.**
@@ -168,3 +168,30 @@ For each ID:
 **Release gate:** no overall PASS or API-compliant claim while applicable clauses, load cases, limit states, independent verification or qualified review remain incomplete.
 
 **Current overall status: PARTIAL IMPLEMENTATION — REVIEW REQUIRED.**
+
+
+## 7. Campaign A execution update — 2026-12-17
+
+**Validated branch:** `audit/engineering-hardening`  
+**Validated commit:** `bffb4497825c2e03be9319bb1f2558f2d84d58e1`  
+**CI evidence:** [GitHub Actions run 49816931903](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49816931903) — all four jobs completed successfully.
+
+| Feature ID | Updated status | Evidence / limitation |
+|---|---|---|
+| A-03 | PARTIAL | Revision-based Streamlit data-editor keys were added so canonical CAD changes (manual node/element creation, deletion, template/grid generation and undo/redo restore) force fresh editor state. The manual browser scenario passes, but broader per-member editing, delete/undo/redo and persistence coverage remains open. |
+| A-04 | PASS (scenario-scoped) | Browser CI confirms two manually placed nodes, one connecting element and publish to the shared geometry register. This PASS applies only to that scenario, not all CAD interactions. |
+| A-06 | PARTIAL | Geometry validation now rejects distinct joint IDs at coincident coordinates within 1e-9 m; regression test added. Other geometry integrity cases and round-trip validation remain open. |
+| A-08 | PARTIAL | Template dimension validation now rejects non-finite/non-positive dimensions and invalid bay counts (including boolean and non-integer values). Full template-family coverage and geometry handoff checks remain open. |
+
+**Defects addressed in this campaign**
+- Stale `st.data_editor` widget state could overwrite canonical member assignment data after CAD geometry changed. Revision-based editor keys address the stale-state path; the manual browser publish regression now passes.
+- Distinct joint IDs could represent coincident XYZ coordinates. A 1e-9 m tolerance check and regression test now reject this condition.
+- Template dimensions could previously admit NaN/infinity, and bay count could accept invalid types. Finite positive dimensions and positive integer bay-count validation were added.
+
+**Next acceptance work**
+1. Expand template tests across every available template family and verify unique IDs, valid connectivity, non-coincident joints and successful geometry-register validation.
+2. Test assignment isolation: editing one member's profile/material must not mutate another member.
+3. Test publish/reload round-trip preservation of IDs, coordinates, connectivity, profile, material and source metadata.
+4. Expand browser scenarios for select/inspect, edit, delete, undo/redo and publish after each operation.
+
+This update does not certify the entire CAD workspace, does not establish production deployment, and does not change the overall status: **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**.
