@@ -15,3 +15,6 @@ manifold3d>=3.0
 
 # Graph topology support for Trimesh normal/winding repair.
 networkx>=3.0
+
+# Click-event bridge for the 3D CAD snap-grid workspace.
+streamlit-plotly-events>=0.0.6,<1
