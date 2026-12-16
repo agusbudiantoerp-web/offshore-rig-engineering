@@ -9,6 +9,8 @@ from engineering_validation.geometry.main_structure_model import canonical_model
 from engineering_validation.geometry.fem_load_cases import build_load_case, solve_load_case, combine_load_cases
 from engineering_validation.geometry.fem_advanced_stress import recover_member_force_diagrams, deform_member_coordinates
 from engineering_validation.geometry.fem_report_exports import export_fem_pdf, export_fem_xlsx, export_fem_docx
+from engineering_validation.api_rp_2a_lrfd_fem import build_api_rp_2a_lrfd_fem_combination
+from engineering_validation.api_rp_2a_lrfd_tubular_members import axial_demands_from_fem_end_actions, api_rp_2a_lrfd_tubular_axial_check
 
 st.title("FEM Load Cases, Member Forces & Advanced Stress")
 st.caption("Canonical Stage 1–2 model · Linear elastic 3D Euler–Bernoulli frame · SI units")
@@ -180,7 +182,62 @@ if solved and ass is not None and st.session_state.get("s5_signature_solved")==s
         combo_diagrams=recover_member_force_diagrams(model,ass,combo,combo)
         all_results.append(combo); all_diagrams[str(combo_id)]=combo_diagrams; all_stresses[str(combo_id)]=combo_diagrams
         st.dataframe(pd.DataFrame([{"member_id":x["member_id"],"max_von_mises_estimate_MPa":max(x["max_von_mises_Pa"])/1e6} for x in combo_diagrams]),use_container_width=True)
-    st.subheader("9 · Calculation report exports")
+    st.subheader("9 · API RP 2A-LRFD in-place combinations")
+    st.caption("Select separately solved FEM cases for each active API action. The engine applies the selected L-1 factors to the FEM member-end actions and displacements.")
+    api_situation = st.selectbox("API design situation",
+        ["PERMANENT_VARIABLE_ONLY", "OPERATING", "EXTREME_ADDITIVE", "EXTREME_OPPOSING"],
+        key="s5_api_design_situation")
+    api_exposure = st.selectbox("API exposure level",
+        ["Not confirmed", "L-1", "L-2", "L-3"], key="s5_api_exposure")
+    active_action_keys = {
+        "PERMANENT_VARIABLE_ONLY": ["G1", "G2", "Q1", "Q2"],
+        "OPERATING": ["G1", "G2", "Q1", "Q2", "Eo", "Do"],
+        "EXTREME_ADDITIVE": ["G1", "G2", "Q1", "Ee", "De"],
+        "EXTREME_OPPOSING": ["G1", "G2", "Q1", "Ee", "De"],
+    }[api_situation]
+    case_options = ["— select solved case —"] + [str(x["result"]["case_id"]) for x in solved]
+    api_action_case_ids = {}
+    action_cols = st.columns(3)
+    for index, action_key in enumerate(active_action_keys):
+        with action_cols[index % 3]:
+            api_action_case_ids[action_key] = st.selectbox(
+                f"{action_key} · FEM case", case_options,
+                key=f"s5_api_action_{api_situation}_{action_key}")
+    if "Do" in active_action_keys or "De" in active_action_keys:
+        st.warning("Do/De must be independently derived equivalent quasi-static dynamic response effects where applicable. This FEM page does not generate them from time histories.")
+    if st.button("Calculate API LRFD combination on FEM results",
+            type="primary", disabled=not solved, key="s5_api_fem_combine"):
+        try:
+            if api_exposure == "Not confirmed":
+                raise ValueError("Confirm the project exposure level before calculating.")
+            if api_exposure != "L-1":
+                raise NotImplementedError("This implementation only contains Table 9.10-1 factors for L-1. L-2/L-3 are blocked.")
+            if any(value == "— select solved case —" for value in api_action_case_ids.values()):
+                raise ValueError("Select a solved FEM case for every active API action.")
+            result_by_id = {str(x["result"]["case_id"]): x for x in solved}
+            api_results = {key: result_by_id[cid]["result"] for key, cid in api_action_case_ids.items()}
+            api_loads = {key: result_by_id[cid]["load"] for key, cid in api_action_case_ids.items()}
+            api_combo = build_api_rp_2a_lrfd_fem_combination(
+                api_results, exposure_level=api_exposure,
+                design_situation=api_situation, combination_id=f"API_{api_situation}",
+                action_load_cases=api_loads)
+            st.session_state["s5_api_combo"] = api_combo
+            st.success("API L-1 factors applied to the selected solved FEM action results. Status remains REVIEW REQUIRED.")
+        except Exception as exc:
+            st.session_state.pop("s5_api_combo", None)
+            st.error("API FEM combination blocked: " + str(exc))
+    api_combo = st.session_state.get("s5_api_combo")
+    if api_combo and api_combo.get("exposure_level") == api_exposure and api_combo.get("design_situation") == api_situation:
+        api_combo_diagrams = recover_member_force_diagrams(model, ass, api_combo, api_combo)
+        all_results.append(api_combo)
+        all_diagrams[str(api_combo["case_id"])] = api_combo_diagrams
+        all_stresses[str(api_combo["case_id"])] = api_combo_diagrams
+        st.dataframe(pd.DataFrame([{"member_id":x["member_id"],
+            "max_von_mises_estimate_MPa":max(x["max_von_mises_Pa"])/1e6}
+            for x in api_combo_diagrams]), use_container_width=True)
+        st.caption("API factors are applied to solved linear-static FEM results. Confirmed project action mapping, dynamic-equivalent action derivation, independent verification and qualified review remain outstanding.")
+
+    st.subheader("10 · Calculation report exports")
     try:
         pdf=export_fem_pdf(model,all_results,all_diagrams,all_stresses,combo)
         xlsx=export_fem_xlsx(model,all_results,all_diagrams,all_stresses,combo)
