@@ -244,3 +244,14 @@ def canonical_model_signature(model: dict) -> str:
     except (TypeError, ValueError) as exc:
         raise ValueError(f"Canonical model cannot be fingerprinted: {exc}") from exc
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def invalidate_stale_fem_results(session_state: dict, current_model_signature: str) -> bool:
+    """Remove solved FEM artifacts whenever their canonical input fingerprint is stale."""
+    solved_signature = session_state.get("s5_signature_solved")
+    if solved_signature is None or solved_signature == current_model_signature:
+        return False
+    for key in ("s5_solved", "s5_assembly", "s5_signature_solved"):
+        session_state.pop(key, None)
+    session_state["s5_results_invalidated_reason"] = "Canonical geometry or member assignments changed after the FEM solve."
+    return True
