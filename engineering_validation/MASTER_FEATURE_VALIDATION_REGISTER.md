@@ -259,3 +259,29 @@ Overall status remains **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**. No change
 - A test diagnostic was added so future import regressions report whether import was explicitly blocked or neither success nor error was rendered, including page text and browser diagnostics.
 
 **Campaign A3 acceptance disposition:** all five listed scenarios are PASS within their stated test scope. A-05 remains PARTIAL because durable project persistence and full assignment-field browser round-trip are not established. A-03 and A-08 remain PARTIAL because broad editing/template-family coverage is incomplete. Overall platform status remains **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**. No merge to `main` was performed.
+
+## 10. Campaign B — load generation and FEM benchmark expansion (in progress)
+
+**Scope:** independent internal benchmarks for section properties, load resultants, global equilibrium, mesh convergence, and load-input robustness. These are software verification tests, not third-party engineering verification or a declaration of code compliance.
+
+**Recent verified CI baseline before the latest benchmark additions:** runs [49928120194](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49928120194) and [49928186316](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49928186316) completed 4/4 jobs, including unit tests, manual CAD browser, OpenSCAD reference, and Streamlit startup smoke.
+
+**Latest benchmark commits (CI evidence not yet available for these commits):**
+- `b1807341d1f9710bf7e400ff6c40d3b16251e946`: adds an independent DEAD self-weight resultant/support-reaction check and an SEISMIC equivalent-static lumped-mass force and first-moment check.
+- `e74330178b121698dd5881bd324eb8d0e47fa439`: adds a wave-only Morison benchmark comparing production consistent-load resultant against 160-point independent Gauss-Legendre integration of linear Airy wave kinematics and Morison drag/inertia.
+
+| Benchmark | Evidence added | Status |
+|---|---|---|
+| Pipe and RHS section properties | Independent closed-form area, inertia and thin-wall Bredt torsion comparisons | PASS (internal CI run 49920545447) |
+| Cantilever uniform distributed load | Closed-form support reactions and tip deflection | PASS (internal CI run 49921267962) |
+| Portal frame equilibrium | Independent global force and moment resultants for point and distributed loads | PASS (internal CI runs 49922009724 and 49924479802) |
+| Mesh refinement | 1/2/4/8 segment convergence to independent cantilever closed-form displacement | PASS (internal CI run 49925904508) |
+| Wind/wave input validation and restraints | Non-finite parameter rejection, Boolean restraints, unstable rigid torsion mode, local axes and section-roll regressions | PASS within test scope (internal CI runs 49926664664 and 49928120194) |
+| Morison steady-current drag | Independent constant-drag line-load resultant and consistent end actions | PASS (internal CI run 49928186316) |
+| DEAD self-weight independent resultant | `rho A g L`, support reaction and equilibrium moment | REVIEW REQUIRED — latest commit has no recorded CI result |
+| SEISMIC lumped mass | Independent `m a`, nodal half-mass forces and first moment | REVIEW REQUIRED — latest commit has no recorded CI result |
+| Wave-only Morison Airy integration | Independent high-order numerical integration of wave drag and inertia | REVIEW REQUIRED — latest commit has no recorded CI result |
+
+**Limitations retained:** wave model is linear regular Airy wave theory with Morison loading and simplified member projected diameter; it does not establish applicability for breaking waves, irregular seas, marine growth, shielding, diffraction, slamming, current profiles, hydrodynamic coefficients, or full offshore environmental load derivation. DEAD and SEISMIC models likewise use explicit simplified assumptions; added mass, equipment/marine growth mass, modal/dynamic seismic analysis, and project-specific mass participation are not established by these tests.
+
+Campaign B remains open. B-06 and B-08 remain PARTIAL; B-07 remains NOT STARTED until boundary-condition and nodal-load UI workflows receive their own acceptance tests. Overall status remains **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**.
