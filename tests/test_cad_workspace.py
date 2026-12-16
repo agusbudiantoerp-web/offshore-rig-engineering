@@ -51,6 +51,11 @@ class CADWorkspaceTests(unittest.TestCase):
             "Connect elements", [], joints, [],
         )
         self.assertEqual(connect, {"kind": "node", "joint_id": "J2"})
+        delete_target = resolve_plotly_click_target(
+            {"curveNumber": 0, "pointNumber": 0},
+            "Delete node", [], joints, [],
+        )
+        self.assertEqual(delete_target, {"kind": "node", "joint_id": "J1"})
         select_member = resolve_plotly_click_target(
             {"curve_number": 1, "point_number": 0, "point_index": 0},
             "Select / inspect", ["E1", "E2"], joints, [],
