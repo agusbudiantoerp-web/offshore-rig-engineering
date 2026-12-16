@@ -1,6 +1,6 @@
 import unittest
 
-from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, delete_node, resolve_plotly_click_target
+from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, delete_node, delete_node_and_connected_elements, resolve_plotly_click_target
 from engineering_validation.geometry.geometry_register import validate_geometry
 
 
@@ -60,6 +60,31 @@ class CADWorkspaceTests(unittest.TestCase):
     def test_unused_node_can_be_deleted(self):
         joints, a = add_node([], 1, 2, 3)
         self.assertEqual(delete_node(joints, [], a), [])
+
+    def test_node_deletion_requires_explicit_connected_element_confirmation(self):
+        joints, a = add_node([], 0, 0, 0)
+        joints, b = add_node(joints, 0, 0, 5)
+        members, eid = connect_nodes(joints, [], a, b, self.profile)
+        with self.assertRaisesRegex(ValueError, "Enable the explicit connected-element deletion option"):
+            delete_node_and_connected_elements(joints, members, a)
+        remaining_joints, remaining_members, removed = delete_node_and_connected_elements(
+            joints, members, a, delete_connected_elements=True
+        )
+        self.assertEqual([row["joint_id"] for row in remaining_joints], [b])
+        self.assertEqual(remaining_members, [])
+        self.assertEqual(removed, [eid])
+
+    def test_delete_node_without_incident_elements_preserves_other_elements(self):
+        joints, a = add_node([], 0, 0, 0)
+        joints, b = add_node(joints, 0, 0, 5)
+        joints, c = add_node(joints, 5, 0, 5)
+        members, eid = connect_nodes(joints, [], b, c, self.profile)
+        remaining_joints, remaining_members, removed = delete_node_and_connected_elements(
+            joints, members, a
+        )
+        self.assertEqual(len(remaining_joints), 2)
+        self.assertEqual([row["member_id"] for row in remaining_members], [eid])
+        self.assertEqual(removed, [])
 
 
 if __name__ == "__main__":
