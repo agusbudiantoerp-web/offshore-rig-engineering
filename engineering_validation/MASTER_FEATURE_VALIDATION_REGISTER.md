@@ -201,7 +201,7 @@ This update does not certify the entire CAD workspace, does not establish produc
 
 **Branch:** `audit/engineering-hardening`  
 **Latest implementation commit:** `1010d0bfa1dfe8e97fabe5d578442c3cd70867bf`  
-**CI status:** no workflow run or commit status was returned for the latest implementation commit at the time this register was updated. The tests below are added but are **not yet reported as passing**.
+**CI status:** [Engineering validation guardrails run 49912952578](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49912952578) has been created and its four jobs were still QUEUED at the latest check. The tests below are added but are **not yet reported as passing**.
 
 | Workstream | Implementation added | Regression evidence added | Current status |
 |---|---|---|---|
