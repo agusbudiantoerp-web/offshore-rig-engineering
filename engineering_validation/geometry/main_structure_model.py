@@ -251,7 +251,8 @@ def invalidate_stale_fem_results(session_state: dict, current_model_signature: s
     solved_signature = session_state.get("s5_signature_solved")
     if solved_signature is None or solved_signature == current_model_signature:
         return False
-    for key in ("s5_solved", "s5_assembly", "s5_signature_solved"):
+    for key in ("s5_solved", "s5_assembly", "s5_signature_solved",
+                "s5_combo", "s5_api_combo", "s5_api_member_check"):
         session_state.pop(key, None)
     session_state["s5_results_invalidated_reason"] = "Canonical geometry or member assignments changed after the FEM solve."
     return True
