@@ -42,7 +42,15 @@ Section 13.2.2, Equations (13.2-1) and (13.2-2), gives the axial tension conditi
 
 Section 13.2.3.1, Equations (13.2-3) and (13.2-4), gives the axial compression condition and utilization, with γR,c = 1.18. The representative compressive strength is determined under the applicable subsequent provisions, including column buckling and local buckling. These two factors are not substitutes for resistance factors governing other limit states.
 
-## Section 13.2 initial implementation notes\n\n- Axial tension uses Equations (13.2-1)–(13.2-2), with representative tensile strength fy and γR,t = 1.05.\n- Axial compression uses Equations (13.2-3)–(13.2-4), with γR,c = 1.18.\n- Column buckling uses Equations (13.2-5)–(13.2-7), taking the smaller Euler stress from the two unbraced axes and requiring explicit K and unbraced lengths.\n- Local buckling is a prerequisite: Equations (13.2-8)–(13.2-10), with Cx = 0.3. This initial function blocks t < 6 mm or D/t > 120, consistent with the dimensional range discussed in Annex A.13.2.3.3. Compression under hydrostatic pressure is blocked because the selected column-buckling provision is expressly for its absence.\n- FEM combination integration accepts already solved static action result sets; it does not generate Do/De, infer action classification, or combine dynamic histories.\n\n## Repository capability boundary at this checkpoint
+## Section 13.2 initial implementation notes
+
+- Axial tension uses Equations (13.2-1)–(13.2-2), with representative tensile strength fy and γR,t = 1.05.
+- Axial compression uses Equations (13.2-3)–(13.2-4), with γR,c = 1.18.
+- Column buckling uses Equations (13.2-5)–(13.2-7), taking the smaller Euler stress from the two unbraced axes and requiring explicit K and unbraced lengths.
+- Local buckling is a prerequisite: Equations (13.2-8)–(13.2-10), with Cx = 0.3. This initial function blocks t < 6 mm or D/t > 120, consistent with the dimensional range discussed in Annex A.13.2.3.3. Compression under hydrostatic pressure is blocked because the selected column-buckling provision is expressly for its absence.
+- FEM combination integration accepts already solved static action result sets; it does not generate Do/De, infer action classification, or combine dynamic histories.
+
+## Repository capability boundary at this checkpoint
 
 - `engineering_validation/geometry/fem_frame.py`: first-order linear elastic 3D frame stiffness formulation; rigid-ended members.
 - `engineering_validation/geometry/fem_load_cases.py`: preliminary load generation for DEAD, LIVE, WIND, SEISMIC and WAVE_MORISON; its own module documentation says this is not a substitute for project-specific load derivation or code combinations.
