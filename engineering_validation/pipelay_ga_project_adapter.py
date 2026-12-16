@@ -123,6 +123,12 @@ def _validate_config(config: PipelayGAConfig) -> list[str]:
         issues.append("population_size must be at least 4.")
     if config.generations < 1:
         issues.append("generations must be at least 1.")
+    if config.population_size * (config.generations + 1) > 100_000:
+        issues.append("Requested GA exceeds the 100,000-evaluation safety limit; reduce population or generations.")
+    if not all(math.isfinite(float(value)) for value in (
+        config.crossover_probability, config.mutation_probability, config.crowding_factor
+    )):
+        issues.append("GA probabilities and crowding_factor must be finite.")
     if not 0 <= config.crossover_probability <= 1:
         issues.append("crossover_probability must be between 0 and 1.")
     if not 0 <= config.mutation_probability <= 1:
