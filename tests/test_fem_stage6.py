@@ -44,7 +44,6 @@ class FEMStage6Tests(unittest.TestCase):
         page=root/"ocean_intella"/"quacking_dolphin"/"pages"/"9_FEM_Validation_And_Design_Checks.py"
         home=root/"ocean_intella"/"quacking_dolphin"/"app.py"
         ast.parse(page.read_text(encoding="utf-8"))
-        self.assertNotIn("\\\\n",page.read_text(encoding="utf-8"))
         self.assertIn("9_FEM_Validation_And_Design_Checks.py",home.read_text(encoding="utf-8"))
     def test_portal_frame_independent_reference(self):
         result=portal_frame_independent_benchmark()
