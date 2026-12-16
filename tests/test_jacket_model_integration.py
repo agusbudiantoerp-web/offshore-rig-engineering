@@ -7,7 +7,7 @@ from engineering_validation.geometry.main_structure_model import (
 )
 from engineering_validation.geometry.geometry_register import validate_geometry
 from engineering_validation.geometry.member_assignment import (
-    MATERIALS, apply_member_assignments, default_profile_catalog,
+    MATERIALS, apply_member_assignments, default_profile_catalog, infer_local_y_reference,
     validate_member_assignments,
 )
 from engineering_validation.geometry.fem_frame import assemble_global_stiffness
@@ -33,6 +33,12 @@ class JacketModelIntegrationTests(unittest.TestCase):
             is_brace = str(member.get("member_type", "")).upper() == "BRACE"
             member["profile_id"] = "BRACE_RHS_600x400x25" if is_brace else "CHS_1200x40"
             member["material_grade"] = "S275" if is_brace else "S355"
+            node_map = {str(j["joint_id"]): j for j in joints}
+            start_node, end_node = node_map[member["start_joint"]], node_map[member["end_joint"]]
+            member["local_y_reference"] = infer_local_y_reference(
+                [start_node["x_m"], start_node["y_m"], start_node["z_m"]],
+                [end_node["x_m"], end_node["y_m"], end_node["z_m"]],
+            )
             member["start_connection_id"] = f"CONN_{member['member_id']}_A"
             member["end_connection_id"] = f"CONN_{member['member_id']}_B"
         assignment = validate_member_assignments(members, profiles)
