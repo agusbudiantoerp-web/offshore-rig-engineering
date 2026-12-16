@@ -53,9 +53,15 @@ def build_pipelay_ga_report_pdf(
     project_name = shared.get("name", project.get("project_id", "Not recorded"))
     rows = [
         ["Project", str(project_name)],
-        ["Project code", str(shared.get("code") or "Not supplied")],
-        ["Project phase", str(shared.get("phase") or "Not supplied")],
-        ["Engineering domains", ", ".join(shared.get("engineering_domains", []))],
+        ["Project code", str(shared.get("code") or project.get("project_id", "Not supplied"))],
+        ["Client", str(project.get("client", "Not supplied"))],
+        ["Facility / installation", str(project.get("facility_type", "Not supplied"))],
+        ["Project phase", str(project.get("project_phase") or shared.get("phase") or "Not supplied")],
+        ["Project revision", str(project.get("project_revision") or shared.get("revision") or "Not supplied")],
+        ["Engineering domains", str(project.get("engineering_domains") or ", ".join(shared.get("engineering_domains", [])))],
+        ["Design basis reference", str(project.get("design_basis_reference", "Not supplied"))],
+        ["Metocean reference", str(project.get("metocean_reference", "Not supplied"))],
+        ["Input maturity", str(project.get("input_maturity", "Not supplied"))],
         ["Solver project ID", str(project.get("project_id", "Not recorded"))],
         ["Run ID", str(result.get("run_id", "Not recorded"))],
     ]
