@@ -14,10 +14,11 @@ st.page_link("pages/5_Pipe_Properties_And_Stinger_Geometry.py", label="Pipe Prop
 
 st.subheader("Original engine inventory")
 items = [
-    ("Robotic S-lay dynamic model", "ocean_intella/robotic_pipe/robotic_pipe_v8a_S_lay.ipynb; robotic_pipe_v8b_S_lay_with_stinger.ipynb", "Source located. Dynamic model, input/unit mapping and numerical verification pending."),
+    ("Robotic S-lay v8a dynamic model", "ocean_intella/robotic_pipe/robotic_pipe_v8a_S_lay.ipynb", "Source map and in-memory adapter implemented. Long-running execution and dynamic regression/sensitivity validation remain pending."),
+    ("Robotic S-lay v8b with stinger", "ocean_intella/robotic_pipe/robotic_pipe_v8b_S_lay_with_stinger.ipynb", "Source map completed; execution blocked because tau_stinger is not assembled into static_func/dynamic_func."),
     ("J-lay", "ocean_intella/robotic_pipe/ inspected directory", "J-lay-specific solver not identified; source mapping required. No S-lay relabelling."),
-    ("Static pipelay", "ocean_intella/pipelay_profile_optimization/static_pipelay.py", "Legacy solver preserved; controlled input preflight adapter exists; physical validation remains."),
-    ("Genetic-algorithm optimization", "ocean_intella/pipelay_profile_optimization/pipelay_profile_ga_optimization.py", "Legacy DEAP optimizer preserved; hard-coded inputs/bounds and objective/penalty review pending."),
+    ("Static pipelay", "ocean_intella/pipelay_profile_optimization/static_pipelay.py", "Legacy solver preserved; validated input adapter and project-linked workflow exist; physical validation remains."),
+    ("Genetic-algorithm optimization", "ocean_intella/pipelay_profile_optimization/pipelay_profile_ga_optimization.py", "Legacy source preserved; project-scoped DEAP adapter now records inputs, bounds, objective, constraints, run ID and PDF/JSON reports."),
     ("Riser installation", "Original capability in project scope", "Source-to-workflow mapping and validation required."),
     ("Umbilical installation", "Original capability in project scope", "Source-to-workflow mapping and validation required."),
     ("Davit / single-vessel / tandem lifting", "engineering_validation/reviewed_notebooks/", "Reviewed notebook assets preserved; interactive workflow integration pending."),
