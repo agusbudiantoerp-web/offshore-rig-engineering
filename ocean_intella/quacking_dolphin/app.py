@@ -123,6 +123,13 @@ workflow[1].metric("Engineering domains", "2")
 workflow[2].metric("Solver execution", "Module-specific")
 workflow[3].metric("Design authorization", "Not provided")
 
+st.page_link(
+    "pages/3_Project_Setup.py",
+    label="Open Shared Project Setup & Input Register",
+    icon="📁",
+    use_container_width=True,
+)
+
 st.markdown(
     "**Common governance:** project metadata, design-basis references, "
     "input maturity, traceability, validation evidence and human review. "
