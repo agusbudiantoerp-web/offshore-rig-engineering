@@ -9,6 +9,7 @@ from engineering_validation.robotic_slay_adapter import (
     prepare_v8a_notebook,
     prepare_v8b_notebook,
     validate_slay_inputs,
+    catenary_profile_reference,
 )
 from engineering_validation.pipelay_ga_project_adapter import (
     PipelayGAConfig,
@@ -50,6 +51,17 @@ class RoboticSLayAdapterTests(unittest.TestCase):
         self.assertEqual(validate_slay_inputs(SLayProjectInputs()), [])
         issues = validate_slay_inputs(SLayProjectInputs(pipe_wall_thickness_m=0.30))
         self.assertTrue(any("wall thickness" in issue for issue in issues))
+
+    def test_catenary_profile_mesh_reference_refines_chord_error(self):
+        inputs = SLayProjectInputs()
+        coarse = catenary_profile_reference(inputs, segments=12)
+        medium = catenary_profile_reference(inputs, segments=24)
+        fine = catenary_profile_reference(inputs, segments=42)
+        self.assertAlmostEqual(coarse["horizontal_touchdown_distance_m"], 240.9520859598, places=8)
+        self.assertAlmostEqual(coarse["suspended_arc_length_m"], 244.1213361792, places=8)
+        self.assertGreater(coarse["maximum_midpoint_chord_deviation_m"], medium["maximum_midpoint_chord_deviation_m"])
+        self.assertGreater(medium["maximum_midpoint_chord_deviation_m"], fine["maximum_midpoint_chord_deviation_m"])
+        self.assertEqual(fine["assessment_status"], "GEOMETRY_REFERENCE_ONLY_REVIEW_REQUIRED")
 
 
 class ProjectPipelayGATests(unittest.TestCase):
