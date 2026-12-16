@@ -151,7 +151,7 @@ def prepare_v8a_notebook(
     if not path.exists():
         raise RoboticPipelayAdapterError(f"Original v8a notebook is missing: {path}")
     source_bytes = path.read_bytes()
-    git_blob_header = f"blob {len(source_bytes)}\\0".encode("ascii")
+    git_blob_header = f"blob {len(source_bytes)}\0".encode("ascii")
     actual_blob_sha = hashlib.sha1(git_blob_header + source_bytes).hexdigest()
     if actual_blob_sha != SOURCE_BLOB_SHA["v8a"]:
         raise RoboticPipelayAdapterError(
