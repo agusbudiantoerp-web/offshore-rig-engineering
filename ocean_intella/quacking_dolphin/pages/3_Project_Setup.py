@@ -1,4 +1,4 @@
-"""Project setup and input-register page for the Offshore RIG workspace.
+"""Shared project setup and input-register page for Ocean Intella.
 
 This page records project metadata and declared input provenance only. It does
 not execute engineering solvers or certify the suitability of any input.
@@ -10,9 +10,9 @@ from datetime import date, datetime, timezone
 
 import streamlit as st
 
-st.set_page_config(page_title="Project Setup", page_icon="📁", layout="wide")
-st.title("Project Setup & Input Register")
-st.caption("PROJECT ADMINISTRATION · INPUT TRACEABILITY · NO ENGINEERING SOLVER EXECUTION")
+st.set_page_config(page_title="Ocean Intella Project Setup", page_icon="📁", layout="wide")
+st.title("Ocean Intella — Shared Project Setup & Input Register")
+st.caption("ONE PROJECT REGISTER · THREE ENGINEERING DOMAINS · TRACEABLE SOLVER RUNS")
 
 st.warning(
     "Enter approved project information only. This register does not validate "
@@ -29,14 +29,30 @@ with st.form("project_setup_form"):
         client = st.text_input("Client / asset owner")
     with c2:
         facility_type = st.selectbox(
-            "Facility type",
-            ["Jack-up rig", "Fixed-leg jacket", "Pipelay system", "Offshore platform", "Other / not yet defined"],
+            "Facility / installation type",
+            [
+                "Jack-up rig", "Fixed-leg jacket", "Offshore platform",
+                "Robotic S-lay pipelay spread", "J-lay pipelay spread",
+                "Riser / umbilical installation", "Lifting / tandem lifting operation",
+                "OTEC / PDE pipeline", "Onshore pipe rack", "Other / not yet defined",
+            ],
         )
         project_phase = st.selectbox(
             "Project phase",
             ["Concept", "FEED", "Detailed engineering", "Fabrication", "Installation", "Operation / assessment"],
         )
         revision = st.text_input("Register revision", value="A")
+
+    engineering_domains = st.multiselect(
+        "Engineering domains included in this project",
+        [
+            "Offshore Structural Engineering",
+            "Offshore Installation Engineering",
+            "Onshore Structural Engineering",
+        ],
+        default=["Offshore Installation Engineering"],
+        help="One project may include more than one engineering domain. Domain solvers remain separate.",
+    )
 
     st.subheader("2. Design-basis references")
     c3, c4 = st.columns(2)
@@ -58,20 +74,23 @@ with st.form("project_setup_form"):
         "Assumptions, exclusions, and open items",
         placeholder="Record missing data, unresolved assumptions, and required independent checks.",
     )
-    submitted = st.form_submit_button("Save project register to this session", type="primary")
+    submitted = st.form_submit_button("Save shared project register to this session", type="primary")
 
 if submitted:
     if not project_name.strip():
         st.error("Project name is required before the register can be saved.")
+    elif not engineering_domains:
+        st.error("Select at least one engineering domain.")
     else:
         record = {
-            "schema_version": "1.0",
-            "record_type": "project_setup_and_input_register",
+            "schema_version": "1.1",
+            "record_type": "ocean_intella_shared_project_setup_and_input_register",
             "project": {
                 "name": project_name.strip(),
                 "code": project_code.strip(),
                 "client": client.strip(),
                 "facility_type": facility_type,
+                "engineering_domains": engineering_domains,
                 "phase": project_phase,
                 "revision": revision.strip(),
             },
@@ -96,17 +115,18 @@ if submitted:
             ],
         }
         st.session_state["offshore_rig_project_register"] = record
-        st.success("Project register saved in the current Streamlit session.")
+        st.success("Shared Ocean Intella project register saved in the current Streamlit session.")
 
 record = st.session_state.get("offshore_rig_project_register")
 if record:
     st.divider()
-    st.subheader("Current project register")
+    st.subheader("Current shared project register")
     project = record["project"]
     m1, m2, m3 = st.columns(3)
     m1.metric("Project", project["name"])
-    m2.metric("Facility", project["facility_type"])
+    m2.metric("Facility / installation", project["facility_type"])
     m3.metric("Input maturity", record["input_governance"]["maturity"])
+    st.write("**Engineering domains:** " + ", ".join(project.get("engineering_domains", [])))
     missing_refs = [
         label for label, value in record["design_basis_references"].items() if not value
     ]
@@ -117,25 +137,25 @@ if record:
     st.json(record)
     filename = (project["code"] or project["name"]).strip().lower().replace(" ", "_")
     st.download_button(
-        "Download project register (JSON)",
+        "Download shared project register (JSON)",
         data=json.dumps(record, indent=2, ensure_ascii=False).encode("utf-8"),
         file_name=f"{filename}_project_register.json",
         mime="application/json",
     )
     st.caption(
         "Session storage is temporary. Download the JSON register to retain a copy. "
-        "The application does not yet provide shared database persistence or revision control."
+        "Persistent database storage and multi-user revision control are not yet implemented."
     )
 else:
-    st.info("No project register has been saved in this session. Complete the form to create one.")
+    st.info("No shared project register has been saved in this session. Complete the form to create one.")
 
 st.subheader("Next engineering workflow")
 st.markdown(
     """
     1. Confirm the project design basis and approved source documents.
-    2. Build geometry and section properties from controlled drawings.
-    3. Define environmental and operational load cases.
-    4. Run hydrodynamic and structural analyses only after input review.
-    5. Independently verify numerical results, code checks, and engineering conclusions.
+    2. Select the engineering domain workspace while retaining this project identity.
+    3. Enter solver-specific inputs with explicit units and provenance.
+    4. Run domain-specific solvers through their controlled adapters.
+    5. Export the calculation record and independently verify engineering results.
     """
 )
