@@ -18,5 +18,3 @@ reportlab>=4.2
 openpyxl>=3.1
 python-docx>=1.1
 
-# Click-event bridge for the 3D CAD snap-grid workspace.
-streamlit-plotly-events>=0.0.6,<1
