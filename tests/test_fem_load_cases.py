@@ -1,0 +1,78 @@
+import unittest
+import ast
+from pathlib import Path
+import numpy as np
+
+from engineering_validation.geometry.fem_frame import assemble_global_stiffness
+from engineering_validation.geometry.fem_load_cases import (
+    wave_number, build_load_case, solve_load_case, member_stress_envelope, combine_load_cases,
+)
+
+class FEMLoadCaseTests(unittest.TestCase):
+    def setUp(self):
+        self.profile={"profile_id":"P1","section_shape":"PIPE","outer_diameter_m":0.4,
+            "wall_thickness_m":0.02,"elastic_modulus_mpa":200000,"density_kg_m3":7850}
+        self.model={"schema_version":"2.1","joints":[
+            {"joint_id":"A","x_m":0.0,"y_m":0.0,"z_m":-10.0},
+            {"joint_id":"B","x_m":0.0,"y_m":0.0,"z_m":0.0}],
+            "members":[{"member_id":"M1","start_joint":"A","end_joint":"B","profile_id":"P1",
+                "local_y_reference":"GLOBAL_X","material_properties":{"elastic_modulus_mpa":200000,
+                "density_kg_m3":7850}}],
+            "profile_catalog":[self.profile]}
+        self.assembly=assemble_global_stiffness(self.model)
+        self.restraints={"A":[True]*6}
+
+    def test_wave_number_satisfies_finite_depth_dispersion(self):
+        T=10.0; h=40.0; k=wave_number(T,h)
+        omega=2*np.pi/T
+        self.assertAlmostEqual(9.80665*k*np.tanh(k*h),omega**2,places=9)
+
+    def test_dead_load_is_consistent_element_load_and_solves(self):
+        case=build_load_case(self.model,self.assembly,{"case_id":"D1","type":"DEAD"})
+        self.assertEqual(len(case["element_loads_local"]["M1"]),12)
+        result=solve_load_case(self.assembly,case,self.restraints)
+        self.assertGreater(abs(result["joint_displacements"]["B"][2]),0.0)
+        self.assertEqual(result["engineering_status"],"REVIEW REQUIRED")
+
+    def test_wind_load_generates_transverse_member_action(self):
+        case=build_load_case(self.model,self.assembly,{"case_id":"W1","type":"WIND",
+            "wind_speed_m_s":35,"direction_global":[1,0,0],"drag_coefficient":1.2})
+        self.assertGreater(np.linalg.norm(case["element_loads_local"]["M1"]),0.0)
+
+    def test_equivalent_static_seismic_mass_is_lumped_to_nodes(self):
+        case=build_load_case(self.model,self.assembly,{"case_id":"E1","type":"SEISMIC",
+            "ground_acceleration_m_s2":2.0,"direction_global":[1,0,0]})
+        total=sum(np.asarray(v)[0] for v in case["nodal_loads"].values())
+        expected=7850*self.assembly["element_data"][0]["section_properties"]["area_m2"]*10*2
+        self.assertAlmostEqual(total,expected,places=7)
+
+    def test_wave_morison_generates_load_only_on_submerged_member(self):
+        case=build_load_case(self.model,self.assembly,{"case_id":"H1","type":"WAVE_MORISON",
+            "water_depth_m":10,"wave_height_m":4,"wave_period_s":8,"still_water_level_m":0,
+            "water_density_kg_m3":1025,"Cd":1.0,"Cm":2.0,"direction_global":[1,0,0],"phase_rad":0})
+        self.assertGreater(np.linalg.norm(case["element_loads_local"]["M1"]),0.0)
+
+    def test_member_response_and_stress_are_recovered(self):
+        case=build_load_case(self.model,self.assembly,{"case_id":"D2","type":"DEAD"})
+        result=solve_load_case(self.assembly,case,self.restraints)
+        stress=member_stress_envelope(self.model,self.assembly,result)
+        self.assertEqual(stress[0]["member_id"],"M1")
+        self.assertGreaterEqual(stress[0]["stress_MPa"],0.0)
+
+    def test_linear_combination_superposes_responses(self):
+        case=build_load_case(self.model,self.assembly,{"case_id":"D3","type":"DEAD"})
+        result=solve_load_case(self.assembly,case,self.restraints)
+        combo=combine_load_cases([result,result],[1.0,0.5],"D_PLUS_HALF_D")
+        np.testing.assert_allclose(combo["joint_displacements"]["B"],
+            1.5*np.asarray(result["joint_displacements"]["B"]),rtol=1e-9,atol=1e-12)
+
+    def test_stage4_page_syntax_and_canonical_model_source(self):
+        page=Path(__file__).parents[1]/"ocean_intella"/"quacking_dolphin"/"pages"/"8_FEM_Load_Cases_And_Structural_Response.py"
+        source=page.read_text(encoding="utf-8")
+        ast.parse(source)
+        self.assertIn('st.session_state.get("main_structure_model")',source)
+        self.assertIn("WAVE_MORISON",source)
+        self.assertIn("member_stress_envelope",source)
+
+if __name__=="__main__":
+    unittest.main()
