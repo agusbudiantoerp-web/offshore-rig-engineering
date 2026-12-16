@@ -39,10 +39,10 @@ Do not convert PARTIAL, BLOCKED, or REVIEW REQUIRED into PASS based only on a su
 | A-02 | Shared project setup — `pages/3_Project_Setup.py` | Project identification, offshore classification, design references, provenance/review register | Required fields persist across page navigation/reruns; missing basis is flagged; provenance and review state remain traceable | NOT STARTED |
 | A-03 | Manual 3D CAD workspace — `pages/0_Main_Structure_Model_Builder.py` | Manual jacket geometry, editing, section/connection assignment | Place/edit/select/delete nodes and members; geometry and properties remain consistent after rerun; undo/redo tested | PARTIAL |
 | A-04 | CAD browser interaction | Browser test covers two manually placed nodes, one connecting element and publish | Same manual scenario passes; click coordinates map to intended node/member; no iframe lifecycle errors; published geometry matches CAD | PASS (CI scenario only) |
-| A-05 | Shared geometry register — `geometry/geometry_register.py` | Shared geometry handoff/register | Node/member IDs, coordinates, connectivity, section/profile, material and source metadata survive publish/reload without loss or duplication | NOT STARTED |
+| A-05 | Shared geometry register — `geometry/geometry_register.py` | Canonical JSON export/import and shared session handoff; round-trip validator added | Node/member IDs, coordinates, connectivity, section/profile, material and model/joint metadata survive export/import; invalid schema or geometry is rejected | PARTIAL |
 | A-06 | Geometry builder — `pages/4_Geometry_Builder.py` | Joint coordinates, member connectivity/section and integrity report | Reject duplicate IDs, missing endpoints, invalid dimensions and disconnected/degenerate geometry as applicable; integrity report reproducible | NOT STARTED |
-| A-07 | Structural member assignment — `geometry/member_assignment.py` | Section/member assignment foundation | Assignment is per member; editing one member does not mutate others; unsupported sections are blocked | NOT STARTED |
-| A-08 | CAD template workflow | Template selection exists in the platform workflow; exact template coverage needs inventory | Each template generates valid geometry; manual and template models produce equivalent downstream geometry schema; no silent field loss | NOT STARTED |
+| A-07 | Structural member assignment — `geometry/member_assignment.py` | Per-member assignment and deep-copy isolation implemented; nested mutation regression tests added | Assignment is per member; nested metadata/material changes do not mutate source or other members; unsupported sections are blocked | PARTIAL |
+| A-08 | CAD template workflow | Fixed jacket 4/6-leg, portal frame and pipe rack template generation covered by tests; manual/template FEM assembly comparison added for matched portal geometry | Each template generates valid geometry; manual and template models produce equivalent downstream geometry schema and stiffness matrix for identical geometry/properties | PARTIAL |
 | A-09 | CAD profile choices: pipe / box / RHS / SHS | UI/catalog coverage must be checked against downstream solver/design applicability | Dimensions and section properties are correct; unsupported analysis/check combinations are explicitly blocked, never silently treated as pipe | NOT STARTED |
 
 ### B. Structural properties, connections and loads
@@ -195,3 +195,32 @@ For each ID:
 4. Expand browser scenarios for select/inspect, edit, delete, undo/redo and publish after each operation.
 
 This update does not certify the entire CAD workspace, does not establish production deployment, and does not change the overall status: **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**.
+
+
+## 8. Campaign A2 — geometry persistence, assignment isolation and FEM handoff
+
+**Branch:** `audit/engineering-hardening`  
+**Latest implementation commit:** `1010d0bfa1dfe8e97fabe5d578442c3cd70867bf`  
+**CI status:** no workflow run or commit status was returned for the latest implementation commit at the time this register was updated. The tests below are added but are **not yet reported as passing**.
+
+| Workstream | Implementation added | Regression evidence added | Current status |
+|---|---|---|---|
+| Geometry round-trip | Strict canonical JSON serializer/deserializer; schema-version gate; revalidation of geometry and member assignments; joint metadata preserved by legacy geometry adapter; model-level metadata retained; Streamlit JSON import control loads the restored model into shared session state | Export/import equality checks for joint IDs, coordinates, connectivity, profile/material data, joint metadata and model metadata; invalid geometry and unsupported schema rejection | PARTIAL — CI pending |
+| Assignment isolation | Deep-copy behavior for assignment enrichment and single-member updates, including nested values | Tests mutate nested metadata/material values after update/enrichment and assert source/other members remain unchanged | PARTIAL — CI pending |
+| CAD-to-FEM handoff | Canonical handoff shared by manual CAD and template data; FEM assembly consumes canonical joints, members and profile catalog | Matched portal-frame geometry rebuilt through manual add-node/connect-node operations; compare node map, member ordering and global stiffness matrix against template handoff | PARTIAL — CI pending |
+
+**Implementation notes**
+- `serialize_canonical_model` emits strict JSON and normalizes non-finite optional numeric values to JSON null; imported geometry is still validated and invalid coordinates/dimensions are rejected.
+- `deserialize_canonical_model` currently accepts schema version `2.1` only. Future schema migrations require an explicit migration path.
+- The UI import path restores the canonical model to the current Streamlit session; this is not a server-side durable project database or multi-user persistence layer.
+- The matched FEM test compares assembled stiffness matrices for identical geometry, profile and material inputs. It does not prove all manually created or template-generated structures are stable, adequately restrained, or design compliant.
+- Connection labels remain metadata in the current rigid-ended FEM foundation; this test does not model bolt/weld stiffness or connection flexibility.
+
+**Next acceptance work**
+1. Obtain a successful CI run for the latest commit and inspect any failures before updating statuses.
+2. Add browser-level upload/export/re-import test to prove the Streamlit import workflow works end-to-end.
+3. Add a matched geometry handoff test using a fixed jacket template and a manually recreated jacket—not only a portal frame.
+4. Verify post-import editing and republishing preserve model metadata and do not leave stale FEM results active.
+5. Keep A-05, A-07 and A-08 at PARTIAL until all applicable acceptance criteria and CI evidence are satisfied.
+
+Overall status remains **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**. No changes were merged to `main`.
