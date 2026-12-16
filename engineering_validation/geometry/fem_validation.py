@@ -48,7 +48,7 @@ def cantilever_uniform_load_benchmark(length_m=4.0, q_n_per_m=1000.0,
     exact_theta = q*L**3/(6*E*I)
     disp = result["joint_displacements"]["TIP"]
     numerical_w = abs(float(disp[2]))
-    numerical_theta = abs(float(disp[5]))
+    numerical_theta = abs(float(disp[4]))
     ew = abs(numerical_w-exact_w)/exact_w
     et = abs(numerical_theta-exact_theta)/exact_theta
     passed = max(ew,et) <= float(tolerance)
