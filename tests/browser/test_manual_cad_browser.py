@@ -106,6 +106,43 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         cls.page.on("framenavigated", lambda frame: cls.browser_diagnostics["frame_events"].append(
             {"event": "navigated", "url": frame.url}
         ))
+        cls.page.add_init_script("""
+            (() => {
+              const state = window.__cadLifecycleDiagnostics = {
+                messages: [], iframeEvents: [], mutations: []
+              };
+              window.addEventListener("message", (event) => {
+                const data = event.data || {};
+                if (typeof data.type === "string" && data.type.startsWith("streamlit:")) {
+                  state.messages.push({type: data.type, at: Date.now(), origin: event.origin});
+                }
+              }, true);
+              const describe = (node) => ({
+                tag: node.tagName, title: node.getAttribute("title"),
+                src: node.getAttribute("src"), className: String(node.className || ""),
+                connected: node.isConnected
+              });
+              const observe = () => {
+                const root = document.documentElement;
+                if (!root) return;
+                new MutationObserver((records) => {
+                  for (const record of records) {
+                    for (const node of record.addedNodes) {
+                      if (node.nodeType === 1) {
+                        if (node.tagName === "IFRAME") state.iframeEvents.push({kind:"added", ...describe(node), at:Date.now()});
+                        node.querySelectorAll?.("iframe").forEach(frame => state.iframeEvents.push({kind:"added-descendant", ...describe(frame), at:Date.now()}));
+                      }
+                    }
+                    for (const node of record.removedNodes) {
+                      if (node.nodeType === 1 && node.tagName === "IFRAME") state.iframeEvents.push({kind:"removed", ...describe(node), at:Date.now()});
+                    }
+                  }
+                }).observe(root, {childList:true, subtree:true});
+              };
+              if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", observe, {once:true});
+              else observe();
+            })();
+        """)
         cls.page.goto(BASE, wait_until="domcontentloaded", timeout=90000)
         cls.page.get_by_role("link", name="Open Main Structure Model Builder").click(timeout=90000)
         cls.page.get_by_text("3D CAD Workspace", exact=False).wait_for(timeout=90000)
