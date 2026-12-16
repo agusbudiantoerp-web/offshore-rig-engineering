@@ -65,8 +65,13 @@ with tab_slay:
     )
     st.warning(
         "The saved notebook execution for its 12-segment reference case took about 26 minutes. "
-        "A run may exceed hosted-app request limits. Dynamic top-force post-processing in the "
-        "legacy notebook also uses a constant dt although solve_ivp returns adaptive time samples."
+        "The adapter now recovers acceleration using the actual adaptive solve_ivp time intervals "
+        "and reports force at interval midpoints. This is a post-processing correction, not "
+        "independent physical validation. Use the dedicated long-run workflow for mesh/time-step cases."
+    )
+    st.markdown(
+        "[Run long-duration S-lay validation in GitHub Actions](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/workflows/robotic-slay-long-run.yml) · "
+        "[Review v8b stinger coupling proposal](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/blob/audit/engineering-hardening/engineering_validation/ROBOTIC_SLAY_V8B_STINGER_COUPLING_PROPOSAL.md)"
     )
     st.markdown("**Initial catenary mesh reference (geometry only; not dynamic convergence)**")
     mesh_reference_rows = []
@@ -79,7 +84,7 @@ with tab_slay:
             "Max midpoint deviation (m)": mesh_case["maximum_midpoint_chord_deviation_m"],
         })
     st.dataframe(mesh_reference_rows, use_container_width=True, hide_index=True)
-    st.caption("The initial catenary chord approximation refines with N. Dynamic response mesh convergence and time-step sensitivity remain NOT RUN.")
+    st.caption("The initial catenary chord approximation refines with N. Dynamic response mesh/time-step sensitivity still requires long-run execution and review.")
     with st.form("slay_v8a_project_run"):
         st.markdown("**A. Pipe, water depth and initial condition**")
         c1, c2, c3 = st.columns(3)
