@@ -124,22 +124,28 @@ class IndependentAxialBenchmarks(unittest.TestCase):
         self.assertGreater(r_high["utilization"], r_low["utilization"])
 
     def test_ky_kz_and_unbraced_length_sensitivity(self):
+        # Each sensitivity perturbation is applied to the governing axis, so a
+        # non-governing-axis change cannot accidentally produce a false pass.
         base = dict(axial_tension_n=0.0, axial_compression_n=1.0e6,
-            unbraced_length_y_m=8.0, unbraced_length_z_m=8.0,
+            unbraced_length_y_m=8.0, unbraced_length_z_m=12.0,
             effective_length_factor_y=1.0, effective_length_factor_z=1.0)
         base_result = production_check(**base)["compression"]
-        ky_up = production_check(**{**base,"effective_length_factor_y":1.5})["compression"]
-        kz_up = production_check(**{**base,"effective_length_factor_z":1.5})["compression"]
-        length_up = production_check(**{**base,"unbraced_length_y_m":12.0})["compression"]
-        self.assertGreaterEqual(ky_up["utilization"], base_result["utilization"])
-        self.assertGreaterEqual(kz_up["utilization"], base_result["utilization"])
-        self.assertGreaterEqual(length_up["utilization"], base_result["utilization"])
+        ky_base = dict(base, unbraced_length_y_m=12.0, unbraced_length_z_m=8.0)
+        ky_ref = production_check(**ky_base)["compression"]
+        ky_up = production_check(**{**ky_base,"effective_length_factor_y":1.5})["compression"]
+        kz_base = dict(base, unbraced_length_y_m=8.0, unbraced_length_z_m=12.0)
+        kz_ref = production_check(**kz_base)["compression"]
+        kz_up = production_check(**{**kz_base,"effective_length_factor_z":1.5})["compression"]
+        length_up = production_check(**{**base,"unbraced_length_z_m":16.0})["compression"]
+        self.assertGreater(ky_up["utilization"], ky_ref["utilization"])
+        self.assertGreater(kz_up["utilization"], kz_ref["utilization"])
+        self.assertGreater(length_up["utilization"], base_result["utilization"])
         self.assertAlmostEqual(ky_up["utilization"],
-            analytical_member(**{**base,"effective_length_factor_y":1.5})["compression_utilization"], places=12)
+            analytical_member(**{**ky_base,"effective_length_factor_y":1.5})["compression_utilization"], places=12)
         self.assertAlmostEqual(kz_up["utilization"],
-            analytical_member(**{**base,"effective_length_factor_z":1.5})["compression_utilization"], places=12)
+            analytical_member(**{**kz_base,"effective_length_factor_z":1.5})["compression_utilization"], places=12)
         self.assertAlmostEqual(length_up["utilization"],
-            analytical_member(**{**base,"unbraced_length_y_m":12.0})["compression_utilization"], places=12)
+            analytical_member(**{**base,"unbraced_length_z_m":16.0})["compression_utilization"], places=12)
 
     def test_fem_tension_and_compression_signs_against_equilibrium(self):
         model, assembly = one_member_model()
