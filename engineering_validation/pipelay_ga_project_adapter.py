@@ -283,11 +283,11 @@ def run_project_pipelay_ga(
     stats.register("min", min)
     stats.register("avg", lambda values: sum(values) / len(values))
     hall_of_fame = tools.HallOfFame(config.hall_of_fame_size)
-    population = toolbox.population(n=config.population_size)
 
     previous_random_state = random.getstate()
     try:
         random.seed(config.random_seed)
+        population = toolbox.population(n=config.population_size)
         population, logbook = eaSimpleWithElitism(
             population, toolbox,
             cxpb=config.crossover_probability,
