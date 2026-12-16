@@ -374,5 +374,61 @@ class FEMLoadCaseTests(unittest.TestCase):
         np.testing.assert_allclose(reaction_moment + applied_moment, np.zeros(3), rtol=1e-9, atol=1e-4)
         self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
 
+
+    def test_dead_self_weight_resultant_and_support_equilibrium_match_independent_reference(self):
+        density = 7850.0
+        area = self.assembly["element_data"][0]["section_properties"]["area_m2"]
+        length = 10.0
+        gravity = 9.80665
+        expected_weight = density * area * gravity * length
+        case = build_load_case(self.model, self.assembly, {
+            "case_id": "DEAD_INDEPENDENT", "type": "DEAD",
+        })
+        result = solve_load_case(self.assembly, case, self.restraints)
+
+        # The member is vertical and lies on the global Z axis. Its self-weight
+        # resultant is therefore -W in Z, with zero moment about the support.
+        reaction = np.asarray(result["support_reactions"]["A"], dtype=float)
+        self.assertAlmostEqual(reaction[2], expected_weight, places=6)
+        self.assertAlmostEqual(reaction[3], 0.0, places=6)
+        self.assertAlmostEqual(reaction[4], 0.0, places=6)
+        self.assertAlmostEqual(reaction[5], 0.0, places=6)
+        self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
+
+        # Independently integrate the constant gravity line load in global Z.
+        expected_line_load = -density * area * gravity
+        self.assertAlmostEqual(expected_line_load * length, -expected_weight, places=7)
+
+    def test_seismic_lumped_mass_matches_independent_force_and_first_moment(self):
+        density = 7850.0
+        area = self.assembly["element_data"][0]["section_properties"]["area_m2"]
+        length = 10.0
+        acceleration = 2.0
+        total_mass = density * area * length
+        expected_force = total_mass * acceleration
+
+        case = build_load_case(self.model, self.assembly, {
+            "case_id": "SEISMIC_INDEPENDENT", "type": "SEISMIC",
+            "ground_acceleration_m_s2": acceleration,
+            "direction_global": [1.0, 0.0, 0.0],
+        })
+        nodal_a = np.asarray(case["nodal_loads"]["A"], dtype=float)
+        nodal_b = np.asarray(case["nodal_loads"]["B"], dtype=float)
+        np.testing.assert_allclose(nodal_a[:3], [expected_force / 2.0, 0.0, 0.0],
+                                   rtol=1e-12, atol=1e-9)
+        np.testing.assert_allclose(nodal_b[:3], [expected_force / 2.0, 0.0, 0.0],
+                                   rtol=1e-12, atol=1e-9)
+        self.assertAlmostEqual(nodal_a[0] + nodal_b[0], expected_force, places=7)
+
+        result = solve_load_case(self.assembly, case, self.restraints)
+        reaction = np.asarray(result["support_reactions"]["A"], dtype=float)
+        # The equivalent nodal forces act at z=-10 m and z=0 m. Their
+        # resultant acts at z=-5 m, so the global-Y moment is -5*F.
+        expected_applied_moment_y = -0.5 * length * expected_force
+        self.assertAlmostEqual(reaction[0], -expected_force, places=6)
+        self.assertAlmostEqual(reaction[4], -expected_applied_moment_y, places=6)
+        self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
+
+
 if __name__=="__main__":
     unittest.main()
