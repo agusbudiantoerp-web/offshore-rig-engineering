@@ -84,6 +84,7 @@ def build_load_case(model: dict, assembly: dict, case: dict) -> dict:
     profiles=_member_profile_map(model)
     nodal={jid:np.zeros(6) for jid in node_index}
     element_local={}
+    distributed_local={}
     g=9.80665
     direction=np.asarray(case.get("direction_global",[1.,0.,0.]),dtype=float)
     if direction.shape!=(3,) or not np.all(np.isfinite(direction)) or np.linalg.norm(direction)==0:
@@ -140,6 +141,8 @@ def build_load_case(model: dict, assembly: dict, case: dict) -> dict:
             return np.zeros(3)
         fe=_consistent_local_load(lambda r:R@q_global(r),L)
         element_local[mid]=fe
+        sample_x=np.linspace(0.0,1.0,81)
+        distributed_local[mid]=[{"x_over_L":float(r),"q_local_N_per_m":(R@q_global(float(r))).tolist()} for r in sample_x]
     if kind=="SEISMIC":
         accel=float(case.get("ground_acceleration_m_s2",0))
         if not math.isfinite(accel): raise ValueError("Ground acceleration must be finite.")
@@ -159,6 +162,7 @@ def build_load_case(model: dict, assembly: dict, case: dict) -> dict:
     return {"case_id":str(case.get("case_id",kind)),"type":kind,
             "nodal_loads":{k:v.tolist() for k,v in nodal.items()},
             "element_loads_local":{k:v.tolist() for k,v in element_local.items()},
+            "element_distributed_load_local":distributed_local,
             "assumptions":{"units":"SI","gravity_m_s2":g,"connection_end_assumption":"RIGID",
                 "wave_theory":"LINEAR_AIRY_REGULAR_WAVE" if kind=="WAVE_MORISON" else None,
                 "seismic_method":"EQUIVALENT_STATIC_LUMPED_MASS" if kind=="SEISMIC" else None},
