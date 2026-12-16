@@ -50,6 +50,19 @@ class GeometryRegisterValidationTests(unittest.TestCase):
                 self.assertFalse(result["valid"])
                 self.assertTrue(any("invalid tubular" in issue for issue in result["issues"]))
 
+    def test_distinct_joint_ids_at_coincident_coordinates_are_rejected(self):
+        joints = self.joints + [
+            {"joint_id": "J3", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0}
+        ]
+        members = [
+            self.members[0],
+            {"member_id": "M2", "start_joint": "J2", "end_joint": "J3",
+             "outer_diameter_m": 1.0, "wall_thickness_m": 0.05},
+        ]
+        result = validate_geometry(joints, members)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any("coincident with joint" in issue for issue in result["issues"]))
+
     def test_nonfinite_coordinates_and_zero_length_are_rejected(self):
         bad = [dict(self.joints[0], x_m=float("inf")), self.joints[1]]
         result = validate_geometry(bad, self.members)
