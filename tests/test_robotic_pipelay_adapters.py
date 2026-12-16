@@ -99,6 +99,12 @@ class ProjectPipelayGATests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "bounds"):
             run_project_pipelay_ga(project, bounds, PipelayGAConfig(population_size=8, hall_of_fame_size=2))
 
+    def test_ga_rejects_excessive_evaluation_budget(self):
+        project = PipelayGAProjectInputs(project_id="TEST-PIPLAY-004")
+        config = PipelayGAConfig(population_size=1000, generations=1000, hall_of_fame_size=5)
+        with self.assertRaisesRegex(ValueError, "100,000-evaluation"):
+            run_project_pipelay_ga(project, config=config)
+
     def test_ga_report_is_a_pdf_and_keeps_review_status(self):
         result = {
             "run_id": "test-run",
