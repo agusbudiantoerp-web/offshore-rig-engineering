@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 from engineering_validation.geometry.fem_frame import assemble_global_stiffness
-from engineering_validation.geometry.main_structure_model import canonical_model_signature
+from engineering_validation.geometry.main_structure_model import canonical_model_signature, invalidate_stale_fem_results
 from engineering_validation.geometry.fem_load_cases import build_load_case, solve_load_case, combine_load_cases
 from engineering_validation.geometry.fem_advanced_stress import recover_member_force_diagrams, deform_member_coordinates
 from engineering_validation.geometry.fem_report_exports import export_fem_pdf, export_fem_xlsx, export_fem_docx
@@ -24,6 +24,8 @@ if not joints or not members or not profiles:
 st.info("One canonical model is used for all cases. Results are preliminary and remain REVIEW REQUIRED.")
 a,b,c=st.columns(3); a.metric("Joints",len(joints)); b.metric("Members",len(members)); c.metric("Profiles",len(profiles))
 signature=canonical_model_signature(model)
+if invalidate_stale_fem_results(st.session_state, signature):
+    st.warning("Stored FEM results were invalidated because the canonical model changed. Rebuild and solve the load cases before reviewing results.")
 restraint_signature=canonical_model_signature({
     "joints": joints,
     "connectivity": [{"member_id":m.get("member_id"),"start_joint":m.get("start_joint"),
