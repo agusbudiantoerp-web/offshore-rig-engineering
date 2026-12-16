@@ -121,8 +121,8 @@ def resolve_plotly_click_target(event: dict, mode: str, member_trace_ids: list[s
     z and customdata. This resolver maps those indices back to canonical data.
     """
     try:
-        curve = int(event.get("curveNumber", -1))
-        point = int(event.get("pointNumber", -1))
+        curve = int(event.get("curveNumber", event.get("curve_number", -1)))
+        point = int(event.get("pointNumber", event.get("point_number", event.get("point_index", -1))))
     except (TypeError, ValueError, OverflowError):
         return None
     if mode == "Place node":
