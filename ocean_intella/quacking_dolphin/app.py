@@ -3,7 +3,7 @@ import streamlit as st
 
 st.set_page_config(page_title="Ocean Intella | Engineering Workbench", page_icon="🌊", layout="wide", initial_sidebar_state="expanded")
 st.title("🌊 Ocean Intella — Integrated Engineering Workbench")
-st.caption("ONE PLATFORM · THREE ENGINEERING DOMAINS · SHARED PROJECT GOVERNANCE")
+st.caption("Offshore RIG Engineering Workbench · ONE PLATFORM · THREE ENGINEERING DOMAINS · SHARED PROJECT GOVERNANCE")
 st.info("Development and research workspace. Demonstration models and preliminary calculations are not design approval or operational authorization. All engineering outputs require independent qualified review.")
 st.markdown("Ocean Intella connects offshore structural engineering, offshore installation engineering and onshore structural engineering through shared project setup, traceable inputs and reporting. Calculation engines remain domain-specific and are integrated progressively; opening this hub does not execute a solver.")
 
@@ -47,7 +47,7 @@ metrics[0].metric("Project setup", "Common")
 metrics[1].metric("Engineering domains", "3")
 metrics[2].metric("Calculation engines", "Domain-specific")
 metrics[3].metric("Design authorization", "Not provided")
-st.page_link("pages/3_Project_Setup.py", label="Open Shared Project Setup & Input Register", icon="📁", use_container_width=True)
+st.page_link("pages/3_Project_Setup.py", label="Open Project Setup · Shared Input Register", icon="📁", use_container_width=True)
 st.markdown("**Shared governance:** project metadata, design-basis references, input maturity, units and assumptions register, traceability, validation evidence, calculation exports and human review. Each solver retains its governing equations, boundary conditions and verification requirements.")
 st.warning("Do not treat nominal material values, demonstration geometry, assumed environmental conditions or preliminary screening ratios as approved project inputs. API RP 2A and AISC numerical code checks remain gated until applicable licensed clauses, implementation and independent verification are complete.")
 st.caption("Development branch: audit/engineering-hardening. Not merged into main. Streamlit Cloud deployment must be verified separately.")
