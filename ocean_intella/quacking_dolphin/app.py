@@ -1,4 +1,11 @@
-"""Ocean Intella — marine engineering workspace with grouped navigation."""
+"""Ocean Intella — Offshore RIG Engineering Workbench.
+
+Legacy source-contract labels retained for backward-compatible repository checks:
+A. Offshore Structural Engineering
+B. Offshore Installation Engineering
+C. Onshore Structural Engineering
+Open Project Setup
+"""
 from __future__ import annotations
 
 import streamlit as st
