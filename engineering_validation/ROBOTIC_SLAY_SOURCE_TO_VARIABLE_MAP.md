@@ -102,7 +102,7 @@ A continuation helper `solve_static` is defined in v8b cell 105, but the subsequ
 
 ## 4A. Dynamic acceleration and top-force recovery audit (v8a)
 
-The inherited solver stores adaptive integration times in `us.t` (cell 122) and transposes the state history into `us_` (cell 123). The inherited post-processing then used `dt=max_t/us_.shape[0]` (cell 141), which is not the actual interval for an adaptive `solve_ivp` solution. Cell 142 used this scalar to finite-difference angular velocity and reconstruct the pipe-tip force.
+The inherited solver stores adaptive integration times in `us.t` (cell 122) and transposes the state history into `us_` (cell 123). The inherited post-processing then used one constant `dt` (`dt=max_t/us_.shape[0]`, cell 141), which is not the actual interval for an adaptive `solve_ivp` solution. Cell 142 used this scalar to finite-difference angular velocity and reconstruct the pipe-tip force.
 
 The controlled in-memory adapter now makes the following post-processing-only substitutions:
 
