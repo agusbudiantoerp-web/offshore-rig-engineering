@@ -104,18 +104,18 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
     def test_place_two_nodes_connect_element_and_publish(self):
         # Default CAD tool is Place node; the first snap point is (0,0,0).
         self._emit_plotly_click(0, 0, 0.0, 0.0, 0.0)
-        self.page.get_by_text("N_MAN_001", exact=False).wait_for(timeout=30000)
+        self.page.get_by_text("CAD state: 1 nodes · 0 elements", exact=True).wait_for(timeout=30000)
 
         # With the default 2 m snap spacing, snap point #1 is (0,0,2).
         self._emit_plotly_click(0, 1, 0.0, 0.0, 2.0)
-        self.page.get_by_text("N_MAN_002", exact=False).wait_for(timeout=30000)
+        self.page.get_by_text("CAD state: 2 nodes · 0 elements", exact=True).wait_for(timeout=30000)
 
         self.page.get_by_role("radio", name="Connect elements").click()
         self._emit_plotly_click(0, 0, 0.0, 0.0, 0.0, "N_MAN_001")
         self.page.get_by_text("N_MAN_001 →", exact=False).wait_for(timeout=30000)
         self._emit_plotly_click(0, 1, 0.0, 0.0, 2.0, "N_MAN_002")
         self.page.get_by_role("button", name="Create element between selected nodes").click()
-        self.page.get_by_text("E_MAN_001", exact=False).wait_for(timeout=30000)
+        self.page.get_by_text("CAD state: 2 nodes · 1 elements", exact=True).wait_for(timeout=30000)
 
         # The canonical publish control is enabled only after geometry and
         # per-member assignment validation both pass.
