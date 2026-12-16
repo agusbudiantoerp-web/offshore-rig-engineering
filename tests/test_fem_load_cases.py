@@ -143,6 +143,42 @@ class FEMLoadCaseTests(unittest.TestCase):
         expected=7850*self.assembly["element_data"][0]["section_properties"]["area_m2"]*10*2
         self.assertAlmostEqual(total,expected,places=7)
 
+    def test_morison_steady_current_drag_matches_independent_uniform_load_resultant(self):
+        rho = 1025.0
+        cd = 1.2
+        diameter = self.profile["outer_diameter_m"]
+        current = 2.0
+        length = 10.0
+        expected_q = 0.5 * rho * cd * diameter * abs(current) * current
+
+        case = build_load_case(self.model, self.assembly, {
+            "case_id": "MORISON_CURRENT_ONLY",
+            "type": "WAVE_MORISON",
+            "water_density_kg_m3": rho,
+            "Cd": cd,
+            "Cm": 2.0,
+            "water_depth_m": 10.0,
+            "wave_height_m": 0.0,
+            "wave_period_s": 8.0,
+            "still_water_level_m": 0.0,
+            "current_speed_m_s": current,
+            "phase_rad": 0.0,
+            "direction_global": [1.0, 0.0, 0.0],
+        })
+        local_samples = case["element_distributed_load_local"]["M1"]
+        for sample in (local_samples[0], local_samples[20], local_samples[40], local_samples[-1]):
+            np.testing.assert_allclose(
+                sample["q_local_N_per_m"], [0.0, expected_q, 0.0],
+                rtol=1e-12, atol=1e-10,
+            )
+
+        equivalent = np.asarray(case["element_loads_local"]["M1"], dtype=float)
+        self.assertAlmostEqual(equivalent[1], expected_q * length / 2.0, places=7)
+        self.assertAlmostEqual(equivalent[7], expected_q * length / 2.0, places=7)
+        self.assertAlmostEqual(equivalent[5], expected_q * length**2 / 12.0, places=6)
+        self.assertAlmostEqual(equivalent[11], -expected_q * length**2 / 12.0, places=6)
+        self.assertAlmostEqual(equivalent[1] + equivalent[7], expected_q * length, places=6)
+
     def test_wave_morison_generates_load_only_on_submerged_member(self):
         case=build_load_case(self.model,self.assembly,{"case_id":"H1","type":"WAVE_MORISON",
             "water_depth_m":10,"wave_height_m":4,"wave_period_s":8,"still_water_level_m":0,
