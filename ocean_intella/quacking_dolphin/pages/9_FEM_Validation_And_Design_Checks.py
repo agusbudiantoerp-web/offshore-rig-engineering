@@ -1,4 +1,5 @@
 """Stage 6 · FEM validation, equilibrium, convergence and member screening."""
+import json
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -117,3 +118,26 @@ audit_record = {
     "engineering_status": "REVIEW REQUIRED",
 }
 st.json(audit_record)
+
+st.subheader("Downloadable validation evidence")
+evidence = {
+    "audit_record": audit_record,
+    "canonical_model_input": model if isinstance(model, dict) else None,
+    "load_case_definitions": st.session_state.get("s5_cases", []),
+    "solved_load_cases": st.session_state.get("s5_solved", []),
+    "cantilever_analytical_benchmark": st.session_state.get("s6_cantilever"),
+    "convergence_evaluation": st.session_state.get("s6_convergence_result"),
+    "member_capacity_screen": st.session_state.get("s6_member_check"),
+    "limitations": [
+        "Portal-frame and independent 3D-frame analytical benchmarks are not yet implemented.",
+        "API RP 2A numerical member resistance checks are not implemented.",
+        "AISC output is a preliminary screen, not a complete AISC 360 compliance check.",
+        "Linear elastic Euler-Bernoulli frame model; no P-Delta, geometric imperfections, fatigue, nonlinear buckling, or connection stiffness.",
+    ],
+    "engineering_status": "REVIEW REQUIRED",
+}
+st.download_button("Download complete validation evidence (JSON)",
+    data=json.dumps(evidence, indent=2, default=str),
+    file_name="fem_validation_audit_evidence.json",
+    mime="application/json")
+
