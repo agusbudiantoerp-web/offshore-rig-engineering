@@ -308,7 +308,22 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         import_button = self.page.get_by_role("button", name="Validate and load imported model")
         expect(import_button).to_be_enabled(timeout=15000)
         import_button.click()
-        self.page.get_by_text("Canonical model JSON passed validation", exact=False).wait_for(timeout=30000)
+        import_success = self.page.get_by_text("Canonical model JSON passed validation", exact=False)
+        import_blocked = self.page.get_by_text("Canonical model import blocked", exact=False)
+        try:
+            import_success.or_(import_blocked).wait_for(timeout=30000)
+        except Exception as exc:
+            self.fail(
+                "Canonical JSON import produced neither success nor validation error. "
+                f"Page text: {self.page.locator('body').inner_text()[:6000]}; "
+                f"browser diagnostics: {self.browser_diagnostics}; "
+                f"wait error: {exc}"
+            )
+        if import_blocked.is_visible():
+            self.fail(
+                "Canonical JSON import was explicitly blocked. "
+                f"Page text: {self.page.locator('body').inner_text()[:6000]}"
+            )
         self.page.get_by_text("CAD state: 2 nodes · 1 elements", exact=True).wait_for(timeout=30000)
         self.page.get_by_text("E_MAN_001", exact=False).first.wait_for(timeout=30000)
 
