@@ -14,14 +14,28 @@ Ocean Intella is being developed as **one engineering platform with three connec
 ## B. Offshore Installation Engineering
 
 ### Stage 1 — Robotic S-lay/J-lay and Pipelay Optimization
-Original sources are preserved and now have a dedicated source-audit workspace:
-- S-lay dynamic notebook v8a and S-lay with stinger v8b are located under `ocean_intella/robotic_pipe/`. They describe a planar dynamic model with a catenary initial profile, segmented pipe links, vessel inertia, hydrodynamic drag, bending stiffness and control inputs.
-- A J-lay-specific solver was not identified in the inspected `robotic_pipe` directory; source mapping is required rather than relabelling the S-lay engine.
-- Static pipelay solver and DEAP genetic optimizer remain in `ocean_intella/pipelay_profile_optimization/`.
-- The existing static pipelay input guardrails/adapter are retained. The legacy static solver's first result is numerically kN despite its historical variable name `Ttens_tonnef`.
-- The legacy GA currently embeds pipe/environment inputs, parameter bounds and stress-ratio penalty thresholds. Objective/constraint semantics and independent benchmarks must be reviewed before an interactive optimizer is enabled.
 
-The Robotic Pipelay & Optimization page is an audit/control milestone, **not yet a validated dynamic simulator or GA workflow**. No legacy notebook or solver equations were changed in this integration increment.
+A dedicated workspace is available at `pages/12_Robotic_Pipelay_And_Optimization.py`.
+
+#### S-lay v8a/v8b source audit
+- Original notebooks remain preserved under `ocean_intella/robotic_pipe/`.
+- Source-to-variable mapping, SI/unit conventions, source identity and saved-output baseline evidence are recorded in `engineering_validation/ROBOTIC_SLAY_SOURCE_TO_VARIABLE_MAP.md`.
+- Historical baseline snapshots are in `engineering_validation/fixtures/robotic_slay_saved_baseline.json`; these are saved notebook artifacts, not fresh reproducibility evidence.
+- `engineering_validation/robotic_slay_adapter.py` creates an in-memory parameterized copy of the original v8a notebook. It substitutes declared input assignments and optional `solve_ivp` tolerances/max-step only; it does not rewrite governing equation cells or modify the original notebook file.
+- The v8a notebook's stored 12-segment run took about 26 minutes. The dynamic runner is explicit opt-in and may exceed hosted Streamlit request limits.
+- v8b stinger execution is blocked: `stinger_state()` and `tau_stinger()` are defined, but `tau_stinger` is not assembled into `static_func()` or `dynamic_func()`. A stored v8b dynamic execution ended in `KeyboardInterrupt` inside `numdifftools`.
+- The v8a dynamic force post-processing uses a constant `dt` despite adaptive, non-uniform `solve_ivp` time samples. Recovered dynamic force is provisional pending correction/validation.
+
+#### Static pipelay and project GA
+- The original static solver `ocean_intella/pipelay_profile_optimization/static_pipelay.py` remains unchanged.
+- Existing validated input adapter and unit contract are retained.
+- `engineering_validation/pipelay_ga_project_adapter.py` connects project pipe/environment inputs, explicit nine-variable search bounds, objective, stress-ratio screening constraints, GA configuration and reproducible run identity.
+- The project GA adapter calls the preserved static solver via `run_validated_static_pipelay` and uses the original DEAP elitism helper. The legacy optimizer script remains unchanged.
+- JSON calculation records and PDF report exports are available from the Streamlit workspace.
+- The original static solver's first result is numerically kN despite the historical local variable name `Ttens_tonnef`.
+
+#### J-lay
+A recursive tree search of the development branch and repository code searches for `J-lay`, `J Lay pipelay`, `JLAY` and `lay tower` did not identify a J-lay solver source. This is a bounded repository search only. J-lay remains **SOURCE MAPPING REQUIRED**; no S-lay solver is relabelled as J-lay.
 
 ### Remaining installation engines
 | Capability | Source / status |
@@ -44,17 +58,23 @@ The Onshore Pipe Rack Engineering page routes projects into the same canonical g
 **Important scope boundary:** current frame FEM does not replace piping flexibility/stress analysis. Thermal anchor/guide/friction reactions, nozzle loads, hydrotest/operating loads and other piping reactions must be provided by a verified piping analysis and reconciled into the structural load register. Pipe support design, piping-code checks, fire/blast and jurisdiction-specific building-code compliance are not claimed as implemented.
 
 ## Shared project management and reporting
-All three domains use common project identity, design-basis references, input register, units/maturity, traceable solver inputs, validation evidence, calculation exports and independent human review. Domain-specific solvers retain their own equations, units, assumptions and boundary conditions; adapters must preserve legacy equations and be covered by regression benchmarks.
+- Shared project setup records project identity, engineering domains, phase, revision, design-basis references and input maturity.
+- Project identity is attached to the pipelay GA and S-lay calculation records.
+- Domain adapters preserve solver-specific units, assumptions, equations and boundary conditions.
+- JSON records and PDF reports carry source identity, inputs, solver settings, objectives/constraints, outputs and limitations.
+- Current project setup is session-scoped; persistent database storage and multi-user revision control are not yet implemented.
 
 ## Streamlit deployment
 - Repository: `agusbudiantoerp-web/offshore-rig-engineering`
 - Development branch: `audit/engineering-hardening`
 - Main file: `ocean_intella/quacking_dolphin/app.py`
-- Dependencies: `ocean_intella/quacking_dolphin/requirements.txt`
+- Main app dependencies: `ocean_intella/quacking_dolphin/requirements.txt`
 
 Configure Streamlit Community Cloud to use the branch and entry point above when validating. Never commit credentials.
 
 ## Engineering status and limitations
 The structural FEM is a 3D Euler–Bernoulli frame implementation, not shell/solid FEM. Advanced stress and connection results are preliminary screening. Nonlinear analysis, P-Delta, complete fatigue/buckling checks, validated tubular-joint capacities, complete API RP 2A-LRFD/AISC 360-22 numerical implementations, and dedicated piping flexibility analysis are not claimed as complete.
 
-Do not interpret passing software tests as proof of physical validity or code compliance. **All outputs remain REVIEW REQUIRED** until project-specific inputs, licensed design-basis clauses, independent verification and qualified engineer approval are complete. The platform does not authorize construction or offshore operations.
+For pipelay, the static solver's friction direction and free-body derivation remain unresolved; GA stress-ratio limits are inherited screening thresholds, not code acceptance criteria. Dynamic S-lay response, v8b stinger coupling, and mesh/time-step convergence require independent validation. Passing software tests does not prove physical validity or code compliance.
+
+**All outputs remain REVIEW REQUIRED** until project-specific inputs, licensed design-basis clauses, independent verification and qualified engineer approval are complete. The platform does not authorize construction or offshore operations.
