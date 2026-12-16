@@ -83,6 +83,70 @@ class FrameFEMFoundationTests(unittest.TestCase):
         np.testing.assert_allclose(R@R.T,np.eye(3),atol=1e-12)
         self.assertAlmostEqual(np.linalg.det(R),1.0)
 
+    def test_local_axes_reference_choices_and_section_roll_match_independent_basis(self):
+        start = np.array([0.0, 0.0, 0.0])
+        end = np.array([2.0, 0.0, 0.0])
+        for reference in ("GLOBAL_Y", "GLOBAL_Z"):
+            with self.subTest(reference=reference):
+                rotation = local_axes(start, end, reference, 0.0)
+                np.testing.assert_allclose(rotation[0], [1.0, 0.0, 0.0], atol=1e-12)
+                np.testing.assert_allclose(rotation @ rotation.T, np.eye(3), atol=1e-12)
+                self.assertAlmostEqual(np.linalg.det(rotation), 1.0, places=12)
+
+        # For an X-aligned member using global Z as the local-y reference,
+        # the unrolled basis is ex=X, ey=Z, ez=-Y.
+        unrolled = local_axes(start, end, "GLOBAL_Z", 0.0)
+        np.testing.assert_allclose(unrolled, [
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, -1.0, 0.0],
+        ], atol=1e-12)
+        rolled = local_axes(start, end, "GLOBAL_Z", 90.0)
+        np.testing.assert_allclose(rolled, [
+            [1.0, 0.0, 0.0],
+            [0.0, -1.0, 0.0],
+            [0.0, 0.0, -1.0],
+        ], atol=1e-12)
+
+    def test_circular_pipe_global_stiffness_is_invariant_to_section_roll(self):
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "B", "x_m": 3.0, "y_m": 0.0, "z_m": 0.0},
+        ]
+        profile = {"profile_id": "P", "section_shape": "PIPE",
+                   "outer_diameter_m": 0.5, "wall_thickness_m": 0.02}
+        base_member = {"member_id": "M", "start_joint": "A", "end_joint": "B",
+                       "profile_id": "P", "local_y_reference": "GLOBAL_Z"}
+        base = assemble_global_stiffness({
+            "joints": joints, "members": [{**base_member, "section_roll_deg": 0.0}],
+            "profile_catalog": [profile],
+        })["K_global_N_per_m"]
+        rolled = assemble_global_stiffness({
+            "joints": joints, "members": [{**base_member, "section_roll_deg": 37.0}],
+            "profile_catalog": [profile],
+        })["K_global_N_per_m"]
+        np.testing.assert_allclose(rolled, base, rtol=1e-11, atol=1e-5)
+
+    def test_rectangular_rhs_global_stiffness_changes_with_section_roll(self):
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "B", "x_m": 0.0, "y_m": 0.0, "z_m": 3.0},
+        ]
+        profile = {"profile_id": "R", "section_shape": "RHS",
+                   "section_width_m": 0.6, "section_depth_m": 0.3,
+                   "wall_thickness_m": 0.02}
+        member = {"member_id": "M", "start_joint": "A", "end_joint": "B",
+                  "profile_id": "R", "local_y_reference": "GLOBAL_X"}
+        base = assemble_global_stiffness({
+            "joints": joints, "members": [{**member, "section_roll_deg": 0.0}],
+            "profile_catalog": [profile],
+        })["K_global_N_per_m"]
+        rolled = assemble_global_stiffness({
+            "joints": joints, "members": [{**member, "section_roll_deg": 90.0}],
+            "profile_catalog": [profile],
+        })["K_global_N_per_m"]
+        self.assertGreater(np.linalg.norm(rolled - base), 1e-3)
+
     def test_parallel_reference_axis_is_rejected(self):
         with self.assertRaises(ValueError):
             local_axes([0,0,0],[0,0,1],"GLOBAL_Z")
