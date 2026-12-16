@@ -278,8 +278,18 @@ with tab_ga:
 
     if run_ga:
         try:
+            design_refs = project_register.get("design_basis_references", {})
+            input_governance = project_register.get("input_governance", {})
             ga_project = PipelayGAProjectInputs(
                 project_id=project_id,
+                project_revision=str(project.get("revision", "")),
+                client=str(project.get("client", "")),
+                facility_type=str(project.get("facility_type", "")),
+                project_phase=str(project.get("phase", "")),
+                engineering_domains=", ".join(project.get("engineering_domains", [])),
+                design_basis_reference=str(design_refs.get("design_basis", "")),
+                metocean_reference=str(design_refs.get("metocean", "")),
+                input_maturity=str(input_governance.get("maturity", "")),
                 ODs=float(od_mm), ts=float(wall_mm), Es=float(young_gpa), SMYS=float(smys_mpa),
                 rho_s=float(rho_steel), tFBE=float(fbe_mm), rhoFBE=float(rho_fbe),
                 tconc=float(concrete_mm), rho_conc=float(rho_concrete),
