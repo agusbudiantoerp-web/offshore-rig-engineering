@@ -39,8 +39,8 @@ class CADWorkspaceTests(unittest.TestCase):
             {"joint_id": "J2", "x_m": 0.0, "y_m": 0.0, "z_m": 8.0},
         ]
         snap_points = [(0.0, 0.0, 0.0), (0.0, 0.0, 8.0)]
-        # streamlit-plotly-events only returns x/y and curve/point indices;
-        # z and customdata are intentionally absent from this payload.
+        # Minimal chart payloads may only contain x/y and curve/point indices;
+        # z and customdata are intentionally absent from this fixture.
         place = resolve_plotly_click_target(
             {"curve_number": 0, "point_number": 1, "point_index": 1, "x": 0.0, "y": 0.0},
             "Place node", [], joints, snap_points,
