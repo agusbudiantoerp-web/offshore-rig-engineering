@@ -66,22 +66,28 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
                 cls.process.kill()
                 cls.process.wait(timeout=5)
 
-    def _plotly_component_frame(self):
+    def _plotly_component_frame(self, expected_render_id):
         deadline = time.time() + 45
         while time.time() < deadline:
             for frame in self.page.frames:
                 if frame == self.page.main_frame:
                     continue
                 try:
-                    if frame.locator(".js-plotly-plot").count() and frame.evaluate("() => window.__cadPlotReady === true"):
+                    ready = frame.evaluate(
+                        "() => ({ready:window.__cadPlotReady === true, renderId:window.__cadPlotRenderId || ''})"
+                    )
+                    if (frame.locator(".js-plotly-plot").count()
+                            and ready["ready"]
+                            and ready["renderId"] == expected_render_id):
                         return frame
                 except Exception:
                     continue
             time.sleep(0.25)
-        self.fail("No Plotly graph found inside the local CAD component iframe.")
+        self.fail(f"CAD Plotly component did not render {expected_render_id!r}.")
 
-    def _emit_plotly_click(self, curve_number, point_number, x, y, z):
-        frame = self._plotly_component_frame()
+    def _emit_plotly_click(self, curve_number, point_number, x, y, z, mode):
+        render_id = f"jacket_cad_3d_click_{mode}_0"
+        frame = self._plotly_component_frame(render_id)
         result = frame.evaluate(
             """({curveNumber, pointNumber, x, y, z}) => {
                 const gd = document.querySelector('.js-plotly-plot');
@@ -102,17 +108,17 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
 
     def test_place_two_nodes_connect_element_and_publish(self):
         # Default CAD tool is Place node; the first snap point is (0,0,0).
-        self._emit_plotly_click(0, 0, 0.0, 0.0, 0.0)
+        self._emit_plotly_click(0, 0, 0.0, 0.0, 0.0, "Place node")
         self.page.get_by_text("CAD state: 1 nodes · 0 elements", exact=True).wait_for(timeout=30000)
 
         # With the default 2 m snap spacing, snap point #1 is (0,0,2).
-        self._emit_plotly_click(0, 1, 0.0, 0.0, 2.0)
+        self._emit_plotly_click(0, 1, 0.0, 0.0, 2.0, "Place node")
         self.page.get_by_text("CAD state: 2 nodes · 0 elements", exact=True).wait_for(timeout=30000)
 
         self.page.get_by_text("Connect elements", exact=True).click()
-        self._emit_plotly_click(0, 0, 0.0, 0.0, 0.0)
+        self._emit_plotly_click(0, 0, 0.0, 0.0, 0.0, "Connect elements")
         self.page.get_by_text("Selected connection nodes: N_MAN_001", exact=True).wait_for(timeout=30000)
-        self._emit_plotly_click(0, 1, 0.0, 0.0, 2.0)
+        self._emit_plotly_click(0, 1, 0.0, 0.0, 2.0, "Connect elements")
         self.page.get_by_role("button", name="Create element between selected nodes").click()
         self.page.get_by_text("CAD state: 2 nodes · 1 elements", exact=True).wait_for(timeout=30000)
         self.page.get_by_text("Selected connection nodes: Click the first node, then the second node.", exact=True).wait_for(timeout=30000)
