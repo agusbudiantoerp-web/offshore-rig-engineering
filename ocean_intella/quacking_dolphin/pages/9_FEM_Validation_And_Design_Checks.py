@@ -1,0 +1,119 @@
+"""Stage 6 · FEM validation, equilibrium, convergence and member screening."""
+import numpy as np
+import pandas as pd
+import streamlit as st
+
+from engineering_validation.geometry.fem_validation import (
+    cantilever_uniform_load_benchmark, audit_global_equilibrium,
+    convergence_audit, dispatch_member_capacity,
+)
+
+st.set_page_config(page_title="FEM Validation & Design Checks", page_icon="🧪", layout="wide")
+st.title("FEM Validation, Member Design Checks & Audit")
+st.caption("Stage 6 · Verification tools and preliminary screening · SI units")
+st.warning("REVIEW REQUIRED — this page does not issue design approval. AISC checks are preliminary screens only; API RP 2A numerical resistance checks are not implemented.")
+model = st.session_state.get("main_structure_model")
+if not isinstance(model, dict):
+    st.info("Publish the canonical model from Main Structure Model Builder before running project-specific audits.")
+else:
+    st.write(f"Canonical model schema: **{model.get('schema_version','unknown')}** · Joints: **{len(model.get('joints',[]))}** · Members: **{len(model.get('members',[]))}**")
+
+st.header("1 · Analytical solver benchmark")
+if st.button("Run cantilever analytical benchmark", type="primary"):
+    try:
+        st.session_state["s6_cantilever"] = cantilever_uniform_load_benchmark()
+    except Exception as exc:
+        st.error(f"Benchmark failed: {exc}")
+bench = st.session_state.get("s6_cantilever")
+if bench:
+    st.json(bench)
+    st.metric("Cantilever benchmark", "PASS" if bench["passed"] else "FAIL")
+st.markdown("**Portal frame and 3D frame benchmarks:** NOT YET VERIFIED. They are deliberately not marked passed until independent analytical reference solutions, load conventions and boundary conditions are encoded and tested.")
+
+st.header("2 · Global force and moment equilibrium")
+solved = st.session_state.get("s5_solved", [])
+assembly = st.session_state.get("s5_assembly")
+cases = st.session_state.get("s5_cases", [])
+if model and assembly and solved and len(solved) == len(cases):
+    case_map = {str(c.get("case_id")): c for c in cases}
+    rows = []
+    for item in solved:
+        result, load = item["result"], item["load"]
+        audit = audit_global_equilibrium(model, assembly, load, result)
+        rows.append({"Load case": result["case_id"],
+                     "Force residual": audit["normalized_force_residual"],
+                     "Moment residual": audit["normalized_moment_residual"],
+                     "Tolerance": audit["tolerance"],
+                     "Audit": "PASS" if audit["passed"] else "FAIL"})
+    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+else:
+    st.info("Solve the load cases first in FEM Load Cases & Structural Response. This page will audit those exact solved cases.")
+
+st.header("3 · Mesh and station-recovery convergence")
+st.caption("Enter results from independently re-meshed and re-solved models. Repeating the same result at multiple levels is not a convergence study.")
+levels = st.data_editor(pd.DataFrame([
+    {"level":"Coarse","max_displacement_m":0.0,"max_stress_pa":0.0},
+    {"level":"Medium","max_displacement_m":0.0,"max_stress_pa":0.0},
+    {"level":"Fine","max_displacement_m":0.0,"max_stress_pa":0.0},
+]), num_rows="dynamic", hide_index=True, key="s6_convergence")
+conv_tol = st.number_input("Maximum successive relative change", min_value=0.0001, max_value=0.5, value=0.02, format="%.4f")
+if st.button("Evaluate convergence"):
+    try:
+        result = convergence_audit(levels.to_dict("records"), tolerance=conv_tol)
+        st.session_state["s6_convergence_result"] = result
+    except Exception as exc:
+        st.error(str(exc))
+if st.session_state.get("s6_convergence_result"):
+    st.json(st.session_state["s6_convergence_result"])
+
+st.header("4–5 · Member capacity, unity ratio, buckling and axial–bending interaction")
+if model and assembly:
+    standard = st.selectbox("Design basis", ["AISC 360", "API RP 2A-LRFD", "API RP 2A-WSD"])
+    members = model.get("members", [])
+    profiles = {str(p.get("profile_id")): p for p in model.get("profile_catalog", [])}
+    member_ids = [str(m.get("member_id")) for m in members]
+    if member_ids:
+        selected_id = st.selectbox("Member", member_ids)
+        member = next(m for m in members if str(m.get("member_id")) == selected_id)
+        profile = profiles.get(str(member.get("profile_id")), member)
+        element = next((e for e in assembly.get("element_data", []) if e["member_id"] == selected_id), None)
+        if element:
+            st.caption(f"Length: {element['length_m']:.3f} m · Section profile: {member.get('profile_id','member dimensions')}")
+            kl = st.number_input("Effective length factor K (engineering input)", min_value=0.1, value=1.0, step=0.1)
+            pr = st.number_input("Peak axial compression Pr (N)", min_value=0.0, value=0.0)
+            mry = st.number_input("Peak moment about local y (Nm)", min_value=0.0, value=0.0)
+            mrz = st.number_input("Peak moment about local z (Nm)", min_value=0.0, value=0.0)
+            if st.button("Run member screening"):
+                try:
+                    member_for_check = dict(member)
+                    member_for_check["length_m"] = element["length_m"]
+                    result = dispatch_member_capacity(standard, member_for_check, profile,
+                        {"Pr_N":pr,"Mry_Nm":mry,"Mrz_Nm":mrz},
+                        effective_length_factor=kl)
+                    st.session_state["s6_member_check"] = result
+                except Exception as exc:
+                    st.error(str(exc))
+            if st.session_state.get("s6_member_check"):
+                result = st.session_state["s6_member_check"]
+                st.json(result)
+                if result.get("status") == "BLOCKED_NOT_IMPLEMENTED":
+                    st.error("Numerical capacity check is blocked for this standard.")
+                elif "unity_ratio" in result:
+                    st.metric("Preliminary unity ratio", f"{result['unity_ratio']:.3f}",
+                              "SCREEN PASS" if result["screening_pass"] else "SCREEN FAIL")
+                    st.warning("AISC screening omits multiple mandatory limit states. Do not use this ratio as a final code compliance result.")
+else:
+    st.info("A canonical FEM model and assembled analysis are required for member screening.")
+
+st.header("6 · Traceability and validation status")
+audit_record = {
+    "model_schema": model.get("schema_version") if isinstance(model, dict) else None,
+    "solver_scope": "Linear elastic 3D Euler-Bernoulli frame",
+    "benchmark_status": "CANTILEVER_ONLY" if bench else "NOT_RUN",
+    "portal_frame_benchmark": "NOT_IMPLEMENTED",
+    "3d_frame_independent_benchmark": "NOT_IMPLEMENTED",
+    "api_rp2a_numerical_capacity": "NOT_IMPLEMENTED",
+    "aisc_360_numerical_capacity": "PRELIMINARY_SCREEN_ONLY",
+    "engineering_status": "REVIEW REQUIRED",
+}
+st.json(audit_record)
