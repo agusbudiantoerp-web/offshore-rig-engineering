@@ -275,7 +275,11 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
 
         publish = self.page.get_by_role("button", name="Publish assigned model to shared geometry register")
         publish.wait_for(timeout=30000)
-        self.assertTrue(publish.is_enabled(), "CAD model did not pass publish preflight.")
+        self.assertTrue(
+            publish.is_enabled(),
+            "CAD model did not pass publish preflight. Visible page diagnostics: "
+            + self.page.locator("body").inner_text()[-7000:],
+        )
         publish.click()
         self.page.get_by_text("Assigned model published", exact=False).wait_for(timeout=30000)
 
