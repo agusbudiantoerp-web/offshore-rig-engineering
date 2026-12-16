@@ -66,7 +66,13 @@ class RoboticSLayAdapterTests(unittest.TestCase):
 
 class ProjectPipelayGATests(unittest.TestCase):
     def test_ga_runs_with_project_inputs_and_records_traceable_result(self):
-        project = PipelayGAProjectInputs(project_id="TEST-PIPLAY-001")
+        project = PipelayGAProjectInputs(
+            project_id="TEST-PIPLAY-001", project_revision="B",
+            client="Example Client", facility_type="Pipelay spread",
+            project_phase="FEED", engineering_domains="Offshore Installation Engineering",
+            design_basis_reference="DB-001", metocean_reference="MET-001",
+            input_maturity="Client-issued",
+        )
         lows = (2.9, 115.0, 149.0, 7.9, 9.9, 5.9, 4.9, 134.0, 59.0)
         highs = (3.1, 117.0, 151.0, 8.1, 10.1, 6.1, 5.1, 136.0, 61.0)
         bounds = PipelayGABounds(low=lows, high=highs)
@@ -79,6 +85,8 @@ class ProjectPipelayGATests(unittest.TestCase):
             solver=lambda *args: (100.0, 0.4, 0.7),
         )
         self.assertEqual(result["project"]["project_id"], "TEST-PIPLAY-001")
+        self.assertEqual(result["project"]["project_revision"], "B")
+        self.assertEqual(result["project"]["design_basis_reference"], "DB-001")
         self.assertEqual(result["objective"]["unit"], "kN")
         self.assertEqual(len(result["search_parameters"]), 9)
         self.assertGreater(result["evaluation_count"], 0)
