@@ -148,7 +148,7 @@ def build_manual_grid(x_spacings_m: list[float], y_spacings_m: list[float],
 
 def to_legacy_geometry(joints: list[dict], members: list[dict]) -> tuple[list[dict], list[dict]]:
     """Preserve legacy keys while carrying explicit section shape for newer consumers."""
-    legacy_joints = [{"joint_id": r["joint_id"], "x_m": r["x_m"], "y_m": r["y_m"], "z_m": r["z_m"]} for r in joints]
+    legacy_joints = [dict(r) for r in joints]
     legacy_members = []
     for row in members:
         item = dict(row)
@@ -156,6 +156,51 @@ def to_legacy_geometry(joints: list[dict], members: list[dict]) -> tuple[list[di
         item.setdefault("section_shape", "PIPE")
         legacy_members.append(item)
     return legacy_joints, legacy_members
+
+
+def serialize_canonical_model(model: dict) -> str:
+    """Serialize a canonical model losslessly as strict UTF-8 JSON."""
+    import copy
+    payload = copy.deepcopy(model)
+    try:
+        return json.dumps(payload, sort_keys=True, indent=2, ensure_ascii=False,
+                          allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Canonical model cannot be serialized: {exc}") from exc
+
+
+def deserialize_canonical_model(payload: str | bytes) -> dict:
+    """Restore and validate a canonical model from an exported JSON payload."""
+    import copy
+    from .geometry_register import validate_geometry
+    from .member_assignment import validate_member_assignments
+
+    try:
+        if isinstance(payload, bytes):
+            payload = payload.decode("utf-8")
+        model = json.loads(payload)
+    except (UnicodeDecodeError, TypeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Canonical model JSON is invalid: {exc}") from exc
+    if not isinstance(model, dict):
+        raise ValueError("Canonical model root must be a JSON object.")
+    if model.get("record_type") != "main_structure_model":
+        raise ValueError("Unsupported canonical model record_type.")
+    if str(model.get("schema_version", "")) not in ("2.1",):
+        raise ValueError(f"Unsupported canonical model schema_version: {model.get('schema_version')!r}.")
+    joints, members, profiles = model.get("joints"), model.get("members"), model.get("profile_catalog")
+    if not isinstance(joints, list) or not isinstance(members, list) or not isinstance(profiles, list):
+        raise ValueError("Canonical model requires joints, members and profile_catalog arrays.")
+    geometry = validate_geometry(joints, members)
+    if not geometry["valid"]:
+        raise ValueError("Imported geometry is invalid: " + "; ".join(geometry["issues"]))
+    assignments = validate_member_assignments(members, profiles)
+    if not assignments["valid"]:
+        raise ValueError("Imported member assignments are invalid: " + "; ".join(assignments["issues"]))
+    restored = copy.deepcopy(model)
+    restored["geometry_validation"] = geometry
+    restored["assignment_validation"] = assignments
+    restored.setdefault("engineering_status", "REVIEW REQUIRED")
+    return restored
 
 
 def canonical_model_signature(model: dict) -> str:
