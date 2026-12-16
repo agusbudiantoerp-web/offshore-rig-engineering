@@ -4,7 +4,8 @@ from pathlib import Path
 from engineering_validation.geometry.fem_frame import assemble_global_stiffness
 from engineering_validation.geometry.fem_load_cases import build_load_case, solve_load_case
 from engineering_validation.geometry.fem_validation import (
-    cantilever_uniform_load_benchmark, convergence_audit, dispatch_member_capacity, audit_global_equilibrium,\n    portal_frame_independent_benchmark, space_frame_3d_independent_benchmark, refine_canonical_model, run_automatic_refinement_study,
+    cantilever_uniform_load_benchmark, convergence_audit, dispatch_member_capacity, audit_global_equilibrium,
+    portal_frame_independent_benchmark, space_frame_3d_independent_benchmark, refine_canonical_model, run_automatic_refinement_study,
 )
 
 class FEMStage6Tests(unittest.TestCase):
