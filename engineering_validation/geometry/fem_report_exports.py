@@ -25,7 +25,7 @@ def _rows(results, diagrams, stresses):
                 "max_abs_normal_stress_MPa":max(d.get("max_abs_normal_stress_Pa",[0]))/1e6,
                 "max_shear_stress_MPa":max(d.get("estimated_max_shear_stress_Pa",[0]))/1e6,
                 "max_von_mises_MPa":max(d.get("max_von_mises_Pa",[0]))/1e6,
-                "end_section_stress_MPa":s.get("stress_MPa",0)})
+                "max_abs_normal_stress_MPa":max(d.get("max_abs_normal_stress_Pa",[0]))/1e6})
     return out
 
 
