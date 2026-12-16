@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
 
 from engineering_validation.geometry.cad_plotly_click import cad_plotly_click
 from engineering_validation.geometry.main_structure_model import (
-    build_manual_grid, build_template, to_legacy_geometry,
+    build_manual_grid, build_template, to_legacy_geometry, serialize_canonical_model, deserialize_canonical_model,
 )
 from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, delete_node, delete_node_and_connected_elements, build_canonical_handoff, resolve_plotly_click_target
 from engineering_validation.geometry.geometry_register import validate_geometry
@@ -606,11 +606,36 @@ if joints_df is not None and members_df is not None:
         except ValueError as exc:
             st.error(f"Model publication blocked: {exc}")
 
+    st.markdown("#### Canonical model JSON round-trip")
+    uploaded_model = st.file_uploader(
+        "Import canonical assigned model JSON", type=["json"],
+        key="main_structure_canonical_json_import",
+    )
+    if st.button("Validate and load imported model", disabled=uploaded_model is None,
+                 key="main_structure_import_json"):
+        try:
+            restored = deserialize_canonical_model(uploaded_model.getvalue())
+            st.session_state["main_structure_joints"] = pd.DataFrame(restored["joints"])
+            st.session_state["main_structure_members"] = pd.DataFrame(restored["members"])
+            st.session_state["main_structure_profiles"] = pd.DataFrame(restored["profile_catalog"])
+            st.session_state["main_structure_model_source"] = restored.get("model_source", "IMPORTED CANONICAL MODEL")
+            st.session_state["main_structure_model"] = restored
+            st.session_state["main_structure_model_metadata"] = restored.get("model_metadata", {})
+            st.session_state["geometry_joints"] = pd.DataFrame(restored["joints"])
+            st.session_state["geometry_members"] = pd.DataFrame(restored["members"])
+            st.session_state["geometry_validation_report"] = restored["geometry_validation"]
+            _bump_main_structure_editor_revision()
+            st.success("Canonical model JSON passed validation and was loaded into the shared model session.")
+            st.rerun()
+        except Exception as exc:
+            st.error("Canonical model import blocked: " + str(exc))
+
     payload = {
         "schema_version": "2.1", "record_type": "main_structure_model",
         "model_source": st.session_state.get("main_structure_model_source"),
         "joints": legacy_joints, "members": legacy_members,
         "profile_catalog": profiles_df.to_dict("records"),
+        "model_metadata": st.session_state.get("main_structure_model_metadata", {}),
         "geometry_validation": geometry_report, "assignment_validation": assignment_check,
         "fem_handoff": {"node_identity": "joint_id", "member_connectivity": ["start_joint", "end_joint"],
             "section_profile": "profile_id + section dimensions", "material": "material_grade + material_properties",
@@ -619,5 +644,5 @@ if joints_df is not None and members_df is not None:
             "status": "INPUTS_ASSIGNED_NOT_SOLVED"},
         "engineering_status": "REVIEW REQUIRED",
     }
-    st.download_button("Export canonical assigned model JSON", json.dumps(payload, indent=2, default=str).encode(),
+    st.download_button("Export canonical assigned model JSON", serialize_canonical_model(payload).encode("utf-8"),
         "main_structure_assigned_model.json", "application/json")
