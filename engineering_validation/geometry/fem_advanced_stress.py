@@ -77,10 +77,14 @@ def recover_member_force_diagrams(model: dict, assembly: dict, response: dict,
         normal=[]; shear=[]; vm=[]
         for i in range(len(x)):
             # Four extreme-fibre normal stresses include axial and biaxial bending.
-            sig=[N[i]/A + My[i]*cz/Iy + Mz[i]*cy/Iz,
-                 N[i]/A + My[i]*cz/Iy - Mz[i]*cy/Iz,
-                 N[i]/A - My[i]*cz/Iy + Mz[i]*cy/Iz,
-                 N[i]/A - My[i]*cz/Iy - Mz[i]*cy/Iz]
+            if shape=="PIPE":
+                bending=math.hypot(My[i]*cz/Iy, Mz[i]*cy/Iz)
+                sig=[N[i]/A+bending, N[i]/A-bending]
+            else:
+                sig=[N[i]/A + My[i]*cz/Iy + Mz[i]*cy/Iz,
+                     N[i]/A + My[i]*cz/Iy - Mz[i]*cy/Iz,
+                     N[i]/A - My[i]*cz/Iy + Mz[i]*cy/Iz,
+                     N[i]/A - My[i]*cz/Iy - Mz[i]*cy/Iz]
             tau_v=max(1.5*abs(Vy[i])/As_y,1.5*abs(Vz[i])/As_z)
             tau_t=_torsional_shear(profile,props,T[i])
             tau=math.sqrt(tau_v**2+tau_t**2)
