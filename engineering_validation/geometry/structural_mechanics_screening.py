@@ -166,3 +166,144 @@ API_RP_2A_CLAUSE_TRACEABILITY = [
  {"topic":"Hydrostatic/external pressure","clause_reference":None,"required_source":"Licensed offshore tubular pressure/collapse provisions and boundary conditions","status":"PENDING_LICENSED_CLAUSE_REVIEW"},
  {"topic":"Load combinations and design situations","clause_reference":None,"required_source":"Licensed standard plus project metocean and operating design criteria","status":"PENDING_LICENSED_CLAUSE_REVIEW"},
 ]
+
+
+def local_buckling_descriptors(profile, elastic_modulus_mpa=200000.0, poisson_ratio=0.3):
+    """Return geometric slenderness and ideal elastic shell reference; no design resistance."""
+    shape=str(profile.get("section_shape","")).upper()
+    t=_positive(profile.get("wall_thickness_m"),"wall_thickness_m")
+    E=_positive(elastic_modulus_mpa,"elastic_modulus_mpa")*1e6
+    nu=float(poisson_ratio)
+    if not math.isfinite(nu) or not -1.0<nu<0.5:
+        raise ValueError("poisson_ratio must be finite and between -1 and 0.5.")
+    result={"section_shape":shape,"wall_thickness_m":t,
+      "classification":"GEOMETRIC_SLENDERNESS_AND_IDEAL_ELASTIC_REFERENCE_ONLY",
+      "code_section_classification":"NOT_IMPLEMENTED","engineering_status":"REVIEW REQUIRED"}
+    if shape=="PIPE":
+        d=_positive(profile.get("outer_diameter_m"),"outer_diameter_m")
+        if 2*t>=d: raise ValueError("PIPE requires OD > 2t.")
+        radius=(d-t)/2.0
+        ratio=d/t
+        sigma_cr=E/(math.sqrt(3*(1-nu**2)))*(t/radius)
+        result.update({"outer_diameter_m":d,"mean_radius_m":radius,
+          "D_over_t":ratio,"mean_radius_over_t":radius/t,
+          "ideal_long_cylinder_axial_elastic_buckling_stress_Pa":sigma_cr,
+          "ideal_reference_warning":"Perfect, long, unstiffened cylindrical shell elastic bifurcation reference only; imperfection-sensitive and NOT a design capacity."})
+    elif shape in ("BOX","RHS","SHS"):
+        b=_positive(profile.get("section_width_m"),"section_width_m")
+        h=_positive(profile.get("section_depth_m"),"section_depth_m")
+        if b<=2*t or h<=2*t: raise ValueError("BOX/RHS/SHS outer dimensions must both exceed 2t.")
+        result.update({"flat_width_over_t":(b-2*t)/t,
+          "flat_depth_over_t":(h-2*t)/t,
+          "code_plate_element_classification":"NOT_IMPLEMENTED",
+          "note":"Flat plate width/thickness descriptors only; boundary restraint and residual stress not represented."})
+    else:
+        raise ValueError(f"Unsupported section shape {shape!r}.")
+    result["limitations"]=["No API/AISC limiting slenderness or section-classification thresholds.",
+      "No fabrication imperfections, ovality, residual stresses, weld effects, corrosion or stiffener effects.",
+      "No hydrostatic collapse capacity, post-buckling strength or design resistance factors."]
+    return result
+
+
+def tubular_joint_action_distribution(model, assembly, response, joint_id, chord_member_ids=None):
+    """Report connected-member end actions and candidate topology at one canonical joint."""
+    joints={str(j["joint_id"]):j for j in model.get("joints",[])}
+    if str(joint_id) not in joints:
+        raise ValueError(f"Unknown joint_id {joint_id!r}.")
+    xyz={jid:tuple(float(j[k+"_m"]) for k in ("x","y","z")) for jid,j in joints.items()}
+    connected=[]
+    for m in model.get("members",[]):
+        start=str(m["start_joint"]); end=str(m["end_joint"])
+        if str(joint_id) not in (start,end): continue
+        other=end if start==str(joint_id) else start
+        vector=tuple(xyz[other][i]-xyz[str(joint_id)][i] for i in range(3))
+        norm=math.sqrt(sum(v*v for v in vector))
+        if norm<=0: raise ValueError(f"{m['member_id']}: zero-length joint direction.")
+        unit=tuple(v/norm for v in vector)
+        row=next((r for r in response.get("member_responses",[]) if str(r["member_id"])==str(m["member_id"])),None)
+        if row is None: raise ValueError(f"Missing member response for {m['member_id']}.")
+        end_index=0 if start==str(joint_id) else 1
+        actions=[float(v) for v in row["end_actions_local_N_Nm"][end_index*6:(end_index+1)*6]]
+        if len(actions)!=6 or not all(math.isfinite(v) for v in actions):
+            raise ValueError(f"{m['member_id']}: invalid local end actions.")
+        connected.append({"member_id":str(m["member_id"]),"other_joint_id":other,
+          "is_chord":str(m["member_id"]) in set(chord_member_ids or []),
+          "joint_to_other_unit_vector_global":unit,
+          "local_end_actions_N_Nm":{"N":actions[0],"Vy":actions[1],"Vz":actions[2],
+             "T":actions[3],"My":actions[4],"Mz":actions[5]},
+          "action_source":"FEM_LOCAL_END_ACTIONS_AS_RETURNED"})
+    chords=[x for x in connected if x["is_chord"]]
+    braces=[x for x in connected if not x["is_chord"]]
+    count=len(braces)
+    candidate=("NO_BRACE_OR_UNASSIGNED" if count==0 else
+      "SINGLE_BRACE_TO_CHORD_CANDIDATE" if count==1 else
+      "TWO_BRACE_TO_CHORD_CANDIDATE" if count==2 else "MULTI_BRACE_TO_CHORD_CANDIDATE")
+    angles=[]
+    for i in range(len(braces)):
+        for j in range(i+1,len(braces)):
+            dot=sum(braces[i]["joint_to_other_unit_vector_global"][k]*braces[j]["joint_to_other_unit_vector_global"][k] for k in range(3))
+            angles.append({"brace_i":braces[i]["member_id"],"brace_j":braces[j]["member_id"],
+                           "included_angle_deg":math.degrees(math.acos(max(-1.0,min(1.0,dot))))})
+    return {"joint_id":str(joint_id),"candidate_topology":candidate,
+      "connected_member_count":len(connected),"chord_member_count":len(chords),
+      "brace_member_count":count,"brace_pair_angles":angles,
+      "connected_member_actions":connected,
+      "classification_warning":"Topology candidate only; not API RP 2A joint classification. Chord/brace designation must be confirmed by the engineer.",
+      "engineering_status":"REVIEW REQUIRED"}
+
+
+def combined_load_interaction_screen(profile, material, actions, poisson_ratio=0.3):
+    """Elastic plane-stress interaction for tubular pressure plus beam actions; non-code."""
+    props=section_properties(profile)
+    shape=str(profile.get("section_shape","")).upper()
+    E=_positive(material.get("elastic_modulus_mpa",profile.get("elastic_modulus_mpa",200000.0)),"elastic_modulus_mpa")
+    fy=_positive(material.get("fy_mpa",profile.get("fy_mpa")),"fy_mpa")
+    nu=float(poisson_ratio)
+    if not math.isfinite(nu) or not -1.0<nu<0.5: raise ValueError("Invalid Poisson ratio.")
+    A=props["area_m2"]; Iy=props["Iy_m4"]; Iz=props["Iz_m4"]
+    def nz(name): return _nonnegative(actions.get(name,0.0),name)
+    N=nz("axial_tension_N")-nz("axial_compression_N")
+    My=nz("My_Nm"); Mz=nz("Mz_Nm"); V=nz("shear_N"); T=nz("torque_Nm")
+    shear_area=_positive(actions.get("transverse_shear_area_m2",A),"transverse_shear_area_m2")
+    if shape=="PIPE":
+        d=float(profile["outer_diameter_m"]); t=float(profile["wall_thickness_m"])
+        if 2*t>=d: raise ValueError("PIPE requires OD > 2t.")
+        c=d/2; Sy=Iy/c; Sz=Iz/c
+        tau_t=T*c/props["J_m4"]
+        dm=d-t
+        p_int=nz("internal_pressure_pa"); p_ext=nz("external_pressure_pa")
+        pnet=p_int-p_ext
+        hoop=pnet*dm/(2*t)
+        pressure_long=pnet*dm/(4*t)
+        pressure_scope="THIN_WALL_CLOSED_END_MEMBRANE_APPROXIMATION"
+    elif shape in ("BOX","RHS","SHS"):
+        b=float(profile["section_width_m"]); h=float(profile["section_depth_m"]); t=float(profile["wall_thickness_m"])
+        Sy=Iy/(h/2); Sz=Iz/(b/2)
+        am=(b-t)*(h-t)
+        tau_t=T/(2*am*t)
+        if nz("internal_pressure_pa") or nz("external_pressure_pa"):
+            raise ValueError("Internal/external pressure interaction is currently supported only for PIPE.")
+        hoop=0.0; pressure_long=0.0; pressure_scope="NOT_APPLICABLE"
+    else:
+        raise ValueError(f"Unsupported section shape {shape!r}.")
+    sigma_axial=N/A
+    sigma_bending=My/Sy+Mz/Sz
+    sigma_long=sigma_axial+sigma_bending+pressure_long
+    tau_transverse=V/shear_area
+    tau_combined=math.hypot(tau_t,tau_transverse)
+    # Plane-stress von Mises for longitudinal and circumferential membrane stresses.
+    vm=math.sqrt(max(0.0,sigma_long**2+hoop**2-sigma_long*hoop+3*tau_combined**2))
+    fy_pa=fy*1e6
+    return {"classification":"ELASTIC_COMBINED_ACTION_SCREEN_NOT_CODE_CHECK",
+      "longitudinal_normal_stress_Pa":sigma_long,"hoop_normal_stress_Pa":hoop,
+      "torsional_shear_stress_Pa":tau_t,"average_transverse_shear_stress_Pa":tau_transverse,
+      "combined_shear_stress_Pa":tau_combined,"von_mises_estimate_Pa":vm,
+      "von_mises_to_fy_ratio":vm/fy_pa,
+      "pressure_model":pressure_scope,"net_internal_pressure_Pa":(nz("internal_pressure_pa")-nz("external_pressure_pa")) if shape=="PIPE" else None,
+      "engineering_status":"REVIEW REQUIRED",
+      "limitations":["Elastic stress superposition only; no resistance factors or code interaction equation.",
+        "Beam stress assumes gross section and ideal elastic section moduli; no local stress concentration.",
+        "Thin-wall pressure membrane approximation for PIPE only; no external-pressure collapse or thick-wall solution.",
+        "Transverse shear uses explicitly entered area or gross-area average; no section shear distribution.",
+        "Torsion uses closed thin-wall section approximation for BOX/RHS/SHS.",
+        "No local buckling, fatigue, fracture, plasticity, P-Delta or tubular joint resistance."]}
