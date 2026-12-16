@@ -1,0 +1,36 @@
+import unittest
+from engineering_validation.geometry.fem_validation import (
+    cantilever_uniform_load_benchmark, convergence_audit, dispatch_member_capacity,
+)
+
+class FEMStage6Tests(unittest.TestCase):
+    def test_cantilever_matches_analytical_solution(self):
+        result=cantilever_uniform_load_benchmark()
+        self.assertTrue(result["passed"],result)
+        self.assertLess(result["relative_error"]["tip_deflection"],0.02)
+
+    def test_convergence_requires_multiple_refinements(self):
+        result=convergence_audit([
+            {"level":1,"max_displacement_m":1.0,"max_stress_pa":100.0},
+            {"level":2,"max_displacement_m":1.005,"max_stress_pa":101.0},
+        ])
+        self.assertTrue(result["converged"])
+        with self.assertRaises(ValueError):
+            convergence_audit([{"level":1}])
+
+    def test_api_rp2a_fails_closed(self):
+        result=dispatch_member_capacity("API RP 2A-LRFD",{}, {}, {})
+        self.assertFalse(result["numerical_check_enabled"])
+        self.assertEqual(result["status"],"BLOCKED_NOT_IMPLEMENTED")
+
+    def test_aisc_screen_is_explicitly_preliminary(self):
+        profile={"profile_id":"P","section_shape":"PIPE","outer_diameter_m":0.4,
+                 "wall_thickness_m":0.02,"elastic_modulus_mpa":200000,"fy_mpa":355}
+        member={"member_id":"M1","length_m":4.0,"material_properties":{"elastic_modulus_mpa":200000,"fy_mpa":355}}
+        result=dispatch_member_capacity("AISC 360",member,profile,{"Pr_N":100000,"Mry_Nm":1000,"Mrz_Nm":1000})
+        self.assertEqual(result["engineering_status"],"REVIEW REQUIRED")
+        self.assertGreater(result["unity_ratio"],0)
+        self.assertIn("local buckling of HSS",result["omissions"])
+
+if __name__=="__main__":
+    unittest.main()
