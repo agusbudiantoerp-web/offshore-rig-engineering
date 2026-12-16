@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import math
+import hashlib
+import json
 from typing import Any
 
 
@@ -145,3 +147,13 @@ def to_legacy_geometry(joints: list[dict], members: list[dict]) -> tuple[list[di
         item.setdefault("section_shape", "PIPE")
         legacy_members.append(item)
     return legacy_joints, legacy_members
+
+
+def canonical_model_signature(model: dict) -> str:
+    """Stable fingerprint of every canonical input that can affect FEM results."""
+    try:
+        payload = json.dumps(model, sort_keys=True, separators=(",", ":"),
+                             ensure_ascii=False, allow_nan=False, default=str)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Canonical model cannot be fingerprinted: {exc}") from exc
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
