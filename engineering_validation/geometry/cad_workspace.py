@@ -75,6 +75,35 @@ def delete_node(joints: list[dict], members: list[dict], joint_id: str) -> list[
     return [dict(row) for row in joints if str(row.get("joint_id")) != joint_id]
 
 
+
+def delete_node_and_connected_elements(
+    joints: list[dict], members: list[dict], joint_id: str,
+    delete_connected_elements: bool = False,
+) -> tuple[list[dict], list[dict], list[str]]:
+    """Delete a node and, only when explicitly requested, its incident elements."""
+    if not any(str(row.get("joint_id")) == str(joint_id) for row in joints):
+        raise ValueError(f"Unknown joint ID: {joint_id}.")
+    connected = [
+        str(row.get("member_id", ""))
+        for row in members
+        if str(joint_id) in (str(row.get("start_joint")), str(row.get("end_joint")))
+    ]
+    if connected and not delete_connected_elements:
+        raise ValueError(
+            f"Node {joint_id} is used by {len(connected)} element(s): "
+            + ", ".join(connected)
+            + ". Enable the explicit connected-element deletion option first."
+        )
+    remaining_joints = [
+        dict(row) for row in joints if str(row.get("joint_id")) != str(joint_id)
+    ]
+    remaining_members = [
+        dict(row) for row in members
+        if str(row.get("start_joint")) != str(joint_id)
+        and str(row.get("end_joint")) != str(joint_id)
+    ]
+    return remaining_joints, remaining_members, connected
+
 def build_canonical_handoff(joints: list[dict], members: list[dict],
                             profiles: list[dict], model_source: str) -> dict:
     """Validate and publish the exact CAD records consumed by the canonical FEM pages."""
@@ -129,7 +158,7 @@ def resolve_plotly_click_target(event: dict, mode: str, member_trace_ids: list[s
     if mode == "Select / inspect" and 0 <= curve < len(member_trace_ids):
         return {"kind": "member", "member_id": str(member_trace_ids[curve])}
     node_curve = len(member_trace_ids)
-    if mode in ("Connect elements", "Select / inspect") and curve == node_curve:
+    if mode in ("Connect elements", "Select / inspect", "Delete node") and curve == node_curve:
         if 0 <= point < len(joints):
             return {"kind": "node", "joint_id": str(joints[point].get("joint_id"))}
     return None
