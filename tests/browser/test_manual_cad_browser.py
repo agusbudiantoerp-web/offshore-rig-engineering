@@ -110,7 +110,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self.page.get_by_text("CAD state: 2 nodes · 0 elements", exact=True).wait_for(timeout=30000)
 
         self.page.get_by_text("Connect elements", exact=True).click()
-        self._emit_plotly_selection(0, 0, 0.0, 0.0, 0.0)
+        self._emit_plotly_click(0, 0, 0.0, 0.0, 0.0)
         self.page.get_by_text("Selected connection nodes: N_MAN_001", exact=True).wait_for(timeout=30000)
         self._emit_plotly_selection(0, 1, 0.0, 0.0, 2.0)
         self.page.get_by_role("button", name="Create element between selected nodes").click()
