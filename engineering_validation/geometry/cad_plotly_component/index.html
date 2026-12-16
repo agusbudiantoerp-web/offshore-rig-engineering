@@ -34,7 +34,6 @@
 
     async function renderFigure(args) {
       window.__cadPlotReady = false;
-      window.__cadPlotRenderId = String(args.render_id || "");
       const figure = JSON.parse(args.plot_obj);
       const height = Number(args.height || 680);
       const plot = document.getElementById("plot");
