@@ -40,8 +40,17 @@ def build_template(template: str, bay_x_m: float = 12.0, bay_y_m: float = 12.0,
     """Generate editable conceptual templates; dimensions are illustrative."""
     profile = profile or {"section_shape": "PIPE", "outer_diameter_m": 1.2,
                           "wall_thickness_m": 0.04, "material": "S355"}
-    if bay_x_m <= 0 or bay_y_m <= 0 or height_m <= 0 or bays_z < 1:
-        raise ValueError("Template dimensions must be positive and bays_z >= 1.")
+    try:
+        bay_x_m, bay_y_m, height_m = (
+            float(bay_x_m), float(bay_y_m), float(height_m)
+        )
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Template dimensions must be finite positive numbers.") from exc
+    if not all(math.isfinite(value) and value > 0
+               for value in (bay_x_m, bay_y_m, height_m)):
+        raise ValueError("Template dimensions must be finite positive numbers.")
+    if isinstance(bays_z, bool) or not isinstance(bays_z, int) or bays_z < 1:
+        raise ValueError("bays_z must be a positive integer.")
     joints: list[dict] = []
     members: list[dict] = []
     if template in ("Fixed jacket (4-leg)", "Fixed jacket (6-leg)"):
