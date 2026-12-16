@@ -23,7 +23,6 @@ from engineering_validation.pipelay_report import (
     build_slay_dynamic_report_pdf,
 )
 
-st.set_page_config(page_title="Robotic Pipelay & Optimization", page_icon="🤖", layout="wide")
 st.title("🤖 Robotic S-lay / J-lay & Pipelay Optimization")
 st.caption("STAGE 1 · PROJECT INPUTS · PRESERVED SOLVERS · TRACEABLE CALCULATION RECORDS")
 
