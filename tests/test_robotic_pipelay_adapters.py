@@ -12,6 +12,7 @@ from engineering_validation.robotic_slay_adapter import (
     validate_slay_inputs,
     catenary_profile_reference,
     nonuniform_time_acceleration,
+    _nbclient_compatible_notebook_dict,
 )
 from engineering_validation.pipelay_ga_project_adapter import (
     PipelayGAConfig,
@@ -60,6 +61,16 @@ class RoboticSLayAdapterTests(unittest.TestCase):
     def test_nonuniform_time_acceleration_rejects_nonmonotonic_solver_times(self):
         with self.assertRaisesRegex(RoboticPipelayAdapterError, "strictly increasing"):
             nonuniform_time_acceleration([0.0, 0.2, 0.1], [[0.0], [1.0], [2.0]])
+
+    def test_nbclient_normalizer_joins_notebook_source_line_arrays(self):
+        prepared = {
+            "metadata": {},
+            "cells": [{"cell_type": "code", "source": ["a = 1\\n", "print(a)"]}],
+            "_ocean_intella_adapter": {"source_sha256": "fixture"},
+        }
+        normalized = _nbclient_compatible_notebook_dict(prepared)
+        self.assertEqual(normalized["cells"][0]["source"], "a = 1\\nprint(a)")
+        self.assertNotIn("_ocean_intella_adapter", normalized)
 
     def test_v8b_stinger_execution_is_blocked_until_force_assembly_audit(self):
         with self.assertRaisesRegex(RoboticPipelayAdapterError, "tau_stinger"):
