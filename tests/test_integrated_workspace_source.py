@@ -8,10 +8,11 @@ PAGES = ROOT / "ocean_intella" / "quacking_dolphin" / "pages"
 INSTALL_HUB = PAGES / "10_Offshore_Installation_Engineering_Hub.py"
 RACK_HUB = PAGES / "11_Onshore_Pipe_Rack_Engineering.py"
 ROBOTIC_HUB = PAGES / "12_Robotic_Pipelay_And_Optimization.py"
+PROJECT_SETUP = PAGES / "3_Project_Setup.py"
 
 class IntegratedWorkspaceSourceTests(unittest.TestCase):
     def test_workspace_pages_parse(self):
-        for path in (APP, INSTALL_HUB, RACK_HUB, ROBOTIC_HUB):
+        for path in (APP, INSTALL_HUB, RACK_HUB, ROBOTIC_HUB, PROJECT_SETUP):
             ast.parse(path.read_text(encoding="utf-8"))
 
     def test_home_exposes_three_domains_shared_setup_and_robotic_workspace(self):
@@ -22,6 +23,13 @@ class IntegratedWorkspaceSourceTests(unittest.TestCase):
                      "Engineering domains", "Domain-specific"):
             self.assertIn(term, source)
 
+    def test_shared_project_setup_supports_three_domains_and_pipelay_spreads(self):
+        source = PROJECT_SETUP.read_text(encoding="utf-8")
+        for term in ("Offshore Structural Engineering", "Offshore Installation Engineering",
+                     "Onshore Structural Engineering", "Robotic S-lay pipelay spread",
+                     "Onshore pipe rack", "engineering_domains", "schema_version"):
+            self.assertIn(term, source)
+
     def test_installation_hub_discloses_integration_status(self):
         source = INSTALL_HUB.read_text(encoding="utf-8")
         for term in ("robotic_pipe", "OTEC_pipe", "PDE_pipe", "pipelay_profile_optimization",
@@ -29,7 +37,7 @@ class IntegratedWorkspaceSourceTests(unittest.TestCase):
             self.assertIn(term, source)
 
     def test_pipe_rack_page_routes_to_shared_engineering_modules(self):
-        source = (PAGES / "11_Onshore_Pipe_Rack_Engineering.py").read_text(encoding="utf-8")
+        source = RACK_HUB.read_text(encoding="utf-8")
         for term in ("pages/0_Main_Structure_Model_Builder.py",
                      "pages/8_FEM_Load_Cases_And_Structural_Response.py",
                      "pages/6_Connection_Detail_And_Joint_Design.py",
@@ -37,12 +45,25 @@ class IntegratedWorkspaceSourceTests(unittest.TestCase):
                      "REVIEW REQUIRED", "piping flexibility/stress analysis"):
             self.assertIn(term, source)
 
-    def test_robotic_pipelay_audit_page_preserves_source_and_discloses_gaps(self):
+    def test_robotic_pipelay_page_exposes_project_solver_workflows_and_gaps(self):
         source = ROBOTIC_HUB.read_text(encoding="utf-8")
-        for term in ("robotic_pipe_v8a_S_lay.ipynb", "robotic_pipe_v8b_S_lay_with_stinger.ipynb",
-                     "pipelay_profile_ga_optimization.py", "J-lay-specific solver source was not identified",
-                     "No dynamic notebook or GA run is executed", "REVIEW REQUIRED"):
+        for term in ("Run original S-lay v8a notebook",
+                     "Run project pipelay GA optimization",
+                     "Download GA calculation report (PDF)",
+                     "tau_stinger", "J-lay", "REVIEW REQUIRED"):
             self.assertIn(term, source)
+
+    def test_slay_source_map_and_saved_baseline_are_present(self):
+        source_map = ROOT / "engineering_validation" / "ROBOTIC_SLAY_SOURCE_TO_VARIABLE_MAP.md"
+        baseline = ROOT / "engineering_validation" / "fixtures" / "robotic_slay_saved_baseline.json"
+        text = source_map.read_text(encoding="utf-8")
+        for term in ("pipe_weight_per_unit_length", "solve_ivp", "tau_stinger",
+                     "KeyboardInterrupt", "J-lay source search", "constant dt"):
+            self.assertIn(term, text)
+        import json
+        record = json.loads(baseline.read_text(encoding="utf-8"))
+        self.assertEqual(record["status"], "SAVED_NOTEBOOK_SNAPSHOT_NOT_REPRODUCED")
+        self.assertFalse(record["v8b"]["dynamic_snapshot"]["accepted_dynamic_baseline_available"])
 
 if __name__ == "__main__":
     unittest.main()
