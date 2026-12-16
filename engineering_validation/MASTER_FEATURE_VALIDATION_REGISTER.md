@@ -1,0 +1,170 @@
+# Master Feature Validation Register — Ocean Intella Offshore RIG Engineering
+
+**Audit baseline:** 2026-12-16  
+**Repository:** `agusbudiantoerp-web/offshore-rig-engineering`  
+**Validation branch:** `audit/engineering-hardening`  
+**Application entrypoint:** `ocean_intella/quacking_dolphin/app.py`  
+**Validation policy:** no blanket feature-complete or API-compliant claim. A feature is PASS only after its defined acceptance checks and evidence are recorded. UI presence alone is not proof of engineering correctness.
+
+## 1. Executive status
+
+- **Overall platform:** PARTIAL IMPLEMENTATION — REVIEW REQUIRED.
+- **Latest CI baseline:** PASS, 4/4 jobs on commit `8ae44cff2ddb24f2f51d40e6d7fa7ff98755d715`: unit tests, manual CAD browser interaction, OpenSCAD CAD reference, Streamlit startup smoke.
+- **Manual CAD browser scenario confirmed:** place two nodes, connect one element, publish to shared geometry register.
+- **Engineering code basis:** API RP 2A-LRFD Second Edition (August 2019), reaffirmed July 2024; LRFD selected.
+- **No merge to main is authorized by this register.**
+- CI success is repository test evidence, not independent engineering certification or proof of production deployment.
+
+## 2. Status definitions
+
+| Status | Meaning |
+|---|---|
+| NOT STARTED | No validation execution/evidence recorded yet. |
+| PASS | Acceptance criteria passed with reproducible evidence. |
+| FAIL | A defined acceptance criterion failed. |
+| PARTIAL | Some intended functionality exists, but coverage or validation is incomplete. |
+| NOT IMPLEMENTED | Capability is absent or explicitly out of scope. |
+| BLOCKED | Cannot be validated until a prerequisite or evidence is available. |
+| REVIEW REQUIRED | Requires engineering judgement, independent verification, or project-specific approval. |
+
+Do not convert PARTIAL, BLOCKED, or REVIEW REQUIRED into PASS based only on a successful application startup or unit test.
+
+## 3. Feature inventory and validation register
+
+### A. Workspace, project setup, geometry and CAD
+
+| ID | Feature / repository location | Current implementation assessment | Validation acceptance criteria | Initial status |
+|---|---|---|---|---|
+| A-01 | Workspace overview — `pages/00_Workspace_Overview.py` | Domain navigation and workflow overview | Every navigation destination resolves; descriptions match actual capability; no misleading completion claims | NOT STARTED |
+| A-02 | Shared project setup — `pages/3_Project_Setup.py` | Project identification, offshore classification, design references, provenance/review register | Required fields persist across page navigation/reruns; missing basis is flagged; provenance and review state remain traceable | NOT STARTED |
+| A-03 | Manual 3D CAD workspace — `pages/0_Main_Structure_Model_Builder.py` | Manual jacket geometry, editing, section/connection assignment | Place/edit/select/delete nodes and members; geometry and properties remain consistent after rerun; undo/redo tested | PARTIAL |
+| A-04 | CAD browser interaction | Browser test covers two manually placed nodes, one connecting element and publish | Same manual scenario passes; click coordinates map to intended node/member; no iframe lifecycle errors; published geometry matches CAD | PASS (CI scenario only) |
+| A-05 | Shared geometry register — `geometry/geometry_register.py` | Shared geometry handoff/register | Node/member IDs, coordinates, connectivity, section/profile, material and source metadata survive publish/reload without loss or duplication | NOT STARTED |
+| A-06 | Geometry builder — `pages/4_Geometry_Builder.py` | Joint coordinates, member connectivity/section and integrity report | Reject duplicate IDs, missing endpoints, invalid dimensions and disconnected/degenerate geometry as applicable; integrity report reproducible | NOT STARTED |
+| A-07 | Structural member assignment — `geometry/member_assignment.py` | Section/member assignment foundation | Assignment is per member; editing one member does not mutate others; unsupported sections are blocked | NOT STARTED |
+| A-08 | CAD template workflow | Template selection exists in the platform workflow; exact template coverage needs inventory | Each template generates valid geometry; manual and template models produce equivalent downstream geometry schema; no silent field loss | NOT STARTED |
+| A-09 | CAD profile choices: pipe / box / RHS / SHS | UI/catalog coverage must be checked against downstream solver/design applicability | Dimensions and section properties are correct; unsupported analysis/check combinations are explicitly blocked, never silently treated as pipe | NOT STARTED |
+
+### B. Structural properties, connections and loads
+
+| ID | Feature / repository location | Current implementation assessment | Validation acceptance criteria | Initial status |
+|---|---|---|---|---|
+| B-01 | Pipe/material properties and stinger geometry — `pages/5_Pipe_Properties_And_Stinger_Geometry.py` | Circular pipe properties and ideal stinger geometry | Independently hand-check area, inertia, section modulus, mass/weight and geometric outputs; units and invalid dimensions tested | NOT STARTED |
+| B-02 | Connection detail and joint design — `pages/6_Connection_Detail_And_Joint_Design.py` | Parametric dimensions, schematic and 3D detail; preliminary calculations | Verify geometry dimensions and force transfer; distinguish geometry output from code capacity; all unsupported modes visibly flagged | PARTIAL |
+| B-03 | Bolted connection screening — `engineering_validation/connection_design.py` | Preliminary mechanics screening only; not complete API connection design | Check each implemented failure mode against independent examples; unimplemented bolt limit states explicitly identified | PARTIAL |
+| B-04 | Welded connection screening — `engineering_validation/connection_design.py` | Preliminary mechanics screening only; not complete API connection design | Check implemented weld mechanics and units; code factors, weld groups, base metal and other absent modes remain flagged | PARTIAL |
+| B-05 | Tubular joint geometry / solid / mesh | Geometry and mesh utilities/tests exist; not API joint capacity | Validate dimensions, connectivity, mesh convergence and geometric sanity; do not report capacity until Section 14 checks exist | PARTIAL |
+| B-06 | Dead/live/wind/wave/Morison/seismic load inputs — `geometry/fem_load_cases.py` | Preliminary load generation, not full project load derivation | Validate units, axes, direction, tributary/drag assumptions, water depth, wave kinematics, current and load provenance against independent hand calculations | PARTIAL |
+| B-07 | Boundary conditions and nodal loads — `pages/7_FEM_Structural_Analysis_Foundation.py` | Support restraints and nodal load input | Verify restrained/free DOFs, sign convention, duplicate loads, load persistence and reaction equilibrium | NOT STARTED |
+| B-08 | Member distributed/fixed-end loads | Specialized load assembly modules/tests exist | Independent member-load vector and equilibrium checks; verify local/global transformation and end-action signs | PARTIAL |
+
+### C. FEM and structural response
+
+| ID | Feature / repository location | Current implementation assessment | Validation acceptance criteria | Initial status |
+|---|---|---|---|---|
+| C-01 | 3D frame FEM — `geometry/fem_frame.py` | First-order linear elastic Euler-Bernoulli frame formulation | Analytical cantilever, portal frame and 3D benchmarks; stiffness symmetry, stability, units and convergence checked | PARTIAL |
+| C-02 | FEM load cases and response — `pages/8_FEM_Load_Cases_And_Structural_Response.py` | Static cases and response summaries/plots | Verify displacement, reactions, member end actions, local axes and equilibrium against independent reference cases | NOT STARTED |
+| C-03 | Force diagrams and stress recovery | Spanwise force diagrams, beam-section stress and 3D response visuals exist | Numerical values match recovered section actions; plot labels/units and envelope locations are correct | NOT STARTED |
+| C-04 | Deformed shape and animation | Visualization feature exists | Deformation scale is disclosed; undeformed/deformed coordinates match solver output; animation does not imply nonlinear response | NOT STARTED |
+| C-05 | User-defined linear combinations | UI and linear combination workflow exist | Verify signed superposition, missing/duplicate case handling and result metadata | NOT STARTED |
+| C-06 | Global equilibrium and solver diagnostics — `geometry/fem_validation.py` | Equilibrium/benchmark tools exist | Force and moment residuals within stated numerical tolerance for independent cases; failure is visible and traceable | PARTIAL |
+| C-07 | Mesh refinement and station recovery — `pages/9_FEM_Validation_And_Design_Checks.py` | Refinement/recovery workflow surfaced | Demonstrate convergence of selected response quantities and preserve original model/results | NOT STARTED |
+| C-08 | Advanced stress / interaction screening | General mechanics diagnostics exist; not a complete code check | Verify stress components and sign/units; clearly separate elastic screening from code resistance checks | PARTIAL |
+| C-09 | FEM report exports — `geometry/fem_report_exports.py` | Export utilities exist | Exported report matches on-screen inputs/results, includes units, assumptions, model identity, load cases, date and review status | NOT STARTED |
+
+### D. API RP 2A-LRFD design checks
+
+| ID | Feature / clause | Current implementation assessment | Validation acceptance criteria | Initial status |
+|---|---|---|---|---|
+| D-01 | Design basis and applicability, Sections 1–7 | Partial project design basis register | Capture structure type, exposure, design situations, service life, jurisdiction, edition and assumptions; reject incomplete basis | PARTIAL |
+| D-02 | Pre-service loads, Section 8 | Not established as complete | Separate fabrication, lifting, loadout, transportation, installation and removal cases with traceable derivation | NOT IMPLEMENTED |
+| D-03 | In-place load combinations, Sections 9.9–9.10 | L-1 factor engine and compatible first-order linear-static FEM superposition exist | Verify every factor and equation against supplied edition; validate action mapping and signed effects; Do/De independently derived; L-2/L-3 blocked | PARTIAL |
+| D-04 | ALS and seismic, Sections 10–11 | Partial seismic/diagnostic capabilities; complete API procedures absent | Validate applicable ALS/seismic definitions, factors, ductility/RSR and acceptance criteria | NOT IMPLEMENTED |
+| D-05 | Global structural analysis, Section 12 | First-order linear elastic 3D frame FEM foundation | Confirm idealization, rigid links/offsets, local axes, boundary conditions, second-order/nonlinear and dynamic applicability | PARTIAL |
+| D-06 | Tubular axial tension, Section 13.2.2 | Initial equations 13.2-1/13.2-2, γR,t=1.05 | Independent analytical checks, unit/sign/envelope checks, applicability and resistance factor verified | PARTIAL |
+| D-07 | Tubular axial compression and buckling, Section 13.2.3 | Initial equations 13.2-3 through 13.2-10; γR,c=1.18; explicit K/L; limits t≥6 mm, D/t≤120; hydrostatic compression blocked | Independently verify both axes, low/high slenderness branches, local buckling and controlling-axis sensitivity | PARTIAL |
+| D-08 | Tubular bending, shear, torsion, hydrostatic and combined actions, Sections 13.2 onward | Not fully implemented as API checks | Implement clause-by-clause with applicability, factors and independent benchmarks | NOT IMPLEMENTED |
+| D-09 | Tubular joint resistance, Section 14 | No complete API joint capacity implementation | Implement joint classification, geometry limits, chord/brace interaction, simple/overlap and special joint cases | NOT IMPLEMENTED |
+| D-10 | Mechanical/grouted connections, Section 15 | Preliminary generic connection screening only | Implement applicable API provisions separately; do not relabel generic bolt/weld screening | NOT IMPLEMENTED |
+| D-11 | Fatigue, Section 16 | No complete fatigue assessment | Validate wave scatter, stress ranges, SCFs, S-N curves, damage accumulation, DFF and inspection assumptions | NOT IMPLEMENTED |
+| D-12 | Foundations, Section 17 | Separate soil/foundation utilities may exist; API completeness not established | Verify geotechnical basis, pile axial/lateral capacity, group effects, wall thickness and shallow foundation applicability | REVIEW REQUIRED |
+| D-13 | Corrosion/materials, Sections 18–19 | Material catalog/basic properties | Validate corrosion zones/allowance, strength groups, toughness, temperature, specifications and material certificates | PARTIAL |
+| D-14 | Welding/fabrication/QA-QC, Sections 20–21 and Annex E | Detail utilities only | Validate WPS, inspection, tolerances, fabrication QA/QC and records | NOT IMPLEMENTED |
+| D-15 | Loadout/transport/installation/reuse, Sections 22–23 | Separate engineering workspaces, not complete API workflows | Validate construction-stage load cases, analysis, acceptance and reuse/in-service integrity | NOT IMPLEMENTED |
+
+### E. Offshore installation, pipelay and onshore domains
+
+| ID | Feature / repository location | Current implementation assessment | Validation acceptance criteria | Initial status |
+|---|---|---|---|---|
+| E-01 | Offshore structural benchmarks — `pages/1_Offshore_Structural_Benchmarks.py` | Jacket Morison and jack-up spectral benchmark workflows | Reproduce documented reference outputs; validate input provenance, assumptions and sensitivity | NOT STARTED |
+| E-02 | Quacking Dolphin pipelay assistant — `pages/2_Quacking_Dolphin_Pipelay_Assistant.py` | Existing pipelay assistant interface/tools | Verify each tool schema, input validation, calculation result and guardrails; distinguish informational AI output from solver result | NOT STARTED |
+| E-03 | Offshore installation engineering hub — `pages/10_Offshore_Installation_Engineering_Hub.py` | Integration workspace/inventory, not all original engines integrated | Each linked engine opens and has declared input/output and validation status | PARTIAL |
+| E-04 | Onshore pipe rack — `pages/11_Onshore_Pipe_Rack_Engineering.py` | Project definition and shared module links; load register not established | Validate project definition, load cases, geometry, FEM and code design before claiming design workflow | PARTIAL |
+| E-05 | Robotic S-lay / J-lay / optimization — `pages/12_Robotic_Pipelay_And_Optimization.py` | S-lay v8a workflow, v8b stinger proposal, project GA; J-lay coverage not established | Reproduce original v8a baseline; verify dynamic time recovery; v8b remains blocked until coupled action/reaction evidence; J-lay must be independently implemented/verified | PARTIAL |
+| E-06 | Static pipelay / catenary / wave dispersion / vessel and seabed diagnostics | Specialized engineering modules and tests exist | Verify governing equations, boundary conditions, conservation/equilibrium and independent benchmark cases | PARTIAL |
+
+### F. Reporting, audit and platform governance
+
+| ID | Feature | Current implementation assessment | Validation acceptance criteria | Initial status |
+|---|---|---|---|---|
+| F-01 | Traceability register and standards registry | Registry and clause traceability UI exist | Every active check maps to exact edition/clause/equation, inputs, units, assumptions, factors and tests | NOT STARTED |
+| F-02 | Review status and engineering guardrails | REVIEW REQUIRED and partial implementation guardrails present | Unsupported/out-of-range conditions block or warn; no silent fallback or false approval | PARTIAL |
+| F-03 | Calculation report and downloadable evidence | Export surfaces exist | Report reconciles exactly to calculation record and preserves provenance/limitations | NOT STARTED |
+| F-04 | Audit trail / reproducibility | Audit-oriented modules/tests exist; end-to-end governance validation pending | Record model/version, input provenance, run identity, output, reviewer and changes | NOT STARTED |
+| F-05 | UI accessibility and contrast | Marine-blue navigation and sunset-orange canvas styling implemented | Audit every page, widget, disabled state, plot, table, modal and sidebar at desktop/mobile widths | NOT STARTED |
+| F-06 | Deployment / Streamlit runtime | CI startup smoke passes; production deployment not certified by CI | Open deployed URL, navigate all pages, run representative workflow and confirm deployed commit/configuration | BLOCKED |
+
+## 4. Existing automated test inventory
+
+The repository currently contains automated test files covering:
+- CAD workspace, main structure model, manual CAD handoff and browser interaction.
+- Geometry register, member assignment and jacket model integration.
+- FEM frame, load cases, equilibrium residual diagnostics, advanced stress and FEM stage workflow.
+- API RP 2A-LRFD load combinations, FEM integration, tubular axial checks and independent analytical benchmarks.
+- Connection design, connection geometry, tubular joint solids/mesh and member mesh.
+- Wave dispersion/input consistency, pipelay catenary/sagbend, static hand checks, robotic pipelay adapters and guardrails.
+- Jacket, jack-up, monopod and fixed-leg reference/diagnostic suites.
+- Project setup, deployment source contracts, standards registry and audit tools.
+
+Test-file presence does not establish that every UI path or engineering case has been validated. The test-to-feature mapping and uncovered requirements must be expanded during execution.
+
+## 5. Validation execution protocol
+
+For each ID:
+1. Record exact branch and commit SHA.
+2. Record test case ID, preconditions, model identity and input dataset.
+3. Record expected result and independent reference/calculation where applicable.
+4. Execute automated test and, where UI is involved, browser/manual interaction.
+5. Record actual result, tolerance, units, screenshots/logs or exported report reference.
+6. Record defect, severity, owner and corrective commit if failed.
+7. Retest the original failure case and run regression suite.
+8. Assign PASS only when acceptance criteria are satisfied; otherwise retain PARTIAL, FAIL, BLOCKED, NOT IMPLEMENTED or REVIEW REQUIRED.
+
+### Required evidence record template
+
+| Field | Value |
+|---|---|
+| Feature ID | |
+| Branch / commit SHA | |
+| Test case ID | |
+| Model / input dataset | |
+| Preconditions | |
+| Expected result / reference | |
+| Actual result | |
+| Error / tolerance / units | |
+| Evidence URL or artifact | |
+| Result status | |
+| Defect / corrective commit | |
+| Reviewer / review date | |
+
+## 6. First validation campaign — execution order
+
+1. **Campaign A:** A-02 through A-09 — project setup, geometry integrity, manual/template CAD, member assignment, profile/material data and shared geometry handoff.
+2. **Campaign B:** B-01, B-06 through B-08 — section properties, load input, support restraints, nodal/member loads.
+3. **Campaign C:** C-01 through C-09 — FEM analytical benchmarks, equilibrium, response recovery, refinement and report reconciliation.
+4. **Campaign D:** D-03, D-06 and D-07 — currently implemented API LRFD combination and Section 13.2 axial checks; test supported range and blocked cases.
+5. **Campaign E:** remaining connection, installation, pipelay, onshore and governance features; mark missing capability explicitly.
+
+**Release gate:** no overall PASS or API-compliant claim while applicable clauses, load cases, limit states, independent verification or qualified review remain incomplete.
+
+**Current overall status: PARTIAL IMPLEMENTATION — REVIEW REQUIRED.**
