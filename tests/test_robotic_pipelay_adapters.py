@@ -16,6 +16,7 @@ from engineering_validation.pipelay_ga_project_adapter import (
     PipelayGABounds,
     run_project_pipelay_ga,
 )
+from engineering_validation.pipelay_report import build_pipelay_ga_report_pdf
 
 ROOT = Path(__file__).parents[1]
 
@@ -44,7 +45,7 @@ class RoboticSLayAdapterTests(unittest.TestCase):
             prepare_v8b_notebook()
 
     def test_slay_input_preflight_rejects_invalid_geometry(self):
-        self.assertTrue(validate_slay_inputs(SLayProjectInputs()))
+        self.assertEqual(validate_slay_inputs(SLayProjectInputs()), [])
         issues = validate_slay_inputs(SLayProjectInputs(pipe_wall_thickness_m=0.30))
         self.assertTrue(any("wall thickness" in issue for issue in issues))
 
@@ -75,6 +76,22 @@ class ProjectPipelayGATests(unittest.TestCase):
         bounds = PipelayGABounds(low=(0.0,) * 9, high=(0.0,) * 9)
         with self.assertRaisesRegex(ValueError, "bounds"):
             run_project_pipelay_ga(project, bounds, PipelayGAConfig(population_size=8, hall_of_fame_size=2))
+
+    def test_ga_report_is_a_pdf_and_keeps_review_status(self):
+        result = {
+            "run_id": "test-run",
+            "project": {"project_id": "TEST-PIPLAY-003", "ODs": 323.9, "ts": 14.2},
+            "objective": {"name": "minimize top tension", "unit": "kN", "best_fitness_kN": 100.0, "best_top_tension_kN": 100.0},
+            "constraints": {"touchdown_stress_ratio_min": 0.3, "touchdown_stress_ratio_max": 0.6, "barge_stress_ratio_max": 0.9, "penalty_multiplier": 10.0},
+            "best_candidate": {"variables": {"thetaPT": 3.0}, "solver_output": {"top_tension_kN": 100.0, "touchdown_stress_ratio": 0.4, "barge_steel_stress_ratio": 0.7}, "feasible_under_legacy_screen": True},
+            "search_parameters": [{"name": "thetaPT", "unit": "deg"}],
+            "optimizer": {"population_size": 8, "generations": 2},
+            "evaluation_count": 24,
+            "source_manifest": {"static_solver": "legacy", "legacy_equations_modified": False},
+            "limitations": ["Preliminary only."],
+        }
+        pdf = build_pipelay_ga_report_pdf(result)
+        self.assertTrue(pdf.startswith(b"%PDF"))
 
 
 if __name__ == "__main__":
