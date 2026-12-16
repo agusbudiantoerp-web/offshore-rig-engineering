@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
 from engineering_validation.geometry.main_structure_model import (
     build_manual_grid, build_template, to_legacy_geometry,
 )
-from engineering_validation.geometry.cad_workspace import add_node, connect_nodes
+from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, delete_node
 from engineering_validation.geometry.geometry_register import validate_geometry
 from engineering_validation.geometry.member_assignment import (
     MATERIALS, apply_member_assignments, default_profile_catalog,
@@ -104,7 +104,9 @@ if mode == "3D CAD manual drawing":
             cad_fig.add_trace(go.Scatter3d(
                 x=[float(a["x_m"]), float(b["x_m"])], y=[float(a["y_m"]), float(b["y_m"])],
                 z=[float(a["z_m"]), float(b["z_m"])], mode="lines",
-                line={"width": 6}, name=str(member.get("member_id", "Element")),
+                line={"width": 9 if str(member.get("member_id")) == st.session_state.get("cad_selected_member") else 5},
+                customdata=[str(member.get("member_id")), str(member.get("member_id"))],
+                name=str(member.get("member_id", "Element")),
                 hovertemplate=f'{member.get("member_id", "Element")} · {member.get("start_joint")} → {member.get("end_joint")}<extra></extra>'))
     if show_snap and snap_count <= 5000:
         snap_points = list(itertools.product(x_values, y_values, z_values))
@@ -147,6 +149,14 @@ if mode == "3D CAD manual drawing":
                 except ValueError as exc:
                     st.warning(str(exc))
         elif cad_mode in ("Connect elements", "Select / inspect"):
+            if cad_mode == "Select / inspect" and event.get("customdata"):
+                member_candidate = event.get("customdata")
+                if isinstance(member_candidate, (list, tuple)):
+                    member_candidate = member_candidate[0] if member_candidate else None
+                if member_candidate and any(str(m.get("member_id")) == str(member_candidate) for m in members_now):
+                    st.session_state["cad_selected_member"] = str(member_candidate)
+                    st.session_state["cad_last_event"] = ("member", str(member_candidate))
+                    st.rerun()
             node_id = event.get("customdata")
             if isinstance(node_id, (list, tuple)):
                 node_id = node_id[0] if node_id else None
@@ -267,6 +277,21 @@ if joints_df is not None and members_df is not None:
     st.caption("Joint IDs and member connectivity remain the canonical geometry identity for future FEM handoff.")
     joints_df = st.data_editor(joints_df, num_rows="dynamic", use_container_width=True, key="main_structure_joint_editor")
     st.session_state["main_structure_joints"] = joints_df
+    st.markdown("#### Node editing and deletion safeguards")
+    current_node_ids = joints_df["joint_id"].dropna().astype(str).tolist() if "joint_id" in joints_df else []
+    if current_node_ids:
+        node_to_delete = st.selectbox("Delete unused node", current_node_ids, key="cad_node_delete_picker")
+        if st.button("Delete selected node", key="cad_delete_node"):
+            try:
+                remaining = delete_node(joints_df.to_dict("records"), members_df.to_dict("records"), node_to_delete)
+                st.session_state["main_structure_joints"] = pd.DataFrame(remaining)
+                st.session_state["cad_selected_nodes"] = [n for n in st.session_state.get("cad_selected_nodes", []) if n != node_to_delete]
+                st.session_state.pop("cad_last_event", None)
+                st.success(f"Node {node_to_delete} deleted.")
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+    st.caption("Koordinat node dapat diedit langsung pada tabel di atas. Node yang masih dipakai element tidak dapat dihapus sampai konektivitasnya dilepas.")
 
     st.subheader("Stage 2 · Structural section and connection assignment")
     st.markdown("#### A. Section profile library")
@@ -339,6 +364,24 @@ if joints_df is not None and members_df is not None:
             "end_weld_leg_mm": st.column_config.NumberColumn("End weld leg (mm)", min_value=1.0),
         })
     st.session_state["main_structure_members"] = members_df
+    st.markdown("#### Element selection and deletion")
+    existing_member_ids = members_df["member_id"].dropna().astype(str).tolist() if "member_id" in members_df else []
+    if existing_member_ids:
+        preferred = st.session_state.get("cad_selected_member")
+        if preferred not in existing_member_ids:
+            preferred = existing_member_ids[0]
+        selected_member_id = st.selectbox("Inspect / delete element", existing_member_ids,
+            index=existing_member_ids.index(preferred), key="cad_member_inspect_picker")
+        selected_member_row = members_df[members_df["member_id"].astype(str) == selected_member_id]
+        if not selected_member_row.empty:
+            st.json(selected_member_row.iloc[0].to_dict())
+        if st.button("Delete selected element", key="cad_delete_member"):
+            st.session_state["main_structure_members"] = members_df[
+                members_df["member_id"].astype(str) != selected_member_id].reset_index(drop=True)
+            st.session_state.pop("cad_selected_member", None)
+            st.session_state.pop("cad_last_event", None)
+            st.success(f"Element {selected_member_id} deleted.")
+            st.rerun()
     assignment_check = validate_member_assignments(members_df.to_dict("records"), profiles_df.to_dict("records"))
     if assignment_check["valid"]:
         st.success("Section, material, orientation and end-connection assignments passed input validation.")
