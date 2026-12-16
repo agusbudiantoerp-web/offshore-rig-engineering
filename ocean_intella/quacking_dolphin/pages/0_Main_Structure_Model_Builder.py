@@ -19,7 +19,7 @@ from engineering_validation.geometry.cad_plotly_click import cad_plotly_click
 from engineering_validation.geometry.main_structure_model import (
     build_manual_grid, build_template, to_legacy_geometry,
 )
-from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, delete_node, build_canonical_handoff, resolve_plotly_click_target
+from engineering_validation.geometry.cad_workspace import add_node, connect_nodes, delete_node, delete_node_and_connected_elements, build_canonical_handoff, resolve_plotly_click_target
 from engineering_validation.geometry.geometry_register import validate_geometry
 from engineering_validation.geometry.member_assignment import (
     MATERIALS, apply_member_assignments, default_profile_catalog, infer_local_y_reference, update_member_assignment,
@@ -68,7 +68,7 @@ else:
 if mode == "3D CAD manual drawing":
     st.divider()
     st.subheader("3D CAD Workspace · Manual Jacket Geometry")
-    st.caption("Klik titik snap pada area 3D untuk menempatkan node. Pada mode Connect, klik dua node secara berurutan untuk memilih konektivitas element.")
+    st.caption("Klik titik snap pada area 3D untuk menempatkan node. Pada mode Connect, klik dua node secara berurutan untuk membuat element. Pada mode Delete node, pilih node lalu tentukan apakah element yang terhubung juga harus dihapus.")
     if "main_structure_joints" not in st.session_state:
         st.session_state["main_structure_joints"] = pd.DataFrame(columns=["joint_id", "x_m", "y_m", "z_m"])
     if "main_structure_members" not in st.session_state:
@@ -77,7 +77,7 @@ if mode == "3D CAD manual drawing":
         st.session_state["cad_selected_nodes"] = []
     if "cad_click_nonce" not in st.session_state:
         st.session_state["cad_click_nonce"] = 0
-    cad_mode = st.radio("CAD tool", ["Place node", "Connect elements", "Select / inspect"], horizontal=True, key="cad_tool_mode")
+    cad_mode = st.radio("CAD tool", ["Place node", "Connect elements", "Delete node", "Select / inspect"], horizontal=True, key="cad_tool_mode")
     if st.session_state.get("cad_previous_tool") != cad_mode:
         st.session_state["cad_selected_nodes"] = []
         st.session_state["cad_last_event"] = None
@@ -211,6 +211,45 @@ if mode == "3D CAD manual drawing":
                     st.rerun()
                 except (ValueError, KeyError) as exc:
                     st.error(str(exc))
+    elif cad_mode == "Delete node":
+        chosen = list(st.session_state["cad_selected_nodes"])
+        if chosen:
+            node_to_remove = chosen[-1]
+            connected_ids = [
+                str(row.get("member_id", ""))
+                for row in members_now
+                if node_to_remove in (str(row.get("start_joint")), str(row.get("end_joint")))
+            ]
+            st.warning(
+                f"Selected node: {node_to_remove}. "
+                f"Connected elements: {', '.join(connected_ids) if connected_ids else 'none'}."
+            )
+            cascade_delete = st.checkbox(
+                "Also delete all elements connected to this node",
+                value=False, key="cad_confirm_cascade_node_delete",
+                help="This removes the selected node and every incident element from the current model.",
+            )
+            if st.button("Delete selected node", type="primary", key="cad_delete_node_from_workspace"):
+                try:
+                    remaining_joints, remaining_members, removed_ids = delete_node_and_connected_elements(
+                        joints_now, members_now, node_to_remove,
+                        delete_connected_elements=cascade_delete,
+                    )
+                    st.session_state["main_structure_joints"] = pd.DataFrame(remaining_joints)
+                    st.session_state["main_structure_members"] = pd.DataFrame(remaining_members)
+                    st.session_state["cad_selected_nodes"] = []
+                    st.session_state["cad_selected_member"] = None
+                    st.session_state["cad_last_event"] = None
+                    st.session_state["cad_click_nonce"] += 1
+                    st.success(
+                        f"Node {node_to_remove} deleted. "
+                        f"Removed connected elements: {', '.join(removed_ids) if removed_ids else 'none'}."
+                    )
+                    st.rerun()
+                except ValueError as exc:
+                    st.error(str(exc))
+        else:
+            st.info("Click a node in the 3D work area, then confirm deletion here.")
     elif cad_mode == "Select / inspect":
         chosen = list(st.session_state["cad_selected_nodes"])
         if chosen:
