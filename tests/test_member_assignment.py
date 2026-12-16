@@ -92,6 +92,27 @@ class MemberAssignmentTests(unittest.TestCase):
         self.assertEqual(updated[1], original[1])
         self.assertEqual(self.members, original)
 
+    def test_nested_member_metadata_is_deep_copied_during_assignment_update(self):
+        members = [
+            {**self.members[0], "metadata": {"audit": {"revision": 1}}},
+            {**self.members[1], "metadata": {"audit": {"revision": 7}}},
+        ]
+        updated = update_member_assignment(members, "LEG_1", {"section_roll_deg": 20.0})
+        updated[0]["metadata"]["audit"]["revision"] = 99
+        self.assertEqual(members[0]["metadata"]["audit"]["revision"], 1)
+        self.assertEqual(updated[1]["metadata"]["audit"]["revision"], 7)
+        self.assertEqual(members[1]["metadata"]["audit"]["revision"], 7)
+
+    def test_assignment_enrichment_does_not_mutate_nested_source_records(self):
+        profiles = default_profile_catalog()
+        members = [{**self.members[0], "profile_id": "CHS_1200x40",
+                    "metadata": {"source": {"tag": "original"}}}]
+        enriched = apply_member_assignments(members, profiles)
+        enriched[0]["metadata"]["source"]["tag"] = "changed"
+        enriched[0]["material_properties"]["fy_mpa"] = 1.0
+        self.assertEqual(members[0]["metadata"]["source"]["tag"], "original")
+        self.assertNotIn("material_properties", members[0])
+
     def test_member_assignment_update_requires_exactly_one_member(self):
         with self.assertRaises(ValueError):
             update_member_assignment(self.members, "MISSING", {"section_roll_deg": 10.0})
