@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offshore RIG 3D CAD Plotly Events</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
+    #plot { width: 100%; height: 680px; }
+  </style>
+</head>
+<body>
+  <div id="plot" role="img" aria-label="Interactive 3D CAD model"></div>
+  <script>
+    const streamlitMessage = (type, extra = {}) => {
+      window.parent.postMessage({
+        isStreamlitMessage: true,
+        type,
+        ...extra
+      }, "*");
+    };
+
+    const setFrameHeight = (height) => {
+      streamlitMessage("streamlit:setFrameHeight", {height});
+    };
+
+    const setComponentValue = (value) => {
+      streamlitMessage("streamlit:setComponentValue", {
+        value,
+        dataType: "json"
+      });
+    };
+
+    async function renderFigure(args) {
+      const figure = JSON.parse(args.plot_obj);
+      const height = Number(args.height || 680);
+      const plot = document.getElementById("plot");
+      plot.style.height = height + "px";
+      const graph = await Plotly.react(
+        plot,
+        figure.data || [],
+        figure.layout || {},
+        {...(figure.config || {}), responsive: true, displaylogo: false},
+        figure.frames || []
+      );
+      setFrameHeight(height);
+
+      if (!graph.__offshoreRigClickBound) {
+        graph.on("plotly_click", (event) => {
+          const points = (event.points || []).map((point) => ({
+            x: point.x,
+            y: point.y,
+            z: point.z,
+            curveNumber: point.curveNumber,
+            pointNumber: point.pointNumber,
+            pointIndex: point.pointIndex,
+            customdata: point.customdata
+          }));
+          if (points.length) setComponentValue(points);
+        });
+        graph.__offshoreRigClickBound = true;
+      }
+    }
+
+    window.addEventListener("message", (event) => {
+      const message = event.data || {};
+      if (message.type === "streamlit:render") {
+        renderFigure(message.args || {}).catch((error) => {
+          document.getElementById("plot").textContent =
+            "CAD chart could not be rendered: " + String(error);
+          setFrameHeight(120);
+        });
+      }
+    });
+
+    streamlitMessage("streamlit:componentReady", {apiVersion: 1});
+    setFrameHeight(680);
+  </script>
+</body>
+</html>
