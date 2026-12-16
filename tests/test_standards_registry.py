@@ -2,6 +2,7 @@ import unittest
 
 from engineering_validation.standards_registry import (
     METHODS, get_standard, list_standards, resolve_design_basis, get_default_design_basis,
+    API_RP_2A_LRFD_DOCUMENT_CONTROL,
 )
 
 
@@ -37,6 +38,17 @@ class StandardsRegistryTests(unittest.TestCase):
         self.assertEqual(basis["edition"], "2nd Edition (2019)")
         self.assertFalse(basis["numerical_code_checks_enabled"])
         self.assertEqual(basis["engineering_status"], "REVIEW REQUIRED")
+
+    def test_api_lrfd_document_control_separates_metadata_from_licensed_clause_review(self):
+        control = API_RP_2A_LRFD_DOCUMENT_CONTROL
+        self.assertEqual(control["designation"], "API RP 2A-LRFD:2019(R2024)")
+        self.assertEqual(control["edition"], "2nd Edition, August 2019")
+        self.assertEqual(control["reaffirmed"], "July 2024")
+        self.assertEqual(control["bibliographic_status"], "PUBLIC_METADATA_VERIFIED")
+        self.assertEqual(control["licensed_full_text_status"], "NOT_PROVIDED_FOR_REVIEW")
+        self.assertEqual(control["clause_verification_status"], "NOT_STARTED")
+        self.assertFalse(control["numerical_code_checks_enabled"])
+        self.assertEqual(get_default_design_basis()["document_control"], control)
 
     def test_registered_api_editions_are_exact(self):
         self.assertEqual(resolve_design_basis("API RP 2A-LRFD", "LRFD",
