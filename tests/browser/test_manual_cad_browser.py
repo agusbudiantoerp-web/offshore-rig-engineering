@@ -68,22 +68,23 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
 
     def _plotly_component_frame(self, expected_mode):
         deadline = time.time() + 45
+        diagnostics = []
         while time.time() < deadline:
             for frame in self.page.frames:
                 if frame == self.page.main_frame:
                     continue
                 try:
+                    count = frame.locator(".js-plotly-plot").count()
                     state = frame.evaluate(
-                        "() => ({ready:window.__cadPlotReady === true, mode:window.__cadPlotMode || ''})"
+                        "() => ({ready:window.__cadPlotReady === true, mode:window.__cadPlotMode || '', body:document.body.innerText.slice(0,180)})"
                     )
-                    if (frame.locator(".js-plotly-plot").count()
-                            and state["ready"]
-                            and state["mode"] == expected_mode):
+                    diagnostics.append({"url": frame.url, "graphs": count, **state})
+                    if count and state["ready"] and state["mode"] == expected_mode:
                         return frame
                 except Exception:
                     continue
             time.sleep(0.25)
-        self.fail(f"CAD Plotly chart did not render the expected {expected_mode!r} trace state.")
+        self.fail(f"CAD Plotly chart did not render mode {expected_mode!r}. Diagnostics: {diagnostics[-5:]}")
 
     def _emit_plotly_click(self, curve_number, point_number, x, y, z, mode):
         frame = self._plotly_component_frame(mode)
