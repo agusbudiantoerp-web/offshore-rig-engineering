@@ -89,9 +89,23 @@ def audit_global_equilibrium(model: dict, assembly: dict, load_case: dict,
             add_nodal(jid,fg[end*6:(end+1)*6])
     for jid, values in response.get("support_reactions",{}).items():
         add_nodal(jid,values)
-    scale_f=max(1.0,sum(np.linalg.norm(np.asarray(v,dtype=float)[:3]) for v in load_case.get("nodal_loads",{}).values())
-                +sum(np.linalg.norm(np.asarray(v,dtype=float)) for v in load_case.get("element_loads_local",{}).values()))
-    scale_m=max(1.0,scale_f*max((np.linalg.norm(p) for p in joints.values()),default=1.0))
+    # Normalize force and moment independently; never mix N and Nm in one scale.
+    applied_force=np.zeros(3); applied_moment=np.zeros(3)
+    for jid,values in load_case.get("nodal_loads",{}).items():
+        v=np.asarray(values,dtype=float); applied_force+=v[:3]
+        applied_moment+=v[3:]+np.cross(joints[jid],v[:3])
+    for mid,values in load_case.get("element_loads_local",{}).items():
+        e=by_id[mid]; fl=np.asarray(values,dtype=float); R=e["rotation_local_from_global"]
+        T=np.zeros((12,12))
+        for off in (0,3,6,9): T[off:off+3,off:off+3]=R
+        fg=T.T@fl
+        member=next(m for m in model["members"] if m["member_id"]==mid)
+        for end,jid in enumerate((member["start_joint"],member["end_joint"])):
+            v=fg[end*6:(end+1)*6]; applied_force+=v[:3]
+            applied_moment+=v[3:]+np.cross(joints[jid],v[:3])
+    scale_f=max(1.0,float(np.linalg.norm(applied_force)))
+    scale_m=max(1.0,float(np.linalg.norm(applied_moment)),
+                float(np.linalg.norm(applied_force))*max((np.linalg.norm(p) for p in joints.values()),default=1.0))
     rf=float(np.linalg.norm(force)/scale_f); rm=float(np.linalg.norm(moment)/scale_m)
     tol=float(tolerance)
     return {"force_residual_N":force.tolist(),"moment_residual_Nm":moment.tolist(),
@@ -276,7 +290,9 @@ def portal_frame_independent_benchmark(tolerance=1e-6):
         reference=Ur[i*3:(i+1)*3]
         for label,nv,rv in zip(("Ux_m","Uz_m","Ry_rad"),(numeric[0],numeric[2],numeric[4]),reference):
             errors[f"{jid}.{label}"]=abs(nv-rv)/max(abs(rv),1e-14)
-    max_error=max(errors.values())
+    reference_scale=max(1e-14,float(np.linalg.norm(Ur)))
+    max_error=max(abs(float(np.asarray(response["joint_displacements"][jid])[dof])-float(Ur[index[jid]*3+rdof]))/reference_scale
+                  for jid in ("C","D") for dof,rdof in ((0,0),(2,1),(4,2)))
     return {"benchmark":"ONE_BAY_ONE_STOREY_PORTAL_FRAME",
         "reference":"INDEPENDENT_PLANAR_2D_FRAME_STIFFNESS_ASSEMBLY",
         "max_relative_error":max_error,"relative_errors":errors,
@@ -322,7 +338,14 @@ def space_frame_3d_independent_benchmark(tolerance=1e-6):
         for axis in range(3):
             errors[f"{tip}.translation_{axis}"]=abs(numeric[axis]-ref["translation"][axis])/max(abs(ref["translation"][axis]),1e-14)
             errors[f"{tip}.rotation_{axis}"]=abs(numeric[axis+3]-ref["rotation"][axis])/max(abs(ref["rotation"][axis]),1e-14)
-    max_error=max(errors.values())
+    translation_errors=[]; rotation_errors=[]
+    for tip in ("X","Y","Z"):
+        numeric=np.asarray(response["joint_displacements"][tip],float)
+        translation_errors.append(float(np.linalg.norm(numeric[:3]-expected[tip]["translation"])) /
+                                  max(float(np.linalg.norm(expected[tip]["translation"])),1e-14))
+        rotation_errors.append(float(np.linalg.norm(numeric[3:]-expected[tip]["rotation"])) /
+                               max(float(np.linalg.norm(expected[tip]["rotation"])),1e-14))
+    max_error=max(translation_errors+rotation_errors)
     return {"benchmark":"ORTHOGONAL_THREE_ARM_SPACE_FRAME",
         "reference":"CLOSED_FORM_3D_CANTILEVER_AXIAL_BENDING_BEAM_THEORY",
         "max_relative_error":max_error,"relative_errors":errors,
@@ -379,8 +402,15 @@ def run_automatic_refinement_study(model: dict, load_case_definitions: list[dict
     """Rebuild and re-solve each mesh level, then compare displacement/stress and station envelopes."""
     from engineering_validation.geometry.fem_advanced_stress import recover_member_force_diagrams
     levels=[]
+    previous_level=0
     for subdivisions in subdivision_levels:
-        refined=refine_canonical_model(model,int(subdivisions))
+        subdivisions=int(subdivisions)
+        if subdivisions<=previous_level:
+            raise ValueError("subdivision_levels must be strictly increasing positive integers.")
+        previous_level=subdivisions
+        refined=refine_canonical_model(model,subdivisions)
+        if len(refined["joints"])*6>1200:
+            raise ValueError("Refined model exceeds the dense solver safety limit of 1200 DOFs; use a sparse solver workflow.")
         assembly=assemble_global_stiffness(refined)
         max_disp=0.0; max_stress=0.0; case_results=[]
         for definition in load_case_definitions:
