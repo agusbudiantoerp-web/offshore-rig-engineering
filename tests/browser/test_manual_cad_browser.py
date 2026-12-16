@@ -49,6 +49,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         cls.browser = cls.playwright.chromium.launch(headless=True)
         cls.page = cls.browser.new_page(viewport={"width": 1600, "height": 1200})
         cls.page.goto(BASE, wait_until="domcontentloaded", timeout=90000)
+        cls.page.get_by_role("link", name="Open Main Structure Model Builder").click(timeout=90000)
         cls.page.get_by_text("3D CAD Workspace", exact=False).wait_for(timeout=90000)
 
     @classmethod
