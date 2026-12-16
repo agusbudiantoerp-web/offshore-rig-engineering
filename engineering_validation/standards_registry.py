@@ -127,6 +127,9 @@ def resolve_design_basis(code: str, method: str, edition: str = "", jurisdiction
     required_method = {"API RP 2A-LRFD": "LRFD", "API RP 2A-WSD": "WSD"}.get(code)
     if required_method and method != required_method:
         raise ValueError(f"{code} must be paired with the {required_method} design method.")
+    registered = API_RP_2A_EDITION_REGISTER.get(code)
+    if registered and edition.strip() and edition.strip() != registered["edition"]:
+        raise ValueError(f"{code} edition must match registered edition: {registered['edition']}.")
     return {
         "standard": standard,
         "method": method,
