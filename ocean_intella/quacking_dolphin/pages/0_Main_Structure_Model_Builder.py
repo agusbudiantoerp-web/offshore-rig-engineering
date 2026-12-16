@@ -209,7 +209,8 @@ if mode == "3D CAD manual drawing":
             signature = ("place",) + xyz
             if st.session_state.get("cad_last_event") != signature:
                 try:
-                    before_change = _cad_snapshot()\n                    new_joints, new_id = add_node(joints_now, *xyz)
+                    before_change = _cad_snapshot()
+                    new_joints, new_id = add_node(joints_now, *xyz)
                     st.session_state["main_structure_joints"] = pd.DataFrame(new_joints)
                     st.session_state["main_structure_model_source"] = "MANUAL 3D CAD"
                     st.session_state["cad_last_event"] = signature
