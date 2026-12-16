@@ -9,7 +9,7 @@
 ## 1. Executive status
 
 - **Overall platform:** PARTIAL IMPLEMENTATION — REVIEW REQUIRED.
-- **Latest CI baseline:** PASS, 4/4 jobs on commit `bffb4497825c2e03be9319bb1f2558f2d84d58e1`: unit tests, manual CAD browser interaction, OpenSCAD CAD reference, Streamlit startup smoke. [Run 49816931903](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49816931903).
+- **Latest CI baseline:** PASS, 4/4 jobs on commit `f9c5e4728b85edd0c126dade1114a24f9ed98ee2`: unit tests, manual CAD browser interaction, OpenSCAD CAD reference, Streamlit startup smoke. [Run 49918339759](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49918339759).
 - **Manual CAD browser scenario confirmed:** place two nodes, connect one element, publish to shared geometry register.
 - **Engineering code basis:** API RP 2A-LRFD Second Edition (August 2019), reaffirmed July 2024; LRFD selected.
 - **No merge to main is authorized by this register.**
@@ -229,15 +229,15 @@ Overall status remains **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**. No change
 ## 9. Campaign A3 — browser round-trip, fixed-jacket equivalence and stale-result control
 
 **Implementation commit set:** canonical signature/invalidation helper, CAD/FEM page guards, fixed-jacket and republish regressions, expanded Chromium browser scenario.  
-**Validation state:** PENDING CI; do not mark these scenarios PASS until the new workflow run completes.
+**Validation state:** PASS for the explicitly listed regression scenarios on commit `f9c5e4728b85edd0c126dade1114a24f9ed98ee2`; this does not close the broader CAD feature inventory.
 
 | Acceptance item | Test implementation | Required evidence | Status |
 |---|---|---|---|
-| Browser export → import → read-back | `tests/browser/test_manual_cad_browser.py` downloads canonical JSON, checks record type/IDs/counts, uploads the same file, imports it, reads back model identity/counts and republishes | Chromium run must complete the full sequence | PENDING |
-| Fixed Jacket 4-leg equivalence | `tests/test_cad_workspace.py` reconstructs template nodes/members through manual CAD operations and compares FEM node identity, element order and global stiffness | Unit test pass with numerical tolerance | PENDING |
-| Fixed Jacket 6-leg equivalence | Same test path for six-leg geometry | Unit test pass with numerical tolerance | PENDING |
-| FEM result invalidation | `invalidate_stale_fem_results` compares solved and current canonical signatures; CAD draft divergence and FEM page signature checks clear stale solved output | Unit test plus page integration CI; stale output not displayed or retained | PENDING |
-| Republish after geometry and assignment edit | Regression mutates a joint coordinate and member orientation assignment, republishes, and verifies the new canonical signature and values | Unit test pass; browser publish/import/republish path pass | PENDING |
+| Browser export → import → read-back | `tests/browser/test_manual_cad_browser.py` downloads canonical JSON, checks record type/IDs/counts, uploads the same file, imports it, reads back model identity/counts and republishes | Chromium run 49918339759 completed the full sequence successfully | PASS (scenario-scoped) |
+| Fixed Jacket 4-leg equivalence | `tests/test_cad_workspace.py` reconstructs template nodes/members through manual CAD operations and compares FEM node identity, element order and global stiffness | Unit tests passed in CI run 49918339759 | PASS (assembly equivalence only) |
+| Fixed Jacket 6-leg equivalence | Same test path for six-leg geometry | Unit tests passed in CI run 49918339759 | PASS (assembly equivalence only) |
+| FEM result invalidation | `invalidate_stale_fem_results` compares solved and current canonical signatures; CAD draft divergence and FEM page signature checks clear stale solved output and dependent combinations/member checks | Unit regression and full CI run 49918339759 passed; stale artifacts are asserted absent after model change | PASS (session-state regression + page integration) |
+| Republish after geometry and assignment edit | Regression mutates a joint coordinate and member orientation assignment, republishes, and verifies the new canonical signature and values | Unit regression and browser import/republish scenario passed in CI run 49918339759 | PASS (scenario-scoped) |
 
 **Known scope limits:** these comparisons verify geometry handoff and linear-elastic FEM assembly equivalence for identical input models. They do not validate jacket boundary conditions, hydrodynamic loading, pile-soil interaction, code resistance, joint capacity, fatigue, or design adequacy. Canonical import remains session-scoped, not durable project-database persistence.
 
@@ -247,3 +247,15 @@ Overall status remains **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**. No change
 **Latest browser import correction and regression run:** the failed browser trace showed the test was selecting the first generic file input and the import button consequently remained disabled. The test now targets the Streamlit `stFileUploader` container explicitly and supplies the exported bytes with an explicit `canonical-roundtrip.json` filename and `application/json` MIME type. Follow-up run: [49915838694](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49915838694) — pending at register update.
 
 **Stale-output hardening:** invalidation now clears solved FEM artifacts and dependent user/API combination/member-check outputs (`s5_combo`, `s5_api_combo`, `s5_api_member_check`) when the canonical fingerprint changes. Regression asserts each is removed. Unit tests and full CI must pass before this control is marked validated.
+
+
+**Campaign A3 CI closure — 2026-12-17**
+
+- Commit: `f9c5e4728b85edd0c126dade1114a24f9ed98ee2`
+- Workflow: [Engineering validation guardrails run 49918339759](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49918339759)
+- Result: **4/4 jobs PASS** — unit tests, Streamlit startup smoke, OpenSCAD CAD reference, and manual CAD browser.
+- The Chromium browser test completed manual node/element creation, publication, canonical JSON export, upload to the canonical uploader with explicit filename/MIME type, import validation, read-back of node/member identity/counts, and republish.
+- The unit suite passed the fixed-jacket 4-leg/6-leg manual-vs-template FEM assembly equivalence checks and stale-result invalidation checks. Invalidation removes solved FEM state, assembly, signature, ordinary combination, API RP 2A combination, and API member-check artifacts when the canonical model fingerprint changes.
+- A test diagnostic was added so future import regressions report whether import was explicitly blocked or neither success nor error was rendered, including page text and browser diagnostics.
+
+**Campaign A3 acceptance disposition:** all five listed scenarios are PASS within their stated test scope. A-05 remains PARTIAL because durable project persistence and full assignment-field browser round-trip are not established. A-03 and A-08 remain PARTIAL because broad editing/template-family coverage is incomplete. Overall platform status remains **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**. No merge to `main` was performed.
