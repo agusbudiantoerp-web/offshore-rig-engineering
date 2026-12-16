@@ -253,6 +253,53 @@ def prepare_v8a_notebook(
     return notebook
 
 
+
+def catenary_profile_reference(
+    inputs: SLayProjectInputs,
+    segments: int | None = None,
+) -> dict[str, Any]:
+    """Analytical initial catenary/profile mesh reference from the notebook equations.
+
+    This is a geometry-only regression reference. It does not execute or validate
+    the dynamic equations of motion.
+    """
+    issues = validate_slay_inputs(inputs)
+    if issues:
+        raise RoboticPipelayAdapterError("Catenary preflight failed: " + " ".join(issues))
+    n = int(segments if segments is not None else inputs.segments)
+    if n < 2:
+        raise RoboticPipelayAdapterError("Catenary reference requires at least two segments.")
+    try:
+        import numpy as np
+    except ImportError as exc:
+        raise RuntimeError("NumPy is required for catenary profile reference generation.") from exc
+
+    w = inputs.submerged_pipe_mass_per_length_kg_m * 9.81
+    horizontal_tension = inputs.initial_horizontal_tension_N
+    a = horizontal_tension / w
+    ltd = a * np.arccosh(1.0 + inputs.water_depth_m / a)
+    x = np.linspace(0.0, ltd, n + 1)
+    z = a * (np.cosh(x / a) - 1.0)
+    arc = a * np.sinh(x / a)
+    chord = np.sqrt(np.diff(x) ** 2 + np.diff(z) ** 2)
+    midpoint_x = 0.5 * (x[:-1] + x[1:])
+    exact_midpoint_z = a * (np.cosh(midpoint_x / a) - 1.0)
+    chord_midpoint_z = 0.5 * (z[:-1] + z[1:])
+    deviation = np.abs(exact_midpoint_z - chord_midpoint_z)
+    return {
+        "segments": n,
+        "horizontal_touchdown_distance_m": float(ltd),
+        "depth_at_vessel_m": float(z[-1]),
+        "suspended_arc_length_m": float(arc[-1]),
+        "minimum_chord_length_m": float(np.min(chord)),
+        "maximum_chord_length_m": float(np.max(chord)),
+        "maximum_midpoint_chord_deviation_m": float(np.max(deviation)),
+        "x_m": x.tolist(),
+        "z_m": z.tolist(),
+        "arc_length_coordinate_m": arc.tolist(),
+        "assessment_status": "GEOMETRY_REFERENCE_ONLY_REVIEW_REQUIRED",
+    }
+
 def prepare_v8b_notebook(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
     """Block v8b execution until stinger contact is assembled into the residual."""
     raise RoboticPipelayAdapterError(
