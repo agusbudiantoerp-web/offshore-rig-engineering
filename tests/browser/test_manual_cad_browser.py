@@ -298,7 +298,13 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         # Target the canonical-model uploader by its Streamlit container rather
         # than the first file input on the page (other widgets may add inputs).
         uploader = self.page.locator('div[data-testid="stFileUploader"] input[type="file"]').first
-        uploader.set_input_files(exported_path)
+        with open(exported_path, "rb") as stream:
+            exported_bytes = stream.read()
+        uploader.set_input_files({
+            "name": "canonical-roundtrip.json",
+            "mimeType": "application/json",
+            "buffer": exported_bytes,
+        })
         import_button = self.page.get_by_role("button", name="Validate and load imported model")
         expect(import_button).to_be_enabled(timeout=15000)
         import_button.click()
