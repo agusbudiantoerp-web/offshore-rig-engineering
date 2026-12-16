@@ -29,6 +29,10 @@ st.page_link("pages/3_Project_Setup.py", label="Open Project Setup", icon="📁"
 st.markdown("### 📐 Geometry Builder")
 st.write("Create joint coordinates and tubular/box member connectivity, validate geometry integrity, and export the register for controlled engineering review.")
 st.page_link("pages/4_Geometry_Builder.py", label="Open Geometry Builder", icon="📐", use_container_width=True)
+st.markdown("### 🌊 FEM Load Cases & Structural Response")
+st.write("Apply dead, live, wind, equivalent-static seismic and regular-wave Morison loads to the canonical FEM model; recover member actions, elastic axial/bending stress and user-defined linear combinations.")
+st.page_link("pages/8_FEM_Load_Cases_And_Structural_Response.py", label="Open FEM Load Cases & Structural Response", icon="🌊", use_container_width=True)
+
 st.markdown("### 🧮 FEM Structural Analysis Foundation")
 st.write("Assemble 3D frame element stiffness, global stiffness matrix, boundary conditions and linear static displacement solution using the canonical assigned model.")
 st.page_link("pages/7_FEM_Structural_Analysis_Foundation.py", label="Open FEM Structural Analysis Foundation", icon="🧮", use_container_width=True)
