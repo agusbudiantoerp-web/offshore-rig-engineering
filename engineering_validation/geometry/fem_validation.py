@@ -195,3 +195,226 @@ def dispatch_member_capacity(standard_code, member, profile, actions, **kwargs):
             "reason":"API RP 2A numerical member resistance provisions are not implemented and clause-verified.",
             "engineering_status":"REVIEW REQUIRED"}
     raise ValueError(f"No numerical member capacity implementation for {standard_code!r}.")
+
+
+def _benchmark_profile():
+    return {"profile_id":"BENCH_CHS","section_shape":"PIPE","outer_diameter_m":0.4,
+            "wall_thickness_m":0.02,"elastic_modulus_mpa":200000.0,
+            "fy_mpa":355.0,"density_kg_m3":7850.0}
+
+
+def _benchmark_model(joints, members):
+    profile=_benchmark_profile()
+    enriched=[]
+    for member in members:
+        row=dict(member)
+        row.setdefault("profile_id","BENCH_CHS")
+        row.setdefault("local_y_reference","GLOBAL_Z")
+        row.setdefault("material_properties",{"elastic_modulus_mpa":200000.0,"density_kg_m3":7850.0})
+        enriched.append(row)
+    return {"schema_version":"benchmark-1","joints":joints,"members":enriched,
+            "profile_catalog":[profile]}
+
+
+def portal_frame_independent_benchmark(tolerance=1e-6):
+    """One-bay portal frame compared with a separately assembled 2D frame stiffness reference.
+
+    Reference uses an independently coded 3x3/node planar frame formulation in the X-Z plane.
+    """
+    E=200e9; Lc=3.0; Lb=6.0; P=10000.0
+    joints=[
+        {"joint_id":"A","x_m":0.0,"y_m":0.0,"z_m":0.0},
+        {"joint_id":"B","x_m":Lb,"y_m":0.0,"z_m":0.0},
+        {"joint_id":"C","x_m":0.0,"y_m":0.0,"z_m":Lc},
+        {"joint_id":"D","x_m":Lb,"y_m":0.0,"z_m":Lc}]
+    members=[
+        {"member_id":"AC","start_joint":"A","end_joint":"C","local_y_reference":"GLOBAL_X"},
+        {"member_id":"BD","start_joint":"B","end_joint":"D","local_y_reference":"GLOBAL_X"},
+        {"member_id":"CD","start_joint":"C","end_joint":"D","local_y_reference":"GLOBAL_Z"}]
+    model=_benchmark_model(joints,members)
+    assembly=assemble_global_stiffness(model)
+    load={"case_id":"PORTAL_TOP_SHEAR","nodal_loads":{
+        "A":[0,0,0,0,0,0],"B":[0,0,0,0,0,0],
+        "C":[P/2,0,0,0,0,0],"D":[P/2,0,0,0,0,0]},
+        "element_loads_local":{}}
+    response=solve_load_case(assembly,load,{"A":[True]*6,"B":[True]*6})
+    # Independent planar reference: DOFs [Ux, Uz, Ry] per node.
+    index={j["joint_id"]:i for i,j in enumerate(joints)}
+    Kr=np.zeros((12,12))
+    profile=_benchmark_profile()
+    from engineering_validation.geometry.fem_frame import section_properties, local_axes
+    props=section_properties(profile); A=props["area_m2"]; Iz=props["Iz_m4"]
+    for m in members:
+        p0=np.array([next(j for j in joints if j["joint_id"]==m["start_joint"])[k] for k in ("x_m","z_m")],float)
+        p1=np.array([next(j for j in joints if j["joint_id"]==m["end_joint"])[k] for k in ("x_m","z_m")],float)
+        dx,dz=p1-p0; length=float(np.hypot(dx,dz)); cx=dx/length; sz=dz/length
+        R3=local_axes([p0[0],0,p0[1]],[p1[0],0,p1[1]],m["local_y_reference"])
+        # local transverse axis is in the X-Z plane; local z rotation is signed global Ry.
+        eyx,eyz=R3[1,0],R3[1,2]
+        rot_sign=R3[2,1]
+        T=np.array([[cx,sz,0], [eyx,eyz,0], [0,0,rot_sign]],float)
+        kl=np.zeros((6,6))
+        kl[np.ix_([0,3],[0,3])]=E*A/length*np.array([[1,-1],[-1,1]],float)
+        q=E*Iz/length**3
+        kl[np.ix_([1,2,4,5],[1,2,4,5])]=q*np.array([
+            [12,6*length,-12,6*length],
+            [6*length,4*length**2,-6*length,2*length**2],
+            [-12,-6*length,12,-6*length],
+            [6*length,2*length**2,-6*length,4*length**2]],float)
+        TT=np.zeros((6,6))
+        TT[:3,:3]=T; TT[3:,3:]=T
+        kg=TT.T@kl@TT
+        dofs=[index[m["start_joint"]]*3+i for i in range(3)]+[index[m["end_joint"]]*3+i for i in range(3)]
+        Kr[np.ix_(dofs,dofs)]+=kg
+    Fr=np.zeros(12); Fr[index["C"]*3]=P/2; Fr[index["D"]*3]=P/2
+    fixed=np.array([0,1,2,3,4,5],int); free=np.array([i for i in range(12) if i not in fixed],int)
+    Ur=np.zeros(12); Ur[free]=np.linalg.solve(Kr[np.ix_(free,free)],Fr[free])
+    errors={}
+    for jid in ("C","D"):
+        i=index[jid]
+        numeric=np.asarray(response["joint_displacements"][jid],float)
+        reference=Ur[i*3:(i+1)*3]
+        for label,nv,rv in zip(("Ux_m","Uz_m","Ry_rad"),(numeric[0],numeric[2],numeric[4]),reference):
+            errors[f"{jid}.{label}"]=abs(nv-rv)/max(abs(rv),1e-14)
+    max_error=max(errors.values())
+    return {"benchmark":"ONE_BAY_ONE_STOREY_PORTAL_FRAME",
+        "reference":"INDEPENDENT_PLANAR_2D_FRAME_STIFFNESS_ASSEMBLY",
+        "max_relative_error":max_error,"relative_errors":errors,
+        "tolerance":float(tolerance),"passed":max_error<=float(tolerance),
+        "engineering_status":"REVIEW REQUIRED",
+        "note":"Prismatic elastic members, rigid joints, fixed bases, first-order Euler-Bernoulli assumptions."}
+
+
+def space_frame_3d_independent_benchmark(tolerance=1e-6):
+    """Three orthogonal cantilever arms; each tip response compared to closed-form beam theory."""
+    E=200e9; L=2.5; P=5000.0
+    joints=[{"joint_id":"O","x_m":0.0,"y_m":0.0,"z_m":0.0},
+        {"joint_id":"X","x_m":L,"y_m":0.0,"z_m":0.0},
+        {"joint_id":"Y","x_m":0.0,"y_m":L,"z_m":0.0},
+        {"joint_id":"Z","x_m":0.0,"y_m":0.0,"z_m":L}]
+    members=[
+        {"member_id":"OX","start_joint":"O","end_joint":"X","local_y_reference":"GLOBAL_Z"},
+        {"member_id":"OY","start_joint":"O","end_joint":"Y","local_y_reference":"GLOBAL_Z"},
+        {"member_id":"OZ","start_joint":"O","end_joint":"Z","local_y_reference":"GLOBAL_X"}]
+    model=_benchmark_model(joints,members)
+    assembly=assemble_global_stiffness(model)
+    profile=_benchmark_profile()
+    props=assembly["element_data"][0]["section_properties"]
+    Iz=props["Iz_m4"]
+    loads={jid:[0.0]*6 for jid in ("O","X","Y","Z")}
+    expected={}
+    for member,tip in zip(members,("X","Y","Z")):
+        element=next(e for e in assembly["element_data"] if e["member_id"]==member["member_id"])
+        R=element["rotation_local_from_global"]
+        # Independent closed-form local-y cantilever tip displacement and rotation.
+        local_force=np.array([0.0,P,0.0])
+        loads[tip][:3]=(R.T@local_force).tolist()
+        local_u=P*L**3/(3*E*Iz)
+        local_r=P*L**2/(2*E*Iz)
+        expected[tip]={"translation":R.T@np.array([0.0,local_u,0.0]),
+                       "rotation":R.T@np.array([0.0,0.0,local_r])}
+    load={"case_id":"SPACE_FRAME_3D_TIP_LOADS","nodal_loads":loads,"element_loads_local":{}}
+    response=solve_load_case(assembly,load,{"O":[True]*6})
+    errors={}
+    for tip in ("X","Y","Z"):
+        numeric=np.asarray(response["joint_displacements"][tip],float)
+        ref=expected[tip]
+        for axis in range(3):
+            errors[f"{tip}.translation_{axis}"]=abs(numeric[axis]-ref["translation"][axis])/max(abs(ref["translation"][axis]),1e-14)
+            errors[f"{tip}.rotation_{axis}"]=abs(numeric[axis+3]-ref["rotation"][axis])/max(abs(ref["rotation"][axis]),1e-14)
+    max_error=max(errors.values())
+    return {"benchmark":"ORTHOGONAL_THREE_ARM_SPACE_FRAME",
+        "reference":"CLOSED_FORM_3D_CANTILEVER_AXIAL_BENDING_BEAM_THEORY",
+        "max_relative_error":max_error,"relative_errors":errors,
+        "tolerance":float(tolerance),"passed":max_error<=float(tolerance),
+        "engineering_status":"REVIEW REQUIRED",
+        "note":"Three orthogonal fixed-base arms, local-y tip loading, linear elastic prismatic Euler-Bernoulli beam theory."}
+
+
+def refine_canonical_model(model: dict, subdivisions: int) -> dict:
+    """Subdivide every canonical member into equal-length frame elements."""
+    n=int(subdivisions)
+    if n<1 or n>128:
+        raise ValueError("subdivisions must be between 1 and 128.")
+    joints=[dict(j) for j in model.get("joints",[])]
+    joint_map={str(j["joint_id"]):j for j in joints}
+    members=[]
+    for source in model.get("members",[]):
+        mid=str(source["member_id"])
+        a=str(source["start_joint"]); b=str(source["end_joint"])
+        if a not in joint_map or b not in joint_map:
+            raise ValueError(f"{mid}: source member references an unknown joint.")
+        p0=np.array([joint_map[a][k] for k in ("x_m","y_m","z_m")],float)
+        p1=np.array([joint_map[b][k] for k in ("x_m","y_m","z_m")],float)
+        if not np.all(np.isfinite(p0)) or not np.all(np.isfinite(p1)) or np.linalg.norm(p1-p0)<=1e-12:
+            raise ValueError(f"{mid}: invalid source geometry.")
+        previous=a
+        for i in range(1,n):
+            jid=f"{mid}__REFINE_{i:03d}"
+            if jid in joint_map:
+                raise ValueError(f"Generated joint ID collision: {jid}")
+            p=p0+(p1-p0)*(i/n)
+            node={"joint_id":jid,"x_m":float(p[0]),"y_m":float(p[1]),"z_m":float(p[2]),
+                  "generated_by_refinement":True,"parent_member_id":mid}
+            joints.append(node); joint_map[jid]=node
+            segment=dict(source); segment["member_id"]=f"{mid}__E{i:03d}"
+            segment["start_joint"]=previous; segment["end_joint"]=jid
+            segment["parent_member_id"]=mid
+            members.append(segment); previous=jid
+        segment=dict(source); segment["member_id"]=f"{mid}__E{n:03d}"
+        segment["start_joint"]=previous; segment["end_joint"]=b
+        segment["parent_member_id"]=mid
+        members.append(segment)
+    return {"schema_version":model.get("schema_version","unknown"),
+        "joints":joints,"members":members,
+        "profile_catalog":[dict(p) for p in model.get("profile_catalog",[])],
+        "refinement":{"subdivisions_per_original_member":n,"source_member_count":len(model.get("members",[])),
+                      "refined_member_count":len(members),"method":"EQUAL_LENGTH_SUBDIVISION"},
+        "engineering_status":"REVIEW REQUIRED"}
+
+
+def run_automatic_refinement_study(model: dict, load_case_definitions: list[dict],
+                                   restraints: dict, subdivision_levels=(1,2,4,8),
+                                   station_levels=(21,41,81), tolerance=0.02):
+    """Rebuild and re-solve each mesh level, then compare displacement/stress and station envelopes."""
+    from engineering_validation.geometry.fem_advanced_stress import recover_member_force_diagrams
+    levels=[]
+    for subdivisions in subdivision_levels:
+        refined=refine_canonical_model(model,int(subdivisions))
+        assembly=assemble_global_stiffness(refined)
+        max_disp=0.0; max_stress=0.0; case_results=[]
+        for definition in load_case_definitions:
+            load=build_load_case(refined,assembly,definition)
+            response=solve_load_case(assembly,load,restraints)
+            disp=max((float(np.linalg.norm(np.asarray(v[:3],float))) for v in response["joint_displacements"].values()),default=0.0)
+            max_disp=max(max_disp,disp)
+            station_result={}
+            for station_count in station_levels:
+                diagrams=recover_member_force_diagrams(refined,assembly,response,load,stations=int(station_count))
+                stress=max((max(x["max_von_mises_Pa"]) for x in diagrams),default=0.0)
+                station_result[str(station_count)]=stress
+                max_stress=max(max_stress,stress)
+            case_results.append({"case_id":load["case_id"],"max_displacement_m":disp,
+                                 "station_stress_max_Pa":station_result,
+                                 "free_equilibrium_residual_ratio":response["free_equilibrium_residual_ratio"]})
+        levels.append({"level":f"{len(levels)+1}: {int(subdivisions)} subdivisions/member",
+            "subdivisions_per_member":int(subdivisions),"element_count":len(refined["members"]),
+            "max_displacement_m":max_disp,"max_stress_pa":max_stress,
+            "load_cases":case_results})
+    mesh_comparison=convergence_audit(levels,quantity_keys=["max_displacement_m","max_stress_pa"],tolerance=tolerance)
+    # Station convergence at the finest mesh, using identical solved mesh results at each station count.
+    station_comparisons=[]
+    if levels:
+        finest=levels[-1]
+        for case in finest["load_cases"]:
+            for a,b in zip(station_levels[:-1],station_levels[1:]):
+                va=case["station_stress_max_Pa"][str(a)]; vb=case["station_stress_max_Pa"][str(b)]
+                station_comparisons.append({"case_id":case["case_id"],"from_stations":a,"to_stations":b,
+                    "relative_change":abs(vb-va)/max(abs(vb),1e-15),
+                    "passed":abs(vb-va)/max(abs(vb),1e-15)<=float(tolerance)})
+    return {"mesh_levels":levels,"mesh_convergence":mesh_comparison,
+        "station_convergence":{"comparisons":station_comparisons,
+            "converged":bool(station_comparisons) and all(x["passed"] for x in station_comparisons),
+            "tolerance":float(tolerance)},
+        "engineering_status":"REVIEW REQUIRED",
+        "note":"Every mesh level is rebuilt and re-solved. Station study uses the finest mesh solution and varies recovery station count."}
