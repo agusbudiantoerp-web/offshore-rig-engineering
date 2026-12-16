@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import copy
 from typing import Any
 
 
@@ -105,7 +106,7 @@ def delete_node_and_connected_elements(
     return remaining_joints, remaining_members, connected
 
 def build_canonical_handoff(joints: list[dict], members: list[dict],
-                            profiles: list[dict], model_source: str) -> dict:
+                            profiles: list[dict], model_source: str, model_metadata: dict | None = None) -> dict:
     """Validate and publish the exact CAD records consumed by the canonical FEM pages."""
     from .main_structure_model import to_legacy_geometry
     from .geometry_register import validate_geometry
