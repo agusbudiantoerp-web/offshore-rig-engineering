@@ -84,6 +84,14 @@ class ProjectPipelayGATests(unittest.TestCase):
         self.assertGreater(result["evaluation_count"], 0)
         self.assertEqual(result["assessment_status"], "REVIEW_REQUIRED")
         self.assertFalse(result["source_manifest"]["legacy_equations_modified"])
+        repeat = run_project_pipelay_ga(
+            project, bounds, config,
+            solver=lambda *args: (100.0, 0.4, 0.7),
+        )
+        self.assertEqual(
+            [x["best_value"] for x in result["search_parameters"]],
+            [x["best_value"] for x in repeat["search_parameters"]],
+        )
 
     def test_ga_rejects_invalid_search_bounds(self):
         project = PipelayGAProjectInputs(project_id="TEST-PIPLAY-002")
