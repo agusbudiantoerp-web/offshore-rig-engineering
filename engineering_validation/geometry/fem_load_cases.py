@@ -43,9 +43,10 @@ def _consistent_local_load(q_local: np.ndarray, length: float, breakpoints=()) -
     """Integrate varying local distributed force, splitting at known discontinuities."""
     L=float(length)
     fe=np.zeros(12)
-    # Higher-order Gauss-Legendre integration resolves nonlinear Morison drag,
-    # including steep near-surface variation on partially submerged members.
-    points, gauss_weights=np.polynomial.legendre.leggauss(192)
+    # Breakpoints isolate free-surface and seabed discontinuities. A 12-point
+    # Gauss-Legendre rule then resolves the smooth nonlinear Morison variation
+    # on each submerged interval without the cost of an excessive global rule.
+    points, gauss_weights=np.polynomial.legendre.leggauss(12)
     cuts=sorted({0.0,1.0,*[float(x) for x in breakpoints if 0.0<float(x)<1.0]})
     for left,right in zip(cuts[:-1],cuts[1:]):
         xis=left+(right-left)*0.5*(points+1.0)
