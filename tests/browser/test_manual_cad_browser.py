@@ -385,8 +385,10 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
 
         self.page.get_by_role("button", name="Assemble FEM and solve all load cases").click()
         self.page.get_by_text("Load cases solved.", exact=True).wait_for(timeout=30000)
-        self.page.get_by_text("SEISMIC_BROWSER_01", exact=False).wait_for(timeout=30000)
-        self.page.get_by_text("MANUAL_NODAL_BROWSER_01", exact=False).wait_for(timeout=30000)
+        # Load-case IDs are rendered in both the case summary and response table.
+        # Assert the visible entry without requiring a unique page-wide locator.
+        self.page.get_by_text("SEISMIC_BROWSER_01", exact=False).first.wait_for(timeout=30000)
+        self.page.get_by_text("MANUAL_NODAL_BROWSER_01", exact=False).first.wait_for(timeout=30000)
 
 
 if __name__ == "__main__":
