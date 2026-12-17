@@ -201,7 +201,9 @@ def build_load_case(model: dict, assembly: dict, case: dict) -> dict:
             refine_interval(left,mid,qa,qm,depth+1)
             refine_interval(mid,right,qm,qb,depth+1)
         for left,right in zip(base_points[:-1],base_points[1:]):
-            if right-left<=1e-15:
+            # The epsilon-width intervals encode the wet/dry jump itself;
+            # do not try to smooth a physical discontinuity with refinement.
+            if right-left<=2.1*eps:
                 continue
             refine_interval(left,right,q_local_at(left),q_local_at(right),0)
         sample_x=sorted(refined)
