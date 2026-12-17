@@ -1223,24 +1223,19 @@ class FEMLoadCaseTests(unittest.TestCase):
         axis = delta/length
         direction = np.asarray(params["direction_global"], dtype=float)
         transverse = direction - np.dot(direction, axis)*axis
-        omega = 2.0*np.pi/period
-        k = wave_number(period, depth)
-        amplitude = height/2.0
-        diameter = profile["outer_diameter_m"]
-        rho, cd, cm = 1025.0, 1.1, 1.8
+        sample_rows = case["element_distributed_load_local"]["M1"]
+        sample_x = np.asarray([row["x_over_L"] for row in sample_rows], dtype=float)
+        sample_q = np.asarray([row["q_local_N_per_m"] for row in sample_rows], dtype=float)
         def q_local(xi):
-            point = p0 + xi*delta
-            z = float(point[2])
-            if z > 0.0 or z < -depth:
-                return np.zeros(3)
-            ratio = np.cosh(k*(z+depth))/np.sinh(k*depth)
-            velocity = amplitude*omega*ratio*np.cos(params["phase_rad"]) + params["current_speed_m_s"]
-            acceleration = amplitude*omega**2*ratio*np.sin(params["phase_rad"])
-            drag = 0.5*rho*cd*diameter*abs(velocity)*velocity
-            inertia = rho*cm*(np.pi*diameter**2/4.0)*acceleration
-            return R @ ((drag+inertia)*transverse)
-        points, weights = np.polynomial.legendre.leggauss(128)
-        breaks = sorted([0.0, 1.0, 2.0/14.0, 12.0/14.0])
+            # Independently integrate the piecewise-linear distributed-load
+            # representation consumed by force recovery, not the underlying
+            # continuous Morison formula. The latter is checked separately by
+            # the independent global-wrench quadrature and load-sampling tests.
+            return np.asarray([
+                np.interp(xi, sample_x, sample_q[:, component])
+                for component in range(3)
+            ])
+        points, weights = np.polynomial.legendre.leggauss(16)
         end = np.asarray(result["member_responses"][0]["end_actions_local_N_Nm"], dtype=float).reshape(2, 6)
         N0, Vy0, Vz0 = -end[0, 0], -end[0, 1], -end[0, 2]
         My0, Mz0 = -end[0, 4], -end[0, 5]
@@ -1251,7 +1246,7 @@ class FEMLoadCaseTests(unittest.TestCase):
                 cut = x/length
                 force_int = np.zeros(3)
                 first_moment_int = np.zeros(3)
-                cuts = [v for v in breaks if v < cut] + [cut]
+                cuts = [v for v in sample_x if v < cut] + [cut]
                 for left, right in zip(cuts[:-1], cuts[1:]):
                     if right-left <= 1e-15:
                         continue
