@@ -154,6 +154,7 @@ if solved and ass is not None and st.session_state.get("s5_signature_solved")==s
             "max_von_mises_estimate_MPa":max((max(d["max_von_mises_Pa"])/1e6 for d in ds),default=0.),
             "free_equilibrium_residual":r["free_equilibrium_residual_ratio"]})
     st.subheader("3 · Structural response summary")
+    st.caption("Solved load cases: " + ", ".join(str(result["case_id"]) for result in results))
     st.dataframe(pd.DataFrame(summary),use_container_width=True)
     labels=[str(r["case_id"]) for r in results]
     selected=st.selectbox("Detailed response",labels)
