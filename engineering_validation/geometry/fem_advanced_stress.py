@@ -66,30 +66,27 @@ def recover_member_force_diagrams(model: dict, assembly: dict, response: dict,
         for i in range(1,len(x)):
             left=x[i-1]; right=x[i]
             cuts=np.concatenate(([left], sx[(sx*L>left+1e-12)&(sx*L<right-1e-12)]*L, [right]))
+            ncur=float(N[i-1]); vycur=float(Vy[i-1]); vzcur=float(Vz[i-1])
+            mzcur=float(Mz[i-1]); mycur=float(My[i-1])
             for xa,xb in zip(cuts[:-1],cuts[1:]):
                 h=xb-xa
                 qa=np.asarray([np.interp(xa/L,sx,sq[:,j]) for j in range(3)])
                 qb=np.asarray([np.interp(xb/L,sx,sq[:,j]) for j in range(3)])
                 qm=0.5*(qa+qb)
-                # q is linear on this sub-interval: trapezoidal force
-                # integration is exact, and midpoint shear is exact.
-                n_mid=N[i-1]-0.5*qa[0]*h-0.125*(qb[0]-qa[0])*h
-                vy_mid=Vy[i-1]-0.5*(qa[1]+qm[1])*h
-                vz_mid=Vz[i-1]-0.5*(qa[2]+qm[2])*h
-                n_end=N[i-1]-0.5*(qa[0]+qb[0])*h
-                vy_end=Vy[i-1]-0.5*(qa[1]+qb[1])*h
-                vz_end=Vz[i-1]-0.5*(qa[2]+qb[2])*h
-                # Simpson integrates the quadratic shear field exactly.
-                Mz[i-1] -= 0.0
-                Mz[i] = Mz[i-1] - (h/6.0)*(Vy[i-1]+4.0*vy_mid+vy_end)
-                My[i] = My[i-1] + (h/6.0)*(Vz[i-1]+4.0*vz_mid+vz_end)
-                N[i-1]=n_end
-                Vy[i-1]=vy_end
-                Vz[i-1]=vz_end
-            # Carry interval-end result into the next station without
-            # modifying the already recovered station at its left boundary.
-            if i < len(x)-1:
-                N[i]=N[i-1]; Vy[i]=Vy[i-1]; Vz[i]=Vz[i-1]
+                # q is linear on this sub-interval. Its integral to the
+                # midpoint and endpoint is exact; shear is therefore
+                # quadratic and Simpson integrates its moment exactly.
+                nmid=ncur-0.25*(qa[0]+qm[0])*h
+                vymid=vycur-0.25*(qa[1]+qm[1])*h
+                vzmid=vzcur-0.25*(qa[2]+qm[2])*h
+                ncur-=0.5*(qa[0]+qb[0])*h
+                vyend=vycur-0.5*(qa[1]+qb[1])*h
+                vzend=vzcur-0.5*(qa[2]+qb[2])*h
+                mzcur-=(h/6.0)*(vycur+4.0*vymid+vyend)
+                mycur+=(h/6.0)*(vzcur+4.0*vzmid+vzend)
+                vycur=vyend; vzcur=vzend
+            N[i]=ncur; Vy[i]=vycur; Vz[i]=vzcur
+            Mz[i]=mzcur; My[i]=mycur
         # Torsion and axial force are constant/linear for the present load types.
         T=np.full_like(x,-end[0,3])
         profile=profiles.get(str(m.get("profile_id")),m)
