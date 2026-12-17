@@ -1,4 +1,5 @@
 """Integration coverage for solid section previews on a complete tapered jacket."""
+import math
 import unittest
 
 from engineering_validation.geometry.main_structure_model import build_template
@@ -50,7 +51,7 @@ class TaperedJacketSectionDisplayTests(unittest.TestCase):
             )
             self._assert_closed(mesh)
             self.assertGreater(mesh["length_m"], 0.0)
-            self.assertTrue(all(map(lambda value: value == value, mesh["x"] + mesh["y"] + mesh["z"])))
+            self.assertTrue(all(math.isfinite(value) for value in mesh["x"] + mesh["y"] + mesh["z"]))
             self.assertEqual(mesh["section_shape"], member["section_shape"])
             rendered_shapes.add(mesh["section_shape"])
         self.assertEqual(rendered_shapes, {"PIPE", "BOX"})
