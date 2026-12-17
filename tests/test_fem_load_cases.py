@@ -458,6 +458,103 @@ class FEMLoadCaseTests(unittest.TestCase):
                 delta=1e-7,
             )
 
+    def test_spanwise_piecewise_load_satisfies_all_local_cut_differential_equations(self):
+        # Independent quadrature checks dN/dx=-qx, dVy/dx=-qy,
+        # dVz/dx=-qz, dMz/dx=-Vy and dMy/dx=Vz.
+        length = 10.0
+        knots = np.asarray([0.0, 1.7, 5.8, 7.6, 10.0])
+        q_knots = np.asarray([
+            [12.0, 0.0, 5.0],
+            [12.0, 60.0, 5.0],
+            [-8.0, 60.0, -15.0],
+            [-8.0, 0.0, -15.0],
+            [0.0, 0.0, 0.0],
+        ])
+        samples = [
+            {"x_over_L": float(x / length), "q_local_N_per_m": q.tolist()}
+            for x, q in zip(knots, q_knots)
+        ]
+        gx, gw = np.polynomial.legendre.leggauss(24)
+
+        def integrate_component(cut, component, moment_arm=False):
+            total = 0.0
+            for xa, xb in zip(knots[:-1], knots[1:]):
+                lo, hi = max(float(cut), float(xa)), float(xb)
+                if hi <= lo:
+                    continue
+                points = 0.5 * (hi - lo) * gx + 0.5 * (hi + lo)
+                q = np.interp(points, knots, q_knots[:, component])
+                if moment_arm:
+                    q = q * (points - cut)
+                total += 0.5 * (hi - lo) * float(np.dot(gw, q))
+            return total
+
+        # End actions establish the exact fixed-end resultants. The test
+        # isolates recovery from the FEM solver and checks all five fields.
+        resultant = [integrate_component(0.0, j) for j in range(3)]
+        first_moment = [integrate_component(0.0, j, True) for j in range(3)]
+        response = {
+            "member_responses": [{
+                "member_id": "M1",
+                "end_actions_local_N_Nm": [
+                    -resultant[0], -resultant[1], -resultant[2], 0.0,
+                    -first_moment[2], -first_moment[1],
+                    0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                ],
+            }],
+            "joint_displacements": {"A": [0.0]*6, "B": [0.0]*6},
+        }
+        load_case = {"element_distributed_load_local": {"M1": samples}}
+        diagram = recover_member_force_diagrams(
+            self.model, self.assembly, response, load_case, stations=43
+        )[0]
+        x = np.asarray(diagram["x_m"], dtype=float)
+        expected_n = np.asarray([integrate_component(v, 0) for v in x])
+        expected_vy = np.asarray([integrate_component(v, 1) for v in x])
+        expected_vz = np.asarray([integrate_component(v, 2) for v in x])
+        expected_mz = np.asarray([integrate_component(v, 1, True) for v in x])
+        expected_my = np.asarray([integrate_component(v, 2, True) for v in x])
+        np.testing.assert_allclose(diagram["N_N"], expected_n, rtol=1e-11, atol=1e-8)
+        np.testing.assert_allclose(diagram["Vy_N"], expected_vy, rtol=1e-11, atol=1e-8)
+        np.testing.assert_allclose(diagram["Vz_N"], expected_vz, rtol=1e-11, atol=1e-8)
+        np.testing.assert_allclose(diagram["Mz_Nm"], expected_mz, rtol=1e-11, atol=1e-7)
+        np.testing.assert_allclose(diagram["My_Nm"], expected_my, rtol=1e-11, atol=1e-7)
+
+        # Independently integrate shear over each cut interval to verify
+        # the moment change, rather than reusing the expected moment curve.
+        def integrate_shear_between(a, b, component):
+            points = 0.5 * (b - a) * gx + 0.5 * (b + a)
+            shear = np.asarray([integrate_component(v, component) for v in points])
+            return 0.5 * (b - a) * float(np.dot(gw, shear))
+
+        for i in range(len(x) - 1):
+            a, b = float(x[i]), float(x[i + 1])
+            self.assertAlmostEqual(
+                diagram["N_N"][i] - diagram["N_N"][i + 1],
+                integrate_component(a, 0) - integrate_component(b, 0),
+                delta=1e-7,
+            )
+            self.assertAlmostEqual(
+                diagram["Vy_N"][i] - diagram["Vy_N"][i + 1],
+                integrate_component(a, 1) - integrate_component(b, 1),
+                delta=1e-7,
+            )
+            self.assertAlmostEqual(
+                diagram["Vz_N"][i] - diagram["Vz_N"][i + 1],
+                integrate_component(a, 2) - integrate_component(b, 2),
+                delta=1e-7,
+            )
+            self.assertAlmostEqual(
+                diagram["Mz_Nm"][i] - diagram["Mz_Nm"][i + 1],
+                integrate_shear_between(a, b, 1),
+                delta=1e-6,
+            )
+            self.assertAlmostEqual(
+                diagram["My_Nm"][i + 1] - diagram["My_Nm"][i],
+                integrate_shear_between(a, b, 2),
+                delta=1e-6,
+            )
+
     def test_spanwise_morison_stress_and_displacement_scaling(self):
         case=build_load_case(self.model,self.assembly,{"case_id":"H2","type":"WAVE_MORISON",
             "water_depth_m":10,"wave_height_m":4,"wave_period_s":8,"still_water_level_m":0,
