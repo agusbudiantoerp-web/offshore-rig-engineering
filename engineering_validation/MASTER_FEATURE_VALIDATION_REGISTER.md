@@ -443,3 +443,48 @@ The independent Morison wrench comparison exposed a sign inconsistency in the lo
 5. Add tubular intersection/saddle and fabrication-detail validation separately; the current template only generates analytical member centerlines.
 
 **Disposition:** tapered four-leg template geometry and the named unit checks are PASS within the tested configuration. Browser verification of the new template selection and tapered-model CAD-to-FEM handoff remain **NOT YET VERIFIED**. This feature is not a jacket design approval or code compliance check. All engineering results remain **REVIEW REQUIRED**. No merge to `main` was performed.
+
+## 15. Campaign C2 — dimensioned PIPE / BOX solid-section display
+
+**Validation branch:** `audit/engineering-hardening`  
+**Implementation commits:** `24fe717e4fb159eb7432007a4300870df4144d00`, `9d451ab75d02458b53d9316d2eb492bd9a295e1d`, `c1dc59f06442fd33b296b7fb3d1ef2565380ee11`, `2adfe74525ecaf49ff374eba1db1838624928729`, `ab6f6e79acbea761a2a65a4d39b74d45a4de5ec6`, and browser-test correction `31cacafa89fc94798f5a25e87296333776f9a8a2`.  
+**CI evidence:** [Engineering validation guardrails run 50187589062](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50187589062) — **4/4 jobs PASS** (unit tests, OpenSCAD CAD reference, manual CAD browser, Streamlit startup smoke).
+
+### Scope and implementation
+
+- Structure Model Builder now offers two display modes: `Wireframe / Centerline` and `Section Solid · PIPE / BOX dimensions`.
+- Solid preview creates a dimensioned hollow PIPE or rectangular hollow-section surface mesh using each member's section dimensions, local orientation and section roll.
+- Existing centerline mode remains available. Invalid or unsupported section geometry falls back to centerline display with a warning rather than silently drawing an assumed section.
+- The display is a visualization of individual member surfaces. It is not a boolean-unioned jacket solid, fabricated tubular joint, weld, saddle, bevel, root gap, or fabrication-tolerance model.
+- It does not change the analytical centerline model or establish FEM mesh/connection stiffness, stress, strength or code capacity.
+
+### Evidence
+
+| Check | Evidence | Status |
+|---|---|---|
+| Section mesh construction | Unit tests cover PIPE and rectangular hollow sections, dimensions, finite coordinates, orientation and roll | PASS (implemented profiles and test cases) |
+| Full tapered jacket integration | 4-leg tapered jacket with 16 joints and 40 members; alternating PIPE/BOX assignments and roll angles; every generated member surface is checked for finite coordinates and closed triangulated topology | PASS (tested jacket configuration) |
+| Browser display selection and render | Chromium browser test selects solid display through the combobox keyboard interaction and waits for the Plotly rerender; asserts exactly 40 `mesh3d` traces | PASS (tested 40-member tapered jacket) |
+| Existing CAD publish / FEM handoff browser path | Same browser regression workflow completes CAD generation and publication flow | PASS (tested workflow; not a full engineering FEM validation) |
+| OpenSCAD independent reference | CI run 50187589062 completed the Manifold/OpenSCAD CSG reference comparison | PASS (reference geometry test scope; not validation of the jacket preview as a fabricated joint solid) |
+| Unit regression | CI run 50187589062 unit-tests job passed | PASS |
+| Streamlit startup | CI run 50187589062 startup smoke passed | PASS |
+| Full guardrail CI | CI run 50187589062, all four jobs successful | PASS |
+
+### Interpretation and limitations
+
+- A closed mesh for each member confirms the tested surface topology; it does not establish watertight union of intersecting members as one fabricated structure.
+- At brace-to-leg and brace-to-horizontal intersections, separate member meshes may overlap, penetrate or leave visually imperfect gaps. This preview does not solve tubular intersection trimming or connection geometry.
+- Mesh display dimensions are taken from the selected member section data. Engineering validity of those section dimensions, material properties, connection details and code applicability remains a separate validation task.
+- The browser test verifies the selected mode and trace count for the tested 40-member tapered model; it does not validate every profile family, every malformed assignment, every browser/frontend version, or large-model performance.
+- The successful CI run is software regression evidence only. It is not independent engineering certification, API RP 2A compliance, or proof of production deployment.
+
+### Next acceptance work
+
+1. Add a junction diagnostic for each shared node: list connected member IDs, endpoint coordinates, centerline offsets, profile dimensions and local orientations; report disconnected/near-coincident geometry separately from legitimate shared-node connectivity.
+2. Add intersection checks for leg–brace and leg–brace–horizontal cases, distinguishing surface overlap, clearance/gap, and centerline topology. Do not label a shared node as a fabricated joint.
+3. Implement actual trimmed tubular saddle/bevel/root-face geometry only as a separately scoped geometry feature, with independent CAD/CSG reference cases and explicit geometric tolerances.
+4. Add regression tests for mixed profile assignments, near-parallel members, acute/obtuse brace angles, small clearances and invalid section dimensions.
+5. Keep A-03 and B-05 PARTIAL until node/member edit/delete, merge/connect, joint geometry and broader browser workflows are validated.
+
+**Disposition:** dimensioned individual PIPE/BOX solid preview and the named 40-member browser/mesh regression are PASS within their explicit scope. A-03 and B-05 remain **PARTIAL**. The preview is not a fabrication-ready jacket solid or a design check. All engineering outputs remain **REVIEW REQUIRED**. No merge to `main` was performed.
