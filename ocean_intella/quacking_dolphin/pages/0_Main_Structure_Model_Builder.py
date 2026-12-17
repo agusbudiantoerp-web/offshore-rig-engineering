@@ -26,6 +26,7 @@ from engineering_validation.geometry.member_assignment import (
     MATERIALS, apply_member_assignments, default_profile_catalog, infer_local_y_reference, update_member_assignment,
     validate_member_assignments, validate_profile_catalog,
 )
+from engineering_validation.geometry.member_section_display import member_section_mesh
 
 
 if "main_structure_profiles" not in st.session_state:
@@ -639,16 +640,37 @@ if joints_df is not None and members_df is not None:
     else:
         st.warning("Resolve geometry and assignment issues before publishing the model.")
 
+    display_mode = st.selectbox(
+        "Display mode",
+        ["Wireframe / Centerline", "Section Solid · PIPE / BOX dimensions"],
+        index=0, key="main_structure_display_mode",
+        help="Section Solid draws a hollow visual section from each member assigned profile, local axis and roll angle."
+    )
     node_map = {str(r["joint_id"]): r for r in legacy_joints}
     fig = go.Figure()
+    display_errors = []
     for member in legacy_members:
         a, b = node_map.get(str(member.get("start_joint"))), node_map.get(str(member.get("end_joint")))
         if a is None or b is None:
             continue
-        fig.add_trace(go.Scatter3d(x=[a["x_m"], b["x_m"]], y=[a["y_m"], b["y_m"]],
-            z=[a["z_m"], b["z_m"]], mode="lines", line={"width": 5},
-            name=str(member.get("member_type", "MEMBER")), showlegend=False,
-            hovertemplate=f'{member["member_id"]} · {member.get("profile_id", "UNASSIGNED")}<extra></extra>'))
+        hover = f'{member["member_id"]} · {member.get("profile_id", "UNASSIGNED")}'
+        if display_mode == "Section Solid · PIPE / BOX dimensions":
+            try:
+                mesh = member_section_mesh(member, [a["x_m"], a["y_m"], a["z_m"]], [b["x_m"], b["y_m"], b["z_m"]])
+                fig.add_trace(go.Mesh3d(x=mesh["x"], y=mesh["y"], z=mesh["z"],
+                    i=mesh["i"], j=mesh["j"], k=mesh["k"],
+                    color="#1687b8" if mesh["section_shape"] == "PIPE" else "#d58a38",
+                    opacity=0.92, flatshading=True, name=hover, showlegend=False,
+                    hovertemplate=hover + "<extra></extra>"))
+            except (TypeError, ValueError, KeyError) as exc:
+                display_errors.append(f'{member.get("member_id")}: {exc}')
+                fig.add_trace(go.Scatter3d(x=[a["x_m"], b["x_m"]], y=[a["y_m"], b["y_m"]],
+                    z=[a["z_m"], b["z_m"]], mode="lines", line={"width": 5},
+                    name=hover, showlegend=False, hovertemplate=hover + "<extra></extra>"))
+        else:
+            fig.add_trace(go.Scatter3d(x=[a["x_m"], b["x_m"]], y=[a["y_m"], b["y_m"]],
+                z=[a["z_m"], b["z_m"]], mode="lines", line={"width": 5},
+                name=hover, showlegend=False, hovertemplate=hover + "<extra></extra>"))
     if legacy_joints:
         fig.add_trace(go.Scatter3d(x=[r["x_m"] for r in legacy_joints],
             y=[r["y_m"] for r in legacy_joints], z=[r["z_m"] for r in legacy_joints],
@@ -657,8 +679,10 @@ if joints_df is not None and members_df is not None:
     fig.update_layout(height=650, scene={"xaxis_title":"X (m)", "yaxis_title":"Y (m)",
         "zaxis_title":"Z (m)", "aspectmode":"data"}, margin={"l":0,"r":0,"t":10,"b":0})
     st.plotly_chart(fig, use_container_width=True)
+    if display_errors:
+        st.warning("Some members could not be rendered as solids; centerline fallback was used: " + " | ".join(display_errors))
     st.caption(f'Model source: {st.session_state.get("main_structure_model_source", "USER MODEL")}')
-    st.warning("3D view is a member centerline preview, not a finite-element stress contour. No stiffness, stress, buckling, fatigue or code resistance is calculated here.")
+    st.warning("Section Solid is a nominal hollow-section geometry preview using assigned dimensions. It does not model welds, bevels, tubular intersections, fabrication tolerances or FEM stress; engineering status remains REVIEW REQUIRED.")
 
     if st.button("Publish assigned model to shared geometry register", type="primary",
                  disabled=not (geometry_valid and assignment_valid)):
