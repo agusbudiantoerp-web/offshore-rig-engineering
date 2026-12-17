@@ -119,6 +119,14 @@ def build_load_case(model: dict, assembly: dict, case: dict) -> dict:
             raise ValueError("Wave inputs require rho>0, depth>0, H>=0, period>0, Cd/Cm>=0.")
         omega=2*math.pi/T; k=wave_number(T,depth)
         amp=H/2
+        raw_sample_count=case.get("recovery_sample_count",321)
+        if (isinstance(raw_sample_count,(bool,np.bool_))
+                or not isinstance(raw_sample_count,(int,np.integer))
+                or not 81<=int(raw_sample_count)<=4097):
+            raise ValueError("recovery_sample_count must be an integer between 81 and 4097.")
+        sample_count=int(raw_sample_count)
+    else:
+        sample_count=81
     for m in members:
         mid=str(m["member_id"]); a=str(m["start_joint"]); b=str(m["end_joint"])
         element=next(e for e in assembly["element_data"] if e["member_id"]==mid)
@@ -172,7 +180,6 @@ def build_load_case(model: dict, assembly: dict, case: dict) -> dict:
         # breakpoint so linear interpolation does not smear a finite load jump.
         # Morison samples are denser because the smooth Airy/Morison load varies
         # nonlinearly between the exact wet/dry transition knots.
-        sample_count=321 if kind=="WAVE_MORISON" else 81
         sample_points=list(np.linspace(0.0,1.0,sample_count))
         eps=1e-9
         for crossing in integration_breakpoints:
