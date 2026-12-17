@@ -958,6 +958,25 @@ class FEMLoadCaseTests(unittest.TestCase):
             "current_speed_m_s": current, "phase_rad": phase,
             "direction_global": [1.0, 0.0, 0.0],
         })
+        # Isolate Morison sampling from consistent-load integration: the
+        # midpoint is submerged and the 0.9L sample is above still water.
+        samples = case["distributed_loads_local"]["M1"]
+        wet_sample = min(samples, key=lambda item: abs(item["x_over_L"] - 0.5))
+        dry_sample = min(samples, key=lambda item: abs(item["x_over_L"] - 0.9))
+        z_mid = -10.0 + 0.5 * length
+        ratio_mid = np.cosh(k * (z_mid + depth)) / np.sinh(k * depth)
+        velocity_mid = amplitude * omega * ratio_mid * np.cos(phase) + current
+        acceleration_mid = amplitude * omega**2 * ratio_mid * np.sin(phase)
+        force_mid = (
+            0.5 * rho * cd * diameter * abs(velocity_mid) * velocity_mid
+            + rho * cm * (np.pi * diameter**2 / 4.0) * acceleration_mid
+        )
+        np.testing.assert_allclose(
+            wet_sample["q_local_N_per_m"], R @ np.asarray([force_mid, 0.0, 0.0]),
+            rtol=3e-12, atol=2e-10,
+        )
+        np.testing.assert_allclose(dry_sample["q_local_N_per_m"], np.zeros(3), atol=1e-12)
+
         actual = np.asarray(case["element_loads_local"]["M1"], dtype=float)
         np.testing.assert_allclose(actual, expected, rtol=3e-7, atol=2e-5)
         self.assertEqual(case["engineering_status"], "REVIEW REQUIRED")
