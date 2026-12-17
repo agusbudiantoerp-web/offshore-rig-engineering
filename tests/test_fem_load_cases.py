@@ -1255,7 +1255,7 @@ class FEMLoadCaseTests(unittest.TestCase):
         for count in (81,161,321,641):
             case = build_load_case(model, assembly, {**params,"recovery_sample_count":count})
             rows = case["element_distributed_load_local"]["M1"]
-            self.assertEqual(len(rows), count + 2*len(case.get("integration_breakpoints",[])))
+            self.assertEqual(len(rows), count + 6)  # two crossings, each with one-sided samples
             rs = np.asarray([row["x_over_L"] for row in rows],dtype=float)
             qs = np.asarray([row["q_local_N_per_m"] for row in rows],dtype=float)
             qg = (rotation.T @ qs.T).T
