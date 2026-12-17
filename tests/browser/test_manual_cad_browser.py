@@ -273,6 +273,15 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self.page.get_by_text("CAD state: 2 nodes · 1 elements", exact=True).wait_for(timeout=30000)
         self.page.get_by_text("Selected connection nodes: Click the first node, then the second node.", exact=True).wait_for(timeout=30000)
 
+        # Confirm the CAD page exposes topology diagnostics for the manually
+        # created model. This two-node/one-member case has no shared junction.
+        diagnostics = self.page.get_by_role("button", name="Member junction topology diagnostics")
+        diagnostics.click()
+        self.page.get_by_text("Shared joints", exact=True).wait_for(timeout=15000)
+        self.page.get_by_text("Near-coincident pairs", exact=True).wait_for(timeout=15000)
+        self.page.get_by_text("Isolated joints", exact=True).wait_for(timeout=15000)
+        self.page.get_by_text("Topology diagnostics only.", exact=False).wait_for(timeout=15000)
+
         publish = self.page.get_by_role("button", name="Publish assigned model to shared geometry register")
         publish.wait_for(timeout=30000)
         # Streamlit may briefly disable controls while the preceding rerun settles.
