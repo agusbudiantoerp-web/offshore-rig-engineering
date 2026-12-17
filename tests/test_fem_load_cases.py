@@ -960,7 +960,7 @@ class FEMLoadCaseTests(unittest.TestCase):
         })
         # Isolate Morison sampling from consistent-load integration: the
         # midpoint is submerged and the 0.9L sample is above still water.
-        samples = case["distributed_loads_local"]["M1"]
+        samples = case["element_distributed_load_local"]["M1"]
         wet_sample = min(samples, key=lambda item: abs(item["x_over_L"] - 0.5))
         dry_sample = min(samples, key=lambda item: abs(item["x_over_L"] - 0.9))
         z_mid = -10.0 + 0.5 * length
