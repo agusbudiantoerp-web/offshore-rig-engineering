@@ -167,7 +167,15 @@ def build_load_case(model: dict, assembly: dict, case: dict) -> dict:
                         integration_breakpoints.append(crossing)
         fe=_consistent_local_load(lambda r:R@q_global(r),L,integration_breakpoints)
         element_local[mid]=fe
-        sample_x=np.linspace(0.0,1.0,81)
+        # Preserve wet/dry discontinuities in the sampled load field used by
+        # spanwise force recovery. Include one-sided samples around each
+        # breakpoint so linear interpolation does not smear a finite load
+        # jump across an entire 1/80 member interval.
+        sample_points=list(np.linspace(0.0,1.0,81))
+        eps=1e-9
+        for crossing in integration_breakpoints:
+            sample_points.extend((max(0.0,crossing-eps),crossing,min(1.0,crossing+eps)))
+        sample_x=sorted(set(sample_points))
         distributed_local[mid]=[{"x_over_L":float(r),"q_local_N_per_m":(R@q_global(float(r))).tolist()} for r in sample_x]
     if kind=="SEISMIC":
         accel=_finite(case.get("ground_acceleration_m_s2",0),"ground_acceleration_m_s2")
