@@ -407,3 +407,39 @@ The independent Morison wrench comparison exposed a sign inconsistency in the lo
 
 **Disposition:** the named sampled-load cut-section and local-Z profile regressions are PASS within their defined scope. B-06 and B-08 remain **PARTIAL**. All engineering results remain **REVIEW REQUIRED**. No API compliance, independent engineering certification or production deployment claim is made. No merge to `main` was performed.
 
+
+## 14. Campaign C1 — four-leg tapered jacket template
+
+**Validation branch:** `audit/engineering-hardening`  
+**Implementation and test commit:** [`5a3242e533c64e894a3020f376b54af51bc1a741`](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/commit/5a3242e533c64e894a3020f376b54af51bc1a741)  
+**CI evidence:** [Engineering validation guardrails run 50165686340](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50165686340) — **4/4 jobs PASS**.
+
+### Scope and implementation
+
+- Added a selectable `Fixed jacket (4-leg, tapered)` option to Structure Model Builder → Template structure; existing 4-leg, 6-leg, portal-frame and pipe-rack options are retained.
+- Added separate top-level leg spacing inputs in X and Y. Bottom spacing continues to use the existing Bay spacing X/Y inputs.
+- The top and bottom footprints are centered relative to the same jacket center; leg coordinates transition linearly with elevation between the bottom and top dimensions.
+- The template produces the same canonical joint/member records as other templates; it does not create a separate FEM model format.
+- This is a geometric centerline taper. It does not generate tubular saddle/bevel solids, connection detailing, or fabrication geometry.
+
+### Evidence
+
+| Check | Evidence | Status |
+|---|---|---|
+| Distinct top and bottom footprint | Unit test uses bottom 12 m × 10 m and top 8 m × 6 m; verifies all four dimensions and intermediate linear coordinates | PASS |
+| Geometry integrity | Same test validates generated joints/members and unique member IDs | PASS (tested 3-bay four-leg configuration) |
+| Invalid top dimensions | Unit test rejects zero, negative and non-finite top dimensions | PASS |
+| Unit regression | CI run 50165686340: 536 tests, 1 skipped | PASS |
+| Manual CAD browser regression | CI run 50165686340: `test_place_two_nodes_connect_element_and_publish` passed | PASS (existing manual CAD workflow; not a direct browser test of the new template selector) |
+| OpenSCAD reference | CI run 50165686340: independent tubular-joint Boolean reference test passed | PASS (existing reference path; not validation of tapered jacket fabrication solids) |
+| Streamlit startup | CI run 50165686340: startup smoke passed | PASS |
+
+### Limitations and next acceptance work
+
+1. Add a browser test that selects the tapered template, edits top X/Y dimensions, generates the model, and verifies displayed coordinates and leg connectivity.
+2. Add CAD-to-FEM publish/readback regression specifically for a tapered generated jacket, including all joint coordinates, member endpoints, profiles and materials.
+3. Add geometric checks for leg crossing, zero/near-zero member length, brace connectivity and practical taper limits for each bay.
+4. Review the brace layout for alternate diagonal patterns and actual jacket design intent; the current diagonal connectivity is inherited from the existing four-leg template.
+5. Add tubular intersection/saddle and fabrication-detail validation separately; the current template only generates analytical member centerlines.
+
+**Disposition:** tapered four-leg template geometry and the named unit checks are PASS within the tested configuration. Browser verification of the new template selection and tapered-model CAD-to-FEM handoff remain **NOT YET VERIFIED**. This feature is not a jacket design approval or code compliance check. All engineering results remain **REVIEW REQUIRED**. No merge to `main` was performed.
