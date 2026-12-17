@@ -350,7 +350,11 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         expect(self.page.get_by_role("checkbox")).to_have_count(12, timeout=15000)
         for name in restraint_names:
             checkbox = self.page.get_by_role("checkbox", name=name)
-            checkbox.check()
+            # Streamlit's React-Aria checkbox wraps the input with a label and
+            # horizontal layout overlay. Focus + Space uses the accessible
+            # keyboard interaction without a pointer hit-test on that overlay.
+            checkbox.focus()
+            checkbox.press("Space")
             expect(checkbox).to_be_checked()
         for dof in ("UX", "UY", "UZ", "RX", "RY", "RZ"):
             expect(self.page.get_by_role("checkbox", name=f"N_MAN_002 · {dof}")).not_to_be_checked()
