@@ -355,6 +355,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         kind.click()
         kind.fill("SEISMIC")
         kind.press("Enter")
+        self.page.get_by_label("Load case ID").fill("SEISMIC_BROWSER_01")
         self.page.get_by_label("Ground acceleration m/s²").fill("2")
         self.page.get_by_label("Seismic X").fill("1")
         self.page.get_by_label("Seismic Y").fill("0")
@@ -363,7 +364,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self.page.get_by_text("Load case added.", exact=True).wait_for(timeout=30000)
         self.page.get_by_role("button", name="Assemble FEM and solve all load cases").click()
         self.page.get_by_text("Load cases solved.", exact=True).wait_for(timeout=30000)
-        self.page.get_by_text("SEISMIC_01", exact=False).wait_for(timeout=30000)
+        self.page.get_by_text("SEISMIC_BROWSER_01", exact=False).wait_for(timeout=30000)
 
 
 if __name__ == "__main__":
