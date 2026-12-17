@@ -341,15 +341,19 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self.page.get_by_text("1 · Support restraints", exact=True).wait_for(timeout=30000)
         self.page.get_by_text("2 · Load case definition", exact=True).wait_for(timeout=30000)
 
-        # The first row is the fixed base joint. Toggle UX..RZ in the editor;
-        # the second joint remains free. Grid cells are keyboard-operable.
-        grid = self.page.get_by_role("grid").first
-        cells = grid.get_by_role("gridcell")
-        expect(cells).to_have_count(14, timeout=15000)
-        for cell_index in range(1, 7):
-            cell = cells.nth(cell_index)
-            cell.click()
-            self.page.keyboard.press("Space")
+        # The first row is the fixed base joint. Select all six explicitly
+        # labelled translational/rotational restraint controls; leave the top
+        # joint completely free and verify the accessible checkbox state.
+        restraint_names = [
+            f"N_MAN_001 · {dof}" for dof in ("UX", "UY", "UZ", "RX", "RY", "RZ")
+        ]
+        expect(self.page.get_by_role("checkbox")).to_have_count(12, timeout=15000)
+        for name in restraint_names:
+            checkbox = self.page.get_by_role("checkbox", name=name)
+            checkbox.check()
+            expect(checkbox).to_be_checked()
+        for dof in ("UX", "UY", "UZ", "RX", "RY", "RZ"):
+            expect(self.page.get_by_role("checkbox", name=f"N_MAN_002 · {dof}")).not_to_be_checked()
 
         # Add an equivalent-static seismic case; this creates lumped nodal
         # forces at both member ends before the FEM solve.
