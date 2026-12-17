@@ -309,7 +309,7 @@ def member_stress_envelope(model: dict, assembly: dict, response: dict) -> list[
                     "governing_signed_stress_pa":max_signed,"stress_MPa":max_abs/1e6,
                     "stress_method":"END_SECTION_ELASTIC_AXIAL_PLUS_BIAXIAL_BENDING_EXTREME_FIBERS",
                     "engineering_status":"REVIEW REQUIRED"})
-    return out        return fe
+     return out
 
 
 def _member_profile_map(model):
