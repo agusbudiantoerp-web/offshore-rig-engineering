@@ -281,6 +281,41 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertAlmostEqual(d["Mz_Nm"][-1],0.0,places=4)
         self.assertEqual(len(d["max_von_mises_Pa"]),21)
 
+    def test_spanwise_internal_shear_and_bending_match_closed_form_cantilever(self):
+        # A prismatic cantilever under constant transverse load has exact
+        # V(x)=q(L-x) and M(x)=q(L-x)^2/2 when measured from the fixed end.
+        q = 100.0
+        length = 10.0
+        case = build_load_case(self.model, self.assembly, {
+            "case_id": "SPANWISE_CANTILEVER",
+            "type": "LIVE",
+            "member_load_global_N_per_m": [q, 0.0, 0.0],
+        })
+        result = solve_load_case(self.assembly, case, self.restraints)
+        diagram = recover_member_force_diagrams(
+            self.model, self.assembly, result, case, stations=41
+        )[0]
+        x = np.asarray(diagram["x_m"], dtype=float)
+        expected_shear = q * (length - x)
+        expected_moment = q * (length - x) ** 2 / 2.0
+
+        self.assertEqual(len(x), 41)
+        np.testing.assert_allclose(
+            diagram["Vy_N"], expected_shear, rtol=1e-10, atol=1e-7
+        )
+        np.testing.assert_allclose(
+            diagram["Mz_Nm"], expected_moment, rtol=1e-10, atol=1e-6
+        )
+        np.testing.assert_allclose(diagram["N_N"], np.zeros_like(x), atol=1e-8)
+        np.testing.assert_allclose(diagram["Vz_N"], np.zeros_like(x), atol=1e-8)
+        np.testing.assert_allclose(diagram["T_Nm"], np.zeros_like(x), atol=1e-8)
+        np.testing.assert_allclose(diagram["My_Nm"], np.zeros_like(x), atol=1e-8)
+        self.assertAlmostEqual(float(diagram["Vy_N"][0]), q * length, places=7)
+        self.assertAlmostEqual(float(diagram["Mz_Nm"][0]), q * length**2 / 2.0, places=6)
+        self.assertAlmostEqual(float(diagram["Vy_N"][-1]), 0.0, places=7)
+        self.assertAlmostEqual(float(diagram["Mz_Nm"][-1]), 0.0, places=7)
+        self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
+
     def test_spanwise_morison_stress_and_displacement_scaling(self):
         case=build_load_case(self.model,self.assembly,{"case_id":"H2","type":"WAVE_MORISON",
             "water_depth_m":10,"wave_height_m":4,"wave_period_s":8,"still_water_level_m":0,
