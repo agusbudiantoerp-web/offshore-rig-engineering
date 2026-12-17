@@ -1139,6 +1139,22 @@ class FEMLoadCaseTests(unittest.TestCase):
                     "direction_global": [0.0, 1.0, 0.0],
                 }
                 case = build_load_case(model, assembly, params)
+                # Recovery samples must resolve each wet/dry jump with
+                # one-sided points rather than interpolating across a long span.
+                sample_rows = case["element_distributed_load_local"]["M1"]
+                sample_x = np.asarray([row["x_over_L"] for row in sample_rows])
+                for level in (-depth, 0.0):
+                    crossing = (level - p0[2]) / delta[2]
+                    for expected_x in (crossing - 1e-9, crossing, crossing + 1e-9):
+                        self.assertTrue(np.any(np.isclose(sample_x, expected_x, rtol=0.0, atol=2e-15)))
+                    left_row = sample_rows[int(np.argmin(np.abs(sample_x - (crossing - 1e-9))))]
+                    right_row = sample_rows[int(np.argmin(np.abs(sample_x - (crossing + 1e-9))))]
+                    if level == -depth:
+                        self.assertEqual(np.linalg.norm(left_row["q_local_N_per_m"]), 0.0)
+                        self.assertGreater(np.linalg.norm(right_row["q_local_N_per_m"]), 0.0)
+                    else:
+                        self.assertGreater(np.linalg.norm(left_row["q_local_N_per_m"]), 0.0)
+                        self.assertEqual(np.linalg.norm(right_row["q_local_N_per_m"]), 0.0)
                 element = assembly["element_data"][0]
                 R = np.asarray(element["rotation_local_from_global"], dtype=float)
                 length = float(element["length_m"])
