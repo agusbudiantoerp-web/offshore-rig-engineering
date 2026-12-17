@@ -498,7 +498,7 @@ class FEMLoadCaseTests(unittest.TestCase):
                 "member_id": "M1",
                 "end_actions_local_N_Nm": [
                     -resultant[0], -resultant[1], -resultant[2], 0.0,
-                    -first_moment[2], -first_moment[1],
+                    first_moment[2], -first_moment[1],
                     0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
                 ],
             }],
@@ -513,7 +513,7 @@ class FEMLoadCaseTests(unittest.TestCase):
         expected_vy = np.asarray([integrate_component(v, 1) for v in x])
         expected_vz = np.asarray([integrate_component(v, 2) for v in x])
         expected_mz = np.asarray([integrate_component(v, 1, True) for v in x])
-        expected_my = np.asarray([integrate_component(v, 2, True) for v in x])
+        expected_my = -np.asarray([integrate_component(v, 2, True) for v in x])
         np.testing.assert_allclose(diagram["N_N"], expected_n, rtol=1e-11, atol=1e-8)
         np.testing.assert_allclose(diagram["Vy_N"], expected_vy, rtol=1e-11, atol=1e-8)
         np.testing.assert_allclose(diagram["Vz_N"], expected_vz, rtol=1e-11, atol=1e-8)
