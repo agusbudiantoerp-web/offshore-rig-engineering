@@ -424,7 +424,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         plot = self.page.locator(".js-plotly-plot").first
         plot.wait_for(timeout=30000)
         mesh_count = plot.evaluate(
-            "(element) => (element.data || []).filter(trace => trace.type === 'mesh3d').length"
+            "(element) => (element._fullData || element.data || []).filter(trace => trace.type === 'mesh3d').length"
         )
         self.assertEqual(mesh_count, 40, "Section Solid must render one mesh for every tapered-jacket member.")
 
