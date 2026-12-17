@@ -423,6 +423,17 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         expect(display).to_have_value("Section Solid · PIPE / BOX dimensions")
         plot = self.page.locator(".js-plotly-plot").first
         plot.wait_for(timeout=30000)
+        # Wait for the Streamlit rerun and Plotly's asynchronous calc step;
+        # reading _fullData immediately after the widget value changes can
+        # observe the previous wireframe render.
+        self.page.wait_for_function(
+            """() => {
+                const graph = document.querySelector('.js-plotly-plot');
+                const traces = graph && (graph._fullData || graph.data || []);
+                return traces.filter(trace => trace.type === 'mesh3d').length === 40;
+            }""",
+            timeout=30000,
+        )
         mesh_count = plot.evaluate(
             "(element) => (element._fullData || element.data || []).filter(trace => trace.type === 'mesh3d').length"
         )
