@@ -172,6 +172,19 @@ def build_load_case(model: dict, assembly: dict, case: dict) -> dict:
     elif kind=="DEAD":
         # Consistent member self-weight loads generated above.
         pass
+    # Explicit user-entered joint actions are additive to generated load
+    # effects (e.g. equivalent-static seismic forces). Each joint action uses
+    # [FX, FY, FZ, MX, MY, MZ] in global axes and SI units.
+    manual_nodal=case.get("manual_nodal_loads",{})
+    if not isinstance(manual_nodal,dict):
+        raise ValueError("manual_nodal_loads must be a joint-to-six-component mapping.")
+    for jid,values in manual_nodal.items():
+        if str(jid) not in node_index:
+            raise ValueError(f"Manual nodal load references unknown joint {jid}.")
+        vector=np.asarray(values,dtype=float)
+        if vector.shape!=(6,) or not np.all(np.isfinite(vector)):
+            raise ValueError(f"{jid}: manual nodal action must have six finite components.")
+        nodal[str(jid)]+=vector
     return {"case_id":str(case.get("case_id",kind)),"type":kind,
             "nodal_loads":{k:v.tolist() for k,v in nodal.items()},
             "element_loads_local":{k:v.tolist() for k,v in element_local.items()},
