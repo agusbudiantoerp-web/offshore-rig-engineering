@@ -376,8 +376,8 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         # Add a second load case using the new six-component manual nodal
         # action interface. Apply a global X force at the free upper joint.
         self.page.get_by_label("Load case ID").fill("MANUAL_NODAL_BROWSER_01")
-        self.page.get_by_role(
-            "button", name="Manual nodal actions · FX/FY/FZ (N), MX/MY/MZ (N·m)"
+        self.page.get_by_text(
+            "Manual nodal actions · FX/FY/FZ (N), MX/MY/MZ (N·m)", exact=True
         ).click()
         self.page.get_by_label("N_MAN_002 FX (N)").fill("12500")
         self.page.get_by_role("button", name="Add / replace load case").click()
