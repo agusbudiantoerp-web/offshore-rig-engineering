@@ -284,4 +284,19 @@ Overall status remains **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**. No change
 
 **Limitations retained:** wave model is linear regular Airy wave theory with Morison loading and simplified member projected diameter; it does not establish applicability for breaking waves, irregular seas, marine growth, shielding, diffraction, slamming, current profiles, hydrodynamic coefficients, or full offshore environmental load derivation. DEAD and SEISMIC models likewise use explicit simplified assumptions; added mass, equipment/marine growth mass, modal/dynamic seismic analysis, and project-specific mass participation are not established by these tests.
 
-Campaign B remains open. B-06 and B-08 remain PARTIAL; B-07 remains NOT STARTED until boundary-condition and nodal-load UI workflows receive their own acceptance tests. Overall status remains **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**.
+**Campaign B continuation — 2026-12-17**
+
+- Seismic benchmark reference correction: [run 49940454192](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49940454192) completed all four jobs successfully. The independent first-moment check is now taken about restrained support A, with the correct 5 m lever arm.
+- Wind projection benchmarks: [run 49940503591](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49940503591) completed all four jobs successfully. Tests cover oblique wind projection normal to the member axis and zero transverse load for wind parallel to the member axis.
+- Browser workflow extension: `tests/browser/test_manual_cad_browser.py` now continues from a manually created/published CAD model into the FEM page, applies six base restraints, creates an equivalent-static seismic case, and requests a solve. Runs [49941270827](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49941270827) and [49941303164](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49941303164) were still in progress at the latest check; browser acceptance is not yet PASS.
+- Nodal point-load equilibrium: `tests/test_fem_load_cases.py` adds a cantilever regression comparing the support reaction, independently calculated global force/moment balance, and transformed recovered member-end action. Commit `c47445f9ad9a482675e651838873db964a0b13e0`; [run 49941392723](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/49941392723) was queued/in progress at the latest check.
+- Manual nodal-load entry is not exposed in the current FEM UI. The browser scenario validates seismic-generated nodal loads, not a general-purpose six-component nodal-load editor.
+
+| Additional benchmark / workflow | Evidence | Status |
+|---|---|---|
+| Seismic independent first-moment reference correction | CI run 49940454192, 4/4 jobs | PASS (test scope) |
+| Wind oblique and parallel member-axis projection | CI run 49940503591, 4/4 jobs | PASS (test scope) |
+| FEM restraints + equivalent-static seismic browser workflow | Runs 49941270827 and 49941303164 | REVIEW REQUIRED — browser jobs pending |
+| Nodal point-load reaction/member-end-action/global equilibrium | Commit c47445f9; CI run 49941392723 | REVIEW REQUIRED — CI pending |
+
+Campaign B remains open. B-06 and B-08 remain PARTIAL; B-07 remains NOT STARTED until the boundary-condition and nodal-load workflows meet their acceptance criteria. Overall status remains **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**.
