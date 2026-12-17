@@ -30,6 +30,37 @@ class MainStructureModelTests(unittest.TestCase):
         self.assertEqual(len(joints), 16)
         self.assertEqual(members[0]["section_shape"], "PIPE")
 
+    def test_tapered_four_leg_jacket_uses_distinct_top_and_bottom_footprints(self):
+        joints, members = build_template(
+            "Fixed jacket (4-leg, tapered)", bay_x_m=12.0, bay_y_m=10.0,
+            top_bay_x_m=8.0, top_bay_y_m=6.0, height_m=24.0,
+            bays_z=3, profile=self.pipe,
+        )
+        result = validate_geometry(joints, members)
+        self.assertTrue(result["valid"], result["issues"])
+        self.assertEqual(len(joints), 16)
+        by_id = {row["joint_id"]: row for row in joints}
+        bottom_x = by_id["N_0_0_1"]["x_m"] - by_id["N_0_0_0"]["x_m"]
+        top_x = by_id["N_3_0_1"]["x_m"] - by_id["N_3_0_0"]["x_m"]
+        bottom_y = by_id["N_0_1_0"]["y_m"] - by_id["N_0_0_0"]["y_m"]
+        top_y = by_id["N_3_1_0"]["y_m"] - by_id["N_3_0_0"]["y_m"]
+        self.assertAlmostEqual(bottom_x, 12.0)
+        self.assertAlmostEqual(top_x, 8.0)
+        self.assertAlmostEqual(bottom_y, 10.0)
+        self.assertAlmostEqual(top_y, 6.0)
+        self.assertAlmostEqual(by_id["N_1_0_0"]["x_m"], 2.0 / 3.0)
+        self.assertAlmostEqual(by_id["N_2_0_0"]["y_m"], 4.0 / 3.0)
+        self.assertEqual(len(members), len({row["member_id"] for row in members}))
+
+    def test_tapered_jacket_rejects_nonpositive_top_dimensions(self):
+        for top_x, top_y in ((0.0, 8.0), (8.0, -1.0), (float("nan"), 8.0)):
+            with self.subTest(top_x=top_x, top_y=top_y):
+                with self.assertRaises(ValueError):
+                    build_template(
+                        "Fixed jacket (4-leg, tapered)", top_bay_x_m=top_x,
+                        top_bay_y_m=top_y, profile=self.pipe,
+                    )
+
     def test_six_leg_template(self):
         joints, members = build_template("Fixed jacket (6-leg)", profile=self.pipe)
         self.assertTrue(validate_geometry(joints, members)["valid"])
