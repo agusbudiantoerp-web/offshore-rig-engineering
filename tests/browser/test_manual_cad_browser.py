@@ -379,7 +379,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self.page.get_by_text(
             "Manual nodal actions · FX/FY/FZ (N), MX/MY/MZ (N·m)", exact=True
         ).click()
-        self.page.get_by_label("N_MAN_002 FX (N)").first.fill("12500")
+        self.page.get_by_role("spinbutton", name="N_MAN_002 FX (N)").fill("12500")
         self.page.get_by_role("button", name="Add / replace load case").click()
         self.page.get_by_text("Load case added.", exact=True).wait_for(timeout=30000)
 
