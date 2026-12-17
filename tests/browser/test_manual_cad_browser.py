@@ -336,8 +336,10 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         # Continue in the same Streamlit session to exercise FEM restraints and
         # equivalent-static seismic nodal-load generation through the browser.
         self.page.get_by_role("link", name="Load Cases & Response").click(timeout=30000)
-        self.page.get_by_text("Support restraints", exact=True).wait_for(timeout=30000)
-        self.page.get_by_text("Load case definition", exact=True).wait_for(timeout=30000)
+        # The page renders numbered subheaders, not bare section labels.
+        # Assert the visible heading text as authored by the FEM page.
+        self.page.get_by_text("1 · Support restraints", exact=True).wait_for(timeout=30000)
+        self.page.get_by_text("2 · Load case definition", exact=True).wait_for(timeout=30000)
 
         # The first row is the fixed base joint. Toggle UX..RZ in the editor;
         # the second joint remains free. Grid cells are keyboard-operable.
