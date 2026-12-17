@@ -604,7 +604,7 @@ class FEMLoadCaseTests(unittest.TestCase):
                 1 - 3*xi**2 + 2*xi**3,
                 -length*(xi - 2*xi**2 + xi**3),
                 3*xi**2 - 2*xi**3,
-                length*(-xi**2 + xi**3),
+                length*(xi**2 - xi**3),
             ]
             expected += shape.T @ q_local * (weight * length)
 
@@ -955,7 +955,7 @@ class FEMLoadCaseTests(unittest.TestCase):
                 1 - 3*xi**2 + 2*xi**3,
                 -length*(xi - 2*xi**2 + xi**3),
                 3*xi**2 - 2*xi**3,
-                length*(-xi**2 + xi**3),
+                length*(xi**2 - xi**3),
             ]
             expected += shape.T @ q_local * (weight * length)
 
@@ -1063,7 +1063,7 @@ class FEMLoadCaseTests(unittest.TestCase):
                 model = {**self.model, "joints": [
                     {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": z},
                     {"joint_id": "B", "x_m": 10.0, "y_m": 0.0, "z_m": z},
-                ]}
+                ], "members": [{**self.model["members"][0], "local_y_reference": "GLOBAL_Z"}]}
                 assembly = assemble_global_stiffness(model)
                 case = build_load_case(model, assembly, {
                     "case_id": f"WAVE_HORIZONTAL_{z}", "type": "WAVE_MORISON",
@@ -1092,7 +1092,7 @@ class FEMLoadCaseTests(unittest.TestCase):
                 model = {**self.model, "joints": [
                     {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": z},
                     {"joint_id": "B", "x_m": 10.0, "y_m": 0.0, "z_m": z},
-                ]}
+                ], "members": [{**self.model["members"][0], "local_y_reference": "GLOBAL_Z"}]}
                 assembly = assemble_global_stiffness(model)
                 case = build_load_case(model, assembly, {
                     "case_id": f"WAVE_DRY_LIMIT_{z}", "type": "WAVE_MORISON",
