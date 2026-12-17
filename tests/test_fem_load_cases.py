@@ -1191,6 +1191,100 @@ class FEMLoadCaseTests(unittest.TestCase):
                 self.assertEqual(case["engineering_status"], "REVIEW REQUIRED")
 
 
+    def test_morison_recovery_sample_density_converges_against_continuous_global_wrench(self):
+        depth, height, period = 10.0, 2.4, 8.5
+        p0 = np.array([0.0, 0.0, -depth-2.0])
+        delta = np.array([6.0, 0.0, depth+4.0])
+        p1 = p0 + delta
+        profile = {**self.profile, "outer_diameter_m": 0.4}
+        model = {**self.model, "joints": [
+            {"joint_id": "A", "x_m": float(p0[0]), "y_m": float(p0[1]), "z_m": float(p0[2])},
+            {"joint_id": "B", "x_m": float(p1[0]), "y_m": float(p1[1]), "z_m": float(p1[2])},
+        ], "profile_catalog": [profile]}
+        assembly = assemble_global_stiffness(model)
+        rho, cd, cm, current, phase = 1025.0, 1.1, 1.8, 0.55, 0.37
+        params = {
+            "case_id": "MORISON_SAMPLE_CONVERGENCE", "type": "WAVE_MORISON",
+            "water_density_kg_m3": rho, "Cd": cd, "Cm": cm,
+            "water_depth_m": depth, "wave_height_m": height,
+            "wave_period_s": period, "still_water_level_m": 0.0,
+            "current_speed_m_s": current, "phase_rad": phase,
+            "direction_global": [0.0, 1.0, 0.0],
+        }
+        element = assembly["element_data"][0]
+        rotation = np.asarray(element["rotation_local_from_global"], dtype=float)
+        length = float(element["length_m"])
+        axis = delta/length
+        direction = np.asarray(params["direction_global"], dtype=float)
+        direction /= np.linalg.norm(direction)
+        transverse = direction - np.dot(direction, axis)*axis
+        omega = 2.0*np.pi/period
+        k = wave_number(period, depth)
+        diameter = profile["outer_diameter_m"]
+        amp = height/2.0
+
+        def q_global(r):
+            point = p0 + float(r)*delta
+            relative = float(point[2])
+            if relative > 0.0 or relative < -depth:
+                return np.zeros(3)
+            zrel = relative + depth
+            ratio = np.cosh(min(k*zrel,350.0))/np.sinh(min(k*depth,350.0))
+            velocity = amp*omega*ratio*np.cos(phase)+current
+            acceleration = amp*omega**2*ratio*np.sin(phase)
+            drag = 0.5*rho*cd*diameter*abs(velocity)*velocity
+            inertia = rho*cm*(np.pi*diameter**2/4.0)*acceleration
+            return (drag+inertia)*transverse
+
+        # High-order reference, split exactly at the wet/dry crossings.
+        seabed_crossing = 2.0/(depth+4.0)
+        swl_crossing = (depth+2.0)/(depth+4.0)
+        gauss_x, gauss_w = np.polynomial.legendre.leggauss(128)
+        ref_force = np.zeros(3)
+        ref_moment = np.zeros(3)
+        for left,right in ((seabed_crossing,swl_crossing),):
+            rs = 0.5*(right-left)*gauss_x + 0.5*(right+left)
+            ws = 0.5*(right-left)*gauss_w
+            for r,w in zip(rs,ws):
+                q = q_global(float(r))
+                position = p0 + float(r)*delta
+                ref_force += q*(w*length)
+                ref_moment += np.cross(position,q)*(w*length)
+        reference = np.concatenate((ref_force,ref_moment/length))
+        errors = {}
+        for count in (81,161,321,641):
+            case = build_load_case(model, assembly, {**params,"recovery_sample_count":count})
+            rows = case["element_distributed_load_local"]["M1"]
+            self.assertEqual(len(rows), count + 2*len(case.get("integration_breakpoints",[])))
+            rs = np.asarray([row["x_over_L"] for row in rows],dtype=float)
+            qs = np.asarray([row["q_local_N_per_m"] for row in rows],dtype=float)
+            qg = (rotation.T @ qs.T).T
+            force = np.zeros(3)
+            moment = np.zeros(3)
+            for i in range(len(rs)-1):
+                dr=rs[i+1]-rs[i]
+                qa,qb=qg[i],qg[i+1]
+                ra,rb=rs[i],rs[i+1]
+                force += 0.5*(qa+qb)*(dr*length)
+                pa,pb=p0+ra*delta,p0+rb*delta
+                moment += 0.5*(np.cross(pa,qa)+np.cross(pb,qb))*(dr*length)
+            estimate=np.concatenate((force,moment/length))
+            errors[count]=float(np.linalg.norm(estimate-reference)/max(1.0,np.linalg.norm(reference)))
+            self.assertEqual(case["engineering_status"],"REVIEW REQUIRED")
+        self.assertLess(errors[641],errors[81])
+        self.assertLess(errors[321],errors[81])
+        self.assertEqual(sorted(errors),[81,161,321,641])
+
+    def test_morison_recovery_sample_count_rejects_invalid_values(self):
+        for value in (True, 80, 4098, 161.0, "321"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError,"recovery_sample_count"):
+                    build_load_case(self.model,self.assembly,{
+                        "case_id":"BAD_RECOVERY_SAMPLES","type":"WAVE_MORISON",
+                        "water_depth_m":10.0,"wave_height_m":2.0,"wave_period_s":8.0,
+                        "recovery_sample_count":value,
+                    })
+
     def test_morison_inclined_member_cut_section_equilibrium_at_seabed_and_swl(self):
         # Exercise stations aligned with and deliberately offset from both
         # wet/dry crossings. References integrate the sampled piecewise-linear
