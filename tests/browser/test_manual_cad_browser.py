@@ -412,6 +412,17 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self.page.get_by_role("button", name="Generate template model").click()
 
         self.page.get_by_text("Geometry and member assignment input checks passed. This is not design acceptance.", exact=True).wait_for(timeout=30000)
+        # Exercise the actual solid-display selector on the generated tapered jacket.
+        display = self.page.get_by_role("combobox", name="Display mode")
+        display.click()
+        self.page.get_by_text("Section Solid · PIPE / BOX dimensions", exact=True).click()
+        plot = self.page.locator(".js-plotly-plot").first
+        plot.wait_for(timeout=30000)
+        mesh_count = plot.evaluate(
+            "(element) => (element.data || []).filter(trace => trace.type === 'mesh3d').length"
+        )
+        self.assertEqual(mesh_count, 40, "Section Solid must render one mesh for every tapered-jacket member.")
+
         publish = self.page.get_by_role("button", name="Publish assigned model to shared geometry register")
         expect(publish).to_be_enabled(timeout=30000)
         publish.click()
