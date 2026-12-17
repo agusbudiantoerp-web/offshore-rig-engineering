@@ -300,3 +300,37 @@ Overall status remains **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**. No change
 | Nodal point-load reaction/member-end-action/global equilibrium | Commit c47445f9; CI run 49941392723 | REVIEW REQUIRED — CI pending |
 
 Campaign B remains open. B-06 and B-08 remain PARTIAL; B-07 remains NOT STARTED until the boundary-condition and nodal-load workflows meet their acceptance criteria. Overall status remains **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**.
+
+
+## 11. Campaign B2 — spanwise member actions and Morison partial-submergence regression
+
+**Validation branch:** `audit/engineering-hardening`  
+**Latest verified implementation commit:** `57adf736b39b70b6d2a839129af884f8ae87bd21`  
+**CI evidence:** [Engineering validation guardrails run 50051079346](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50051079346) — **4/4 jobs PASS** (unit tests, OpenSCAD CAD reference, manual CAD browser, Streamlit startup smoke).
+
+### Defect and correction
+
+A duplicate set of top-level functions in `engineering_validation/geometry/fem_load_cases.py` shadowed the newer load-generation implementation. The duplicate block was removed in commit `c3faf3bf3ca95894873633c5a72a3e707b7aeb54`. An AST regression test was added in `3e32f8a12d79368e361ff362f35d5386eee1b2c3` to reject duplicate top-level function definitions in that module. CI run [50048592944](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50048592944) and guardrail run [50048697702](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50048697702) both completed successfully.
+
+### Evidence and scope
+
+| Benchmark / control | Evidence | Status |
+|---|---|---|
+| Piecewise ramp/plateau/ramp-down distributed-load recovery | Independent cut shear/moment integration with knots not aligned to recovery stations; CI run 49963566801 | PASS (defined load profile and test scope) |
+| Differential consistency of spanwise internal actions | Independent finite-difference checks for axial force, both shears and both bending moments; CI run 49964301811 | PASS (defined sign convention and test scope) |
+| Combined regular Airy wave + steady current, fully submerged member | Independent vector quadrature comparison of Morison drag/inertia and consistent element actions; CI run 49986643590 | PASS (tested fully submerged configuration) |
+| Combined regular Airy wave + steady current, partially submerged vertical member | Production distributed-load samples and consistent actions compared with independent high-order quadrature; shadowed implementation removed; CI run 50048592944 | PASS (tested vertical member crossing SWL, specified water depth and test wave/current inputs) |
+| Quadrature reduction after explicit breakpoint splitting | Reduced Gauss-Legendre integration from 192 to 12 points per smooth interval; full CI run 50051079346 | PASS (regression suite and tested partial-submergence benchmark) |
+| Duplicate top-level FEM load-function guard | AST test in CI run 50048697702 | PASS (target module only) |
+
+The quadrature rule is applied after splitting integration intervals at known free-surface and seabed breakpoints. This is intended to resolve the discontinuity by interval partitioning and integrate the smooth portions with a lower-order rule. The CI result supports the tested case; it does not establish a universal error bound for all member orientations, wave periods/heights, current profiles, diameters, water depths or wet/dry transition arrangements.
+
+### Limitations and next acceptance work
+
+- Current evidence covers regular linear Airy wave kinematics with the implemented Morison drag/inertia model and the explicit test configurations. It does not validate irregular waves, breaking waves, diffraction, slamming, marine growth, shielding, complex current profiles or project-specific hydrodynamic coefficients.
+- Extend independent partial-submergence benchmarks to inclined and horizontal members, both SWL and seabed crossings, members fully above water and fully below seabed, and multiple wet/dry intervals where supported.
+- Add parameter sweeps for wave period, wave height, current speed, diameter, depth and member orientation; establish tolerances against independent quadrature convergence rather than relying on a single passing configuration.
+- Verify cut-section equilibrium and recovered spanwise actions for partially submerged members, including station locations immediately on either side of each wet/dry breakpoint.
+- Record performance comparisons on representative multi-member models before claiming a material application-level speedup.
+
+**Disposition:** B-06 and B-08 remain **PARTIAL**. The named regression scenarios are PASS within their explicit test scope. The platform remains **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**; no API compliance, independent engineering certification or production deployment claim is made. No merge to `main` was performed.
