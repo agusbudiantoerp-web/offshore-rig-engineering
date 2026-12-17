@@ -995,5 +995,94 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertEqual(case["engineering_status"], "REVIEW REQUIRED")
 
 
+    def test_morison_inclined_member_crossing_seabed_and_swl_matches_independent_global_wrench(self):
+        # An inclined member crosses both the seabed and SWL. Validate the
+        # complete equivalent-load wrench against independent high-order
+        # integration in global coordinates, not just a vertical resultant.
+        model = {**self.model, "joints": [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": -12.0},
+            {"joint_id": "B", "x_m": 6.0, "y_m": 0.0, "z_m": 2.0},
+        ]}
+        assembly = assemble_global_stiffness(model)
+        params = {
+            "case_id": "WAVE_INCLINED_CROSSING_BOTH",
+            "type": "WAVE_MORISON", "water_density_kg_m3": 1025.0,
+            "Cd": 1.1, "Cm": 1.8, "water_depth_m": 10.0,
+            "wave_height_m": 2.2, "wave_period_s": 8.2,
+            "still_water_level_m": 0.0, "current_speed_m_s": 0.55,
+            "phase_rad": 0.32, "direction_global": [0.0, 1.0, 0.0],
+        }
+        case = build_load_case(model, assembly, params)
+        fe = np.asarray(case["element_loads_local"]["M1"], dtype=float)
+        element = assembly["element_data"][0]
+        R = np.asarray(element["rotation_local_from_global"], dtype=float)
+        p0 = np.array([0.0, 0.0, -12.0])
+        delta = np.array([6.0, 0.0, 14.0])
+        length = float(element["length_m"])
+        rho, cd, cm = params["water_density_kg_m3"], params["Cd"], params["Cm"]
+        depth, H, period = params["water_depth_m"], params["wave_height_m"], params["wave_period_s"]
+        omega = 2.0*np.pi/period
+        k = wave_number(period, depth)
+        amp = H/2.0
+        axis = delta/length
+        direction = np.asarray(params["direction_global"], dtype=float)
+        transverse = direction - np.dot(direction, axis)*axis
+        # Wet interval: z in [-10, 0], parameterized along the inclined member.
+        left, right = 2.0/14.0, 12.0/14.0
+        points, weights = np.polynomial.legendre.leggauss(192)
+        xis = left + (right-left)*0.5*(points+1.0)
+        dxis = (right-left)*0.5*weights
+        expected_force = np.zeros(3)
+        expected_moment = np.zeros(3)
+        for xi, weight in zip(xis, dxis):
+            point = p0 + xi*delta
+            zrel = point[2] + depth
+            ratio = np.cosh(k*zrel)/np.sinh(k*depth)
+            velocity = amp*omega*ratio*np.cos(params["phase_rad"]) + params["current_speed_m_s"]
+            acceleration = amp*omega**2*ratio*np.sin(params["phase_rad"])
+            drag = 0.5*rho*cd*self.profile["outer_diameter_m"]*abs(velocity)*velocity
+            inertia = rho*cm*(np.pi*self.profile["outer_diameter_m"]**2/4.0)*acceleration
+            q = (drag+inertia)*transverse
+            dF = q*(weight*length)
+            expected_force += dF
+            expected_moment += np.cross(point, dF)
+        actual_force = R.T @ (fe[:3] + fe[6:9])
+        actual_moment = (
+            np.cross(p0, R.T@fe[:3]) + R.T@fe[3:6]
+            + np.cross(p0+delta, R.T@fe[6:9]) + R.T@fe[9:12]
+        )
+        np.testing.assert_allclose(actual_force, expected_force, rtol=4e-7, atol=2e-5)
+        np.testing.assert_allclose(actual_moment, expected_moment, rtol=8e-7, atol=3e-4)
+        self.assertEqual(case["engineering_status"], "REVIEW REQUIRED")
+
+    def test_morison_horizontal_member_fully_submerged_and_fully_dry_limits(self):
+        # A straight horizontal centerline cannot be partly submerged by a
+        # horizontal SWL plane; test its fully wet and fully dry limiting cases.
+        for z, submerged in ((-5.0, True), (1.0, False)):
+            with self.subTest(z=z):
+                model = {**self.model, "joints": [
+                    {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": z},
+                    {"joint_id": "B", "x_m": 10.0, "y_m": 0.0, "z_m": z},
+                ]}
+                assembly = assemble_global_stiffness(model)
+                case = build_load_case(model, assembly, {
+                    "case_id": f"WAVE_HORIZONTAL_{z}", "type": "WAVE_MORISON",
+                    "water_density_kg_m3": 1025.0, "Cd": 1.0, "Cm": 2.0,
+                    "water_depth_m": 10.0, "wave_height_m": 2.0,
+                    "wave_period_s": 8.0, "still_water_level_m": 0.0,
+                    "current_speed_m_s": 0.4, "phase_rad": 0.3,
+                    "direction_global": [0.0, 1.0, 0.0],
+                })
+                samples = case["element_distributed_load_local"]["M1"]
+                if submerged:
+                    self.assertTrue(any(np.linalg.norm(s["q_local_N_per_m"]) > 0 for s in samples))
+                    self.assertGreater(np.linalg.norm(case["element_loads_local"]["M1"]), 0.0)
+                else:
+                    for sample in samples:
+                        np.testing.assert_array_equal(sample["q_local_N_per_m"], np.zeros(3))
+                    np.testing.assert_allclose(case["element_loads_local"]["M1"], np.zeros(12), atol=1e-12)
+                self.assertEqual(case["engineering_status"], "REVIEW REQUIRED")
+
+
 if __name__=="__main__":
     unittest.main()
