@@ -900,5 +900,68 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertLess(np.linalg.norm(equivalent[[0, 2, 3, 4, 6, 8, 9, 10]]), 1e-7)
 
 
+    def test_morison_partial_submergence_matches_independent_quadrature(self):
+        # The member crosses the still-water level. Independent integration
+        # covers only the submerged segment, with the free-surface cut at z=0.
+        model = {**self.model, "joints": [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": -10.0},
+            {"joint_id": "B", "x_m": 0.0, "y_m": 0.0, "z_m": 2.0},
+        ]}
+        assembly = assemble_global_stiffness(model)
+        rho, cd, cm = 1025.0, 1.15, 1.9
+        height, period, depth = 2.4, 8.5, 10.0
+        current, phase = 0.85, 0.41
+        diameter = self.profile["outer_diameter_m"]
+        omega = 2.0 * np.pi / period
+        k = wave_number(period, depth)
+        amplitude = height / 2.0
+        length = 12.0
+        submerged_end = 10.0 / 12.0
+        points, weights = np.polynomial.legendre.leggauss(192)
+        xis = 0.5 * submerged_end * (points + 1.0)
+        xis_weights = 0.5 * submerged_end * weights
+        R = np.asarray(assembly["element_data"][0]["rotation_local_from_global"])
+        expected = np.zeros(12)
+
+        for xi, weight in zip(xis, xis_weights):
+            z = -10.0 + xi * length
+            ratio = np.cosh(k * (z + depth)) / np.sinh(k * depth)
+            wave_velocity = amplitude * omega * ratio * np.cos(phase)
+            total_velocity = wave_velocity + current
+            acceleration = amplitude * omega**2 * ratio * np.sin(phase)
+            drag = 0.5 * rho * cd * diameter * abs(total_velocity) * total_velocity
+            inertia = rho * cm * (np.pi * diameter**2 / 4.0) * acceleration
+            q_local = R @ np.asarray([drag + inertia, 0.0, 0.0])
+
+            shape = np.zeros((3, 12))
+            shape[0, 0], shape[0, 6] = 1.0 - xi, xi
+            shape[1, [1, 5, 7, 11]] = [
+                1 - 3*xi**2 + 2*xi**3,
+                length*(xi - 2*xi**2 + xi**3),
+                3*xi**2 - 2*xi**3,
+                length*(-xi**2 + xi**3),
+            ]
+            shape[2, [2, 4, 8, 10]] = [
+                1 - 3*xi**2 + 2*xi**3,
+                -length*(xi - 2*xi**2 + xi**3),
+                3*xi**2 - 2*xi**3,
+                length*(-xi**2 + xi**3),
+            ]
+            expected += shape.T @ q_local * (weight * length)
+
+        case = build_load_case(model, assembly, {
+            "case_id": "WAVE_PARTIAL_SUBMERGENCE",
+            "type": "WAVE_MORISON",
+            "water_density_kg_m3": rho, "Cd": cd, "Cm": cm,
+            "water_depth_m": depth, "wave_height_m": height,
+            "wave_period_s": period, "still_water_level_m": 0.0,
+            "current_speed_m_s": current, "phase_rad": phase,
+            "direction_global": [1.0, 0.0, 0.0],
+        })
+        actual = np.asarray(case["element_loads_local"]["M1"], dtype=float)
+        np.testing.assert_allclose(actual, expected, rtol=3e-7, atol=2e-5)
+        self.assertEqual(case["engineering_status"], "REVIEW REQUIRED")
+
+
 if __name__=="__main__":
     unittest.main()
