@@ -334,3 +334,41 @@ The quadrature rule is applied after splitting integration intervals at known fr
 - Record performance comparisons on representative multi-member models before claiming a material application-level speedup.
 
 **Disposition:** B-06 and B-08 remain **PARTIAL**. The named regression scenarios are PASS within their explicit test scope. The platform remains **PARTIAL IMPLEMENTATION — REVIEW REQUIRED**; no API compliance, independent engineering certification or production deployment claim is made. No merge to `main` was performed.
+
+
+## 12. Campaign B3 — Morison dry limits, inclined-member parameter sweep and consistent-load interpolation correction
+
+**Validation branch:** `audit/engineering-hardening`  
+**Implementation commits:** `e78b5a5411d0a0a4942f9fb6bb66537b3e0ac5c4` (local-Z Hermite interpolation correction), `7687b4aa852c36df7394ecbfb9eaf5dd66178291` (independent reference and local-axis test corrections).  
+**CI evidence:** [Engineering validation guardrails run 50053749841](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50053749841) — **4/4 jobs PASS**, including **530 unit tests**, OpenSCAD CAD reference, manual CAD browser, and Streamlit startup smoke.
+
+### Correction found during independent validation
+
+The independent Morison wrench comparison exposed a sign inconsistency in the local-Z Hermite interpolation row used by `_consistent_local_load`. The final rotational shape-function term for local-Z displacement/local-Y rotation was changed from `L*(r**3-r**2)` to `L*(r**2-r**3)`, consistent with the local-y/local-z bending sign convention in the element stiffness formulation. The independent test reference was updated to the corresponding Hermite row. This correction changes the consistent nodal moment distribution for loads acting in the local-z direction; it is not merely a test tolerance adjustment.
+
+### Evidence and scope
+
+| Benchmark / control | Evidence | Status |
+|---|---|---|
+| Horizontal member fully submerged / fully dry limiting cases | Horizontal member uses a non-parallel local-y reference; wet case produces nonzero Morison load, dry case produces zero distributed and consistent nodal actions | PASS (limiting configurations) |
+| Member fully above SWL and fully below seabed | Both dry-domain limits assert zero distributed load and zero 12-component consistent element action | PASS (tested elevations) |
+| Inclined member crossing seabed and SWL | Three scenarios vary water depth, wave height, period, steady current, diameter and inclination | PASS (three defined scenarios) |
+| Independent global force and moment wrench | 256-point Gauss-Legendre integration over the analytically submerged interval compared with transformed consistent local end actions and their global moments | PASS (specified scenarios and tolerances) |
+| Local-Z Hermite interpolation sign correction | Independent reference shape function and full unit suite; CI run 50053749841 | PASS (tested interpolation/load cases) |
+| Full guardrail regression | CI run 50053749841, 4/4 jobs | PASS |
+
+### Interpretation and remaining limits
+
+- The 256-point reference is an independent numerical quadrature of the implemented regular linear Airy + Morison equations, not independent validation of those physical equations or their applicability.
+- The parameter sweep covers three deliberately selected inclined members. It is not a statistically or physically comprehensive design envelope.
+- Horizontal-member tests cover fully submerged and fully dry limits; a horizontal member cannot cross a horizontal SWL/seabed plane along its centerline unless its geometry or water level varies along the span.
+- The tests compare total global force and moment wrench. They do not yet establish cut-section equilibrium at stations immediately on both sides of each wet/dry breakpoint, nor validate the spanwise internal-force recovery for these partial-submergence cases.
+- The local-Z interpolation correction warrants continued regression of transverse loads in both local directions, including uniform, triangular and piecewise profiles, and comparison of recovered end actions with closed-form beam solutions.
+
+**Next acceptance work**
+1. Add cut-section force/moment balance at stations below, at, and above both seabed and SWL crossing coordinates; compare with independent integration of the distributed Morison load over each cut segment.
+2. Extend parameter coverage to both transverse local directions and members with nonzero out-of-plane orientation; retain independent quadrature convergence checks.
+3. Add regression cases for local-Z distributed loads using uniform, triangular and piecewise profiles, comparing both nodal actions and recovered member-end actions.
+4. Keep B-06/B-08 PARTIAL until the cut-section and wider orientation acceptance criteria are completed.
+
+**Disposition:** the named dry-limit, three-scenario inclined-member wrench, interpolation and CI checks are PASS within their explicit scope. B-06 and B-08 remain **PARTIAL**. All engineering results remain **REVIEW REQUIRED**. No API compliance, independent engineering certification or production deployment claim is made. No merge to `main` was performed.
