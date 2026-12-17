@@ -136,6 +136,42 @@ class FEMLoadCaseTests(unittest.TestCase):
             "wind_speed_m_s":35,"direction_global":[1,0,0],"drag_coefficient":1.2})
         self.assertGreater(np.linalg.norm(case["element_loads_local"]["M1"]),0.0)
 
+    def test_wind_direction_is_projected_normal_to_member_axis(self):
+        speed = 35.0
+        rho = 1.225
+        cd = 1.2
+        diameter = self.profile["outer_diameter_m"]
+        direction = np.asarray([1.0, 0.0, 1.0]) / np.sqrt(2.0)
+        case = build_load_case(self.model, self.assembly, {
+            "case_id": "W_OBLIQUE", "type": "WIND",
+            "air_density_kg_m3": rho, "wind_speed_m_s": speed,
+            "drag_coefficient": cd, "direction_global": direction.tolist(),
+        })
+        local_samples = case["element_distributed_load_local"]["M1"]
+        local_q = np.asarray(local_samples[0]["q_local_N_per_m"], dtype=float)
+        rotation = self.assembly["element_data"][0]["rotation_local_from_global"]
+        recovered_global_q = rotation.T @ local_q
+        pressure = 0.5 * rho * speed**2 * cd
+        expected_global_q = pressure * diameter * np.asarray([1.0 / np.sqrt(2.0), 0.0, 0.0])
+        np.testing.assert_allclose(recovered_global_q, expected_global_q, rtol=1e-12, atol=1e-9)
+
+    def test_wind_parallel_to_member_axis_produces_zero_transverse_load(self):
+        case = build_load_case(self.model, self.assembly, {
+            "case_id": "W_PARALLEL", "type": "WIND",
+            "wind_speed_m_s": 35.0, "direction_global": [0.0, 0.0, 1.0],
+            "drag_coefficient": 1.2,
+        })
+        local_samples = case["element_distributed_load_local"]["M1"]
+        for sample in local_samples:
+            np.testing.assert_allclose(
+                np.asarray(sample["q_local_N_per_m"], dtype=float),
+                np.zeros(3), rtol=0.0, atol=1e-12
+            )
+        np.testing.assert_allclose(
+            np.asarray(case["element_loads_local"]["M1"], dtype=float),
+            np.zeros(12), rtol=0.0, atol=1e-10
+        )
+
     def test_equivalent_static_seismic_mass_is_lumped_to_nodes(self):
         case=build_load_case(self.model,self.assembly,{"case_id":"E1","type":"SEISMIC",
             "ground_acceleration_m_s2":2.0,"direction_global":[1,0,0]})
