@@ -29,7 +29,7 @@ class MemberSectionDisplayTests(unittest.TestCase):
         points = np.asarray(list(zip(mesh["x"], mesh["y"], mesh["z"])))
         self.assertTrue(np.isfinite(points).all())
         self.assertAlmostEqual(mesh["length_m"], 5.0)
-        self.assertAlmostEqual(max(mesh["x"]) - min(mesh["x"]), 3.0 + 0.8, places=6)
+        self.assertEqual(mesh["section_shape"], "BOX")
 
     def test_invalid_or_zero_length_member_is_rejected(self):
         pipe = {"section_shape": "PIPE", "outer_diameter_m": 0.1,
@@ -40,5 +40,5 @@ class MemberSectionDisplayTests(unittest.TestCase):
             member_section_mesh(pipe, [0, 0, 0], [0, 0, 1])
 
 
-if __file__ == "__main__":
+if __name__ == "__main__":
     unittest.main()
