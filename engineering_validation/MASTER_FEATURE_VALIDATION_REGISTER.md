@@ -372,3 +372,38 @@ The independent Morison wrench comparison exposed a sign inconsistency in the lo
 4. Keep B-06/B-08 PARTIAL until the cut-section and wider orientation acceptance criteria are completed.
 
 **Disposition:** the named dry-limit, three-scenario inclined-member wrench, interpolation and CI checks are PASS within their explicit scope. B-06 and B-08 remain **PARTIAL**. All engineering results remain **REVIEW REQUIRED**. No API compliance, independent engineering certification or production deployment claim is made. No merge to `main` was performed.
+
+## 13. Campaign B4 — sampled Morison cut-section balance and local-Z load recovery
+
+**Validation branch:** `audit/engineering-hardening`  
+**Latest tested implementation commit:** `e8b108c1e9fbb1725bd0f45830524f15be57f82a`  
+**CI evidence:** [Engineering validation guardrails run 50057847986](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50057847986) — **4/4 jobs PASS**, including **532 unit tests (1 skipped)**, manual CAD browser, OpenSCAD CAD reference, and Streamlit startup smoke.
+
+### Evidence added
+
+| Benchmark / control | Evidence | Status |
+|---|---|---|
+| Morison wet/dry breakpoint-aware recovery samples | Recovery sample set retains the 81-point baseline plus one-sided samples at each known SWL/seabed crossing (`crossing ± 1e-9`) and the exact crossing; regression asserts the breakpoint samples and wet/dry load behavior; CI run 50054519238 | PASS (sample construction and tested inclined-member cases) |
+| Morison cut-section force/moment balance | Cut-section reference integrates the stored piecewise-linear sampled load field, splitting at each sample knot, and compares recovered actions at selected stations; the continuous Morison field is assessed separately by global-wrench quadrature; CI run 50057847986 | PASS (sampled-load representation and tested stations) |
+| Local-Z uniform distributed load | Independent 12-point Gauss integration of the sampled piecewise-linear load representation checks local-Z shear and bending moment, including free-end limits | PASS (defined cantilever case) |
+| Local-Z triangular distributed load | Same independent cut integration and end-action checks for a triangular profile | PASS (defined cantilever case) |
+| Local-Z piecewise ramp/plateau/ramp profile | Same independent cut integration for a piecewise profile; verifies other force components remain zero | PASS (defined profile and test stations) |
+| Full guardrail regression | CI run 50057847986, 4/4 jobs; 532 tests, 1 skipped | PASS |
+
+### Interpretation and limitations
+
+- The cut-section benchmark deliberately checks equilibrium against the **same sampled piecewise-linear load representation consumed by the recovery algorithm**. It does not claim that this interpolation is identical to the continuous nonlinear Morison distribution between samples.
+- Continuous Morison loading and its total global force/moment wrench remain a separate numerical-integration check. That quadrature uses the implemented regular Airy-wave/Morison equations; it is not independent physical validation of those equations or their offshore applicability.
+- The one-sided `1e-9` normalized-span offsets preserve numerical samples immediately around known crossings; they do not represent an exact mathematical discontinuity or establish a universal interpolation-error bound.
+- The local-Z tests cover the named uniform, triangular and piecewise cantilever profiles. Broader member orientations, arbitrary cut locations, multi-span structures and convergence of recovery sample density remain open.
+- The successful browser, OpenSCAD and startup jobs are regression evidence for those software paths; they do not expand the engineering acceptance scope of the Morison or local-Z benchmarks.
+
+### Next acceptance work
+
+1. Add arbitrary cut stations on both sides of every wet/dry crossing and verify force/moment balance with the sampled load field.
+2. Extend local-Z differential checks to multiple member orientations and nonzero out-of-plane geometry; include local-Y/local-Z coupled and transformed global-action checks.
+3. Perform bounded sample-density sensitivity (e.g. 81/161/321/641 points) against continuous-field quadrature for representative wave/current cases; define explicit acceptance tolerances before choosing a production density.
+4. Keep B-06 and B-08 **PARTIAL** until the broader orientation, arbitrary-station and sample-convergence criteria are satisfied.
+
+**Disposition:** the named sampled-load cut-section and local-Z profile regressions are PASS within their defined scope. B-06 and B-08 remain **PARTIAL**. All engineering results remain **REVIEW REQUIRED**. No API compliance, independent engineering certification or production deployment claim is made. No merge to `main` was performed.
+
