@@ -1272,5 +1272,75 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertEqual(case["engineering_status"], "REVIEW REQUIRED")
 
 
+    def test_spanwise_local_z_uniform_triangular_and_piecewise_load_equilibrium(self):
+        length = 10.0
+        cases = {
+            "uniform": (
+                np.linspace(0.0, length, 81),
+                np.full(81, 75.0),
+            ),
+            "triangular": (
+                np.linspace(0.0, length, 81),
+                np.linspace(0.0, 120.0, 81),
+            ),
+            "piecewise": (
+                np.asarray([0.0, 2.0, 6.0, 8.0, 10.0]),
+                np.asarray([0.0, 80.0, 80.0, 0.0, 0.0]),
+            ),
+        }
+        gx, gw = np.polynomial.legendre.leggauss(12)
+        for name, (knots, values) in cases.items():
+            with self.subTest(profile=name):
+                def integrate(cut, first_moment=False):
+                    total = 0.0
+                    for xa, xb in zip(knots[:-1], knots[1:]):
+                        lo = max(float(cut), float(xa))
+                        hi = float(xb)
+                        if hi <= lo:
+                            continue
+                        points = 0.5*(hi-lo)*gx + 0.5*(hi+lo)
+                        q = np.interp(points, knots, values)
+                        integrand = q*(points-cut if first_moment else 1.0)
+                        total += 0.5*(hi-lo)*float(np.dot(gw, integrand))
+                    return total
+
+                total_shear = integrate(0.0)
+                fixed_moment = integrate(0.0, first_moment=True)
+                samples = [
+                    {"x_over_L": float(x/length),
+                     "q_local_N_per_m": [0.0, 0.0, float(q)]}
+                    for x, q in zip(knots, values)
+                ]
+                response = {
+                    "member_responses": [{
+                        "member_id": "M1",
+                        "end_actions_local_N_Nm": [
+                            0.0, 0.0, -total_shear, 0.0, fixed_moment, 0.0,
+                            0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                        ],
+                    }],
+                    "joint_displacements": {"A": [0.0]*6, "B": [0.0]*6},
+                }
+                load_case = {"element_distributed_load_local": {"M1": samples}}
+                diagram = recover_member_force_diagrams(
+                    self.model, self.assembly, response, load_case, stations=37
+                )[0]
+                x = np.asarray(diagram["x_m"], dtype=float)
+                expected_vz = np.asarray([integrate(float(cut)) for cut in x])
+                expected_my = -np.asarray([
+                    integrate(float(cut), first_moment=True) for cut in x
+                ])
+                np.testing.assert_allclose(
+                    diagram["Vz_N"], expected_vz, rtol=1e-11, atol=1e-8
+                )
+                np.testing.assert_allclose(
+                    diagram["My_Nm"], expected_my, rtol=1e-11, atol=1e-7
+                )
+                np.testing.assert_allclose(diagram["Vy_N"], 0.0, atol=1e-10)
+                np.testing.assert_allclose(diagram["Mz_Nm"], 0.0, atol=1e-10)
+                self.assertAlmostEqual(float(diagram["Vz_N"][-1]), 0.0, places=8)
+                self.assertAlmostEqual(float(diagram["My_Nm"][-1]), 0.0, places=8)
+
+
 if __name__=="__main__":
     unittest.main()
