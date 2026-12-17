@@ -961,21 +961,24 @@ class FEMLoadCaseTests(unittest.TestCase):
         # Isolate Morison sampling from consistent-load integration: the
         # midpoint is submerged and the 0.9L sample is above still water.
         samples = case["element_distributed_load_local"]["M1"]
-        wet_sample = min(samples, key=lambda item: abs(item["x_over_L"] - 0.5))
-        dry_sample = min(samples, key=lambda item: abs(item["x_over_L"] - 0.9))
-        z_mid = -10.0 + 0.5 * length
-        ratio_mid = np.cosh(k * (z_mid + depth)) / np.sinh(k * depth)
-        velocity_mid = amplitude * omega * ratio_mid * np.cos(phase) + current
-        acceleration_mid = amplitude * omega**2 * ratio_mid * np.sin(phase)
-        force_mid = (
-            0.5 * rho * cd * diameter * abs(velocity_mid) * velocity_mid
-            + rho * cm * (np.pi * diameter**2 / 4.0) * acceleration_mid
-        )
-        np.testing.assert_allclose(
-            wet_sample["q_local_N_per_m"], R @ np.asarray([force_mid, 0.0, 0.0]),
-            rtol=3e-12, atol=2e-10,
-        )
-        np.testing.assert_allclose(dry_sample["q_local_N_per_m"], np.zeros(3), atol=1e-12)
+        for sample in samples:
+            xi = float(sample["x_over_L"])
+            z = -10.0 + xi * length
+            if z > 0.0 or z < -depth:
+                expected_q = np.zeros(3)
+            else:
+                ratio_sample = np.cosh(k * (z + depth)) / np.sinh(k * depth)
+                velocity_sample = amplitude * omega * ratio_sample * np.cos(phase) + current
+                acceleration_sample = amplitude * omega**2 * ratio_sample * np.sin(phase)
+                force_sample = (
+                    0.5 * rho * cd * diameter * abs(velocity_sample) * velocity_sample
+                    + rho * cm * (np.pi * diameter**2 / 4.0) * acceleration_sample
+                )
+                expected_q = R @ np.asarray([force_sample, 0.0, 0.0])
+            np.testing.assert_allclose(
+                sample["q_local_N_per_m"], expected_q, rtol=3e-12, atol=2e-10,
+                err_msg=f"Morison distributed sample mismatch at x/L={xi}",
+            )
 
         actual = np.asarray(case["element_loads_local"]["M1"], dtype=float)
         np.testing.assert_allclose(actual, expected, rtol=3e-7, atol=2e-5)
