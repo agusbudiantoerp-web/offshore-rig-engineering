@@ -1191,5 +1191,91 @@ class FEMLoadCaseTests(unittest.TestCase):
                 self.assertEqual(case["engineering_status"], "REVIEW REQUIRED")
 
 
+    def test_morison_inclined_member_cut_section_equilibrium_at_seabed_and_swl(self):
+        # Check recovered N/V/M at stations immediately below, at, and above
+        # both wet/dry crossings against independent Gauss integration of q(x).
+        depth, height, period = 10.0, 2.4, 8.5
+        p0 = np.array([0.0, 0.0, -depth-2.0])
+        delta = np.array([6.0, 0.0, depth+4.0])
+        p1 = p0 + delta
+        profile = {**self.profile, "outer_diameter_m": 0.4}
+        model = {**self.model, "joints": [
+            {"joint_id": "A", "x_m": float(p0[0]), "y_m": float(p0[1]), "z_m": float(p0[2])},
+            {"joint_id": "B", "x_m": float(p1[0]), "y_m": float(p1[1]), "z_m": float(p1[2])},
+        ], "profile_catalog": [profile]}
+        assembly = assemble_global_stiffness(model)
+        params = {
+            "case_id": "WAVE_CUT_EQUILIBRIUM", "type": "WAVE_MORISON",
+            "water_density_kg_m3": 1025.0, "Cd": 1.1, "Cm": 1.8,
+            "water_depth_m": depth, "wave_height_m": height,
+            "wave_period_s": period, "still_water_level_m": 0.0,
+            "current_speed_m_s": 0.55, "phase_rad": 0.37,
+            "direction_global": [0.0, 1.0, 0.0],
+        }
+        case = build_load_case(model, assembly, params)
+        result = solve_load_case(assembly, case, {"A": [True]*6})
+        # 29 stations place the two crossings at indices 4 and 24;
+        # adjacent stations therefore bracket each discontinuity.
+        diagram = recover_member_force_diagrams(model, assembly, result, case, stations=29)[0]
+        element = assembly["element_data"][0]
+        R = np.asarray(element["rotation_local_from_global"], dtype=float)
+        length = float(element["length_m"])
+        axis = delta/length
+        direction = np.asarray(params["direction_global"], dtype=float)
+        transverse = direction - np.dot(direction, axis)*axis
+        omega = 2.0*np.pi/period
+        k = wave_number(period, depth)
+        amplitude = height/2.0
+        diameter = profile["outer_diameter_m"]
+        rho, cd, cm = 1025.0, 1.1, 1.8
+        def q_local(xi):
+            point = p0 + xi*delta
+            z = float(point[2])
+            if z > 0.0 or z < -depth:
+                return np.zeros(3)
+            ratio = np.cosh(k*(z+depth))/np.sinh(k*depth)
+            velocity = amplitude*omega*ratio*np.cos(params["phase_rad"]) + params["current_speed_m_s"]
+            acceleration = amplitude*omega**2*ratio*np.sin(params["phase_rad"])
+            drag = 0.5*rho*cd*diameter*abs(velocity)*velocity
+            inertia = rho*cm*(np.pi*diameter**2/4.0)*acceleration
+            return R @ ((drag+inertia)*transverse)
+        points, weights = np.polynomial.legendre.leggauss(128)
+        breaks = sorted([0.0, 1.0, 2.0/14.0, 12.0/14.0])
+        end = np.asarray(result["member_responses"][0]["end_actions_local_N_Nm"], dtype=float).reshape(2, 6)
+        N0, Vy0, Vz0 = -end[0, 0], -end[0, 1], -end[0, 2]
+        My0, Mz0 = -end[0, 4], -end[0, 5]
+        crossing_indices = (4, 24)
+        for crossing_index in crossing_indices:
+            for station_index in (crossing_index-1, crossing_index, crossing_index+1):
+                x = float(diagram["x_m"][station_index])
+                cut = x/length
+                force_int = np.zeros(3)
+                first_moment_int = np.zeros(3)
+                cuts = [v for v in breaks if v < cut] + [cut]
+                for left, right in zip(cuts[:-1], cuts[1:]):
+                    if right-left <= 1e-15:
+                        continue
+                    xis = left + (right-left)*0.5*(points+1.0)
+                    dxis = (right-left)*0.5*weights
+                    for xi, wi in zip(xis, dxis):
+                        q = q_local(float(xi))
+                        force_int += q*(wi*length)
+                        first_moment_int += q*((x-float(xi)*length)*wi*length)
+                expected = {
+                    "N_N": N0-force_int[0],
+                    "Vy_N": Vy0-force_int[1],
+                    "Vz_N": Vz0-force_int[2],
+                    "Mz_Nm": Mz0-Vy0*x+first_moment_int[1],
+                    "My_Nm": My0+Vz0*x-first_moment_int[2],
+                }
+                for key, value in expected.items():
+                    np.testing.assert_allclose(
+                        diagram[key][station_index], value,
+                        rtol=2e-7, atol=2e-5,
+                        err_msg=f"{key} mismatch at x/L={cut:.12g}",
+                    )
+        self.assertEqual(case["engineering_status"], "REVIEW REQUIRED")
+
+
 if __name__=="__main__":
     unittest.main()
