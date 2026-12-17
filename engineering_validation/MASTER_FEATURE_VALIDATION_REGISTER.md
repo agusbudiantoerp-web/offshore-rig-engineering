@@ -488,3 +488,42 @@ The independent Morison wrench comparison exposed a sign inconsistency in the lo
 5. Keep A-03 and B-05 PARTIAL until node/member edit/delete, merge/connect, joint geometry and broader browser workflows are validated.
 
 **Disposition:** dimensioned individual PIPE/BOX solid preview and the named 40-member browser/mesh regression are PASS within their explicit scope. A-03 and B-05 remain **PARTIAL**. The preview is not a fabrication-ready jacket solid or a design check. All engineering outputs remain **REVIEW REQUIRED**. No merge to `main` was performed.
+
+## 16. Campaign C3 — shared-node member junction topology diagnostics
+
+**Validation branch:** `audit/engineering-hardening`  
+**Implementation commits:** `d82c93f61d17de54eb1f6d39c7535649a413083d` (diagnostic utility), `d8519ba61d5efba669069c6ff1c8953668771eb1` (unit tests), `4ad7a1417216b857fec087be30473c628d192715` (CAD Builder diagnostics panel).  
+**CI evidence:** run [50188021742](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50188021742) was queued/in progress when this entry was written; no PASS is claimed until the complete run succeeds.
+
+### Scope and implementation
+
+- Added a topology-only diagnostic utility that builds member incidence at each canonical joint and lists shared joints with two or more incident members.
+- For each shared joint, it reports connected member IDs, member types, section shapes and included centerline angles for every member pair.
+- Distinct joint IDs whose coordinates are within a configurable 1e-6 m tolerance are reported as near-coincident. The tool does not merge nodes or mutate the model.
+- Isolated joints, duplicate IDs, missing member endpoints, invalid coordinates and zero-length members are detected or rejected.
+- Added an expandable diagnostics panel in Structure Model Builder so the report can be inspected from the current CAD draft.
+
+### Explicit scope boundary
+
+- This is a connectivity and centerline-coordinate diagnostic. It does **not** calculate PIPE/BOX surface intersection, penetration depth, minimum clearance, tubular saddle intersection curves, weld geometry, bevel/root face, or fabrication tolerances.
+- A shared canonical node means the analytical members share a node ID; it does not prove their physical surfaces meet correctly or that the joint can transfer the design actions.
+- No automatic node merge is performed, avoiding silent changes to the canonical model and FEM invalidation state.
+
+### Tests and acceptance evidence
+
+| Check | Evidence | Status |
+|---|---|---|
+| Three-member leg/brace/horizontal shared joint | Unit test asserts one shared joint, three incident members, all three pair rows and topology-only scope | REVIEW REQUIRED — CI pending |
+| Tapered jacket topology | Unit test uses 16 joints and 40 members; asserts shared-node reports, no near-coincident joint pairs and no isolated joints | REVIEW REQUIRED — CI pending |
+| Distinct near-coincident IDs | Unit test checks two distinct IDs separated by 2e-7 m are reported under 1e-6 m tolerance | REVIEW REQUIRED — CI pending |
+| Invalid connectivity and zero-length members | Unit tests reject missing endpoint references and zero-length connectivity | REVIEW REQUIRED — CI pending |
+| CAD Builder diagnostics panel | Streamlit startup and browser regression in run 50188021742 | REVIEW REQUIRED — CI pending |
+
+### Next acceptance work
+
+1. Add browser coverage that expands the diagnostics panel on a manually created CAD model and verifies the shared-node/member-pair report.
+2. Add geometric surface-intersection diagnostics separately, using a robust solid/CSG reference for PIPE–PIPE, PIPE–BOX and BOX–BOX cases.
+3. Extend tests to near-parallel axes, acute/obtuse brace angles, multiple braces at a chord, and tolerance sensitivity.
+4. Keep B-05 PARTIAL until actual tubular-joint geometry and its independent geometric references are validated.
+
+**Disposition:** the utility and UI are implemented, but Campaign C3 remains **REVIEW REQUIRED** until CI completes. Even after software CI passes, the result will remain a topology diagnostic only, not physical joint-intersection validation or design acceptance. All engineering outputs remain **REVIEW REQUIRED**. No merge to `main` was performed.
