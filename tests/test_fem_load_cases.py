@@ -11,6 +11,16 @@ from engineering_validation.geometry.fem_advanced_stress import recover_member_f
 from engineering_validation.geometry.fem_report_exports import export_fem_pdf, export_fem_xlsx, export_fem_docx
 
 class FEMLoadCaseTests(unittest.TestCase):
+    def test_load_case_module_has_no_shadowed_top_level_definitions(self):
+        source = Path(__file__).resolve().parents[1] / "engineering_validation" / "geometry" / "fem_load_cases.py"
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        names = [
+            node.name for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        ]
+        duplicates = sorted({name for name in names if names.count(name) > 1})
+        self.assertEqual(duplicates, [], f"Duplicate top-level definitions shadow implementations: {duplicates}")
+
     def setUp(self):
         self.profile={"profile_id":"P1","section_shape":"PIPE","outer_diameter_m":0.4,
             "wall_thickness_m":0.02,"elastic_modulus_mpa":200000,"density_kg_m3":7850}
