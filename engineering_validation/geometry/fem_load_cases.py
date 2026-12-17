@@ -167,19 +167,48 @@ def build_load_case(model: dict, assembly: dict, case: dict) -> dict:
                         integration_breakpoints.append(crossing)
         fe=_consistent_local_load(lambda r:R@q_global(r),L,integration_breakpoints)
         element_local[mid]=fe
-        # Preserve wet/dry discontinuities in the sampled load field used by
-        # spanwise force recovery. Include one-sided samples around each
-        # breakpoint so linear interpolation does not smear a finite load
-        # jump across an entire 1/80 member interval.
-        # Morison loads vary nonlinearly with Airy kinematics; denser recovery
-        # samples reduce interpolation error between the analytically split wet/dry knots.
-        sample_count=321 if kind=="WAVE_MORISON" else 81
-        sample_points=list(np.linspace(0.0,1.0,sample_count))
+        # Preserve wet/dry discontinuities and adaptively refine the smooth
+        # Morison load field so piecewise-linear recovery samples meet a
+        # component-wise relative interpolation-error target.
+        sample_points=list(np.linspace(0.0,1.0,81))
         eps=1e-9
         for crossing in integration_breakpoints:
             sample_points.extend((max(0.0,crossing-eps),crossing,min(1.0,crossing+eps)))
-        sample_x=sorted(set(sample_points))
-        distributed_local[mid]=[{"x_over_L":float(r),"q_local_N_per_m":(R@q_global(float(r))).tolist()} for r in sample_x]
+        base_points=sorted(set(sample_points))
+        q_cache={}
+        def q_local_at(r):
+            key=float(r)
+            if key not in q_cache:
+                q_cache[key]=R@q_global(key)
+            return q_cache[key]
+        refined=set(base_points)
+        interpolation_rtol=1e-7
+        max_refinement_depth=16
+        def refine_interval(left,right,qa,qb,depth):
+            mid=0.5*(left+right)
+            qm=q_local_at(mid)
+            linear_mid=0.5*(qa+qb)
+            scale=max(1.0,float(np.max(np.abs(qa))),float(np.max(np.abs(qb))),
+                      float(np.max(np.abs(qm))))
+            error=float(np.max(np.abs(qm-linear_mid)))
+            if error<=interpolation_rtol*scale:
+                return
+            if depth>=max_refinement_depth:
+                raise RuntimeError(
+                    f"{mid}: Morison recovery sampling did not meet interpolation tolerance."
+                )
+            refined.add(mid)
+            refine_interval(left,mid,qa,qm,depth+1)
+            refine_interval(mid,right,qm,qb,depth+1)
+        for left,right in zip(base_points[:-1],base_points[1:]):
+            if right-left<=1e-15:
+                continue
+            refine_interval(left,right,q_local_at(left),q_local_at(right),0)
+        sample_x=sorted(refined)
+        distributed_local[mid]=[
+            {"x_over_L":float(r),"q_local_N_per_m":q_local_at(r).tolist()}
+            for r in sample_x
+        ]
     if kind=="SEISMIC":
         accel=_finite(case.get("ground_acceleration_m_s2",0),"ground_acceleration_m_s2")
         # Lump half of each member's mass to each end node, preserving model mass basis.
