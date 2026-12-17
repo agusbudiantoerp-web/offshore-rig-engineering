@@ -43,9 +43,12 @@ def _consistent_local_load(q_local: np.ndarray, length: float) -> np.ndarray:
     """Integrate varying local distributed force q(x) into a 12-DOF consistent vector."""
     L=float(length)
     fe=np.zeros(12)
-    # Four-point Gauss integration on [0,1].
-    xis=np.array([0.0694318442029737,0.330009478207572,0.669990521792428,0.930568155797026])
-    weights=np.array([0.173927422568727,0.326072577431273,0.326072577431273,0.173927422568727])
+    # Twelve-point Gauss-Legendre integration on [0,1]. The higher order
+    # resolves the nonlinear |u|u Morison drag term more accurately than
+    # the former four-point rule for combined wave/current kinematics.
+    points, gauss_weights=np.polynomial.legendre.leggauss(12)
+    xis=0.5*(points+1.0)
+    weights=0.5*gauss_weights
     for r,w in zip(xis,weights):
         q=np.asarray(q_local(r),dtype=float)
         if q.shape!=(3,) or not np.all(np.isfinite(q)):
