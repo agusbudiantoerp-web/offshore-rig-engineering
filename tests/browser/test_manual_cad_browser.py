@@ -415,7 +415,12 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         # Exercise the actual solid-display selector on the generated tapered jacket.
         display = self.page.get_by_role("combobox", name="Display mode")
         display.click()
-        self.page.get_by_role("option", name="Section Solid · PIPE / BOX dimensions", exact=True).click()
+        # Streamlit's custom selectbox popup is not consistently exposed as
+        # ARIA role=option across supported frontend versions. Use the
+        # keyboard interaction supported by the combobox itself.
+        display.press("ArrowDown")
+        display.press("Enter")
+        expect(display).to_have_value("Section Solid · PIPE / BOX dimensions")
         plot = self.page.locator(".js-plotly-plot").first
         plot.wait_for(timeout=30000)
         mesh_count = plot.evaluate(
