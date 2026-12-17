@@ -61,7 +61,7 @@ def _consistent_local_load(q_local: np.ndarray, length: float, breakpoints=()) -
             # Local-y displacement and local-z rotation.
             N[1,[1,5,7,11]]=[1-3*r*r+2*r**3,L*(r-2*r*r+r**3),3*r*r-2*r**3,L*(-r*r+r**3)]
             # Local-z displacement and local-y rotation (sign convention).
-            N[2,[2,4,8,10]]=[1-3*r*r+2*r**3,-L*(r-2*r*r+r**3),3*r*r-2*r**3,L*(-r*r+r**3)]
+            N[2,[2,4,8,10]]=[1-3*r*r+2*r**3,-L*(r-2*r*r+r**3),3*r*r-2*r**3,L*(r*r-r**3)]
             fe += N.T@q*(w*L)
     return fe
 
