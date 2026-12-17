@@ -333,6 +333,38 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         republish.click()
         self.page.get_by_text("Assigned model published", exact=False).wait_for(timeout=30000)
 
+        # Continue in the same Streamlit session to exercise FEM restraints and
+        # equivalent-static seismic nodal-load generation through the browser.
+        self.page.get_by_role("link", name="Load Cases & Response").click(timeout=30000)
+        self.page.get_by_text("Support restraints", exact=True).wait_for(timeout=30000)
+        self.page.get_by_text("Load case definition", exact=True).wait_for(timeout=30000)
+
+        # The first row is the fixed base joint. Toggle UX..RZ in the editor;
+        # the second joint remains free. Grid cells are keyboard-operable.
+        grid = self.page.get_by_role("grid").first
+        cells = grid.get_by_role("gridcell")
+        expect(cells).to_have_count(14, timeout=15000)
+        for cell_index in range(1, 7):
+            cell = cells.nth(cell_index)
+            cell.click()
+            self.page.keyboard.press("Space")
+
+        # Add an equivalent-static seismic case; this creates lumped nodal
+        # forces at both member ends before the FEM solve.
+        kind = self.page.get_by_role("combobox", name="Type")
+        kind.click()
+        kind.fill("SEISMIC")
+        kind.press("Enter")
+        self.page.get_by_label("Ground acceleration m/s²").fill("2")
+        self.page.get_by_label("Seismic X").fill("1")
+        self.page.get_by_label("Seismic Y").fill("0")
+        self.page.get_by_label("Seismic Z").fill("0")
+        self.page.get_by_role("button", name="Add / replace load case").click()
+        self.page.get_by_text("Load case added.", exact=True).wait_for(timeout=30000)
+        self.page.get_by_role("button", name="Assemble FEM and solve all load cases").click()
+        self.page.get_by_text("Load cases solved.", exact=True).wait_for(timeout=30000)
+        self.page.get_by_text("SEISMIC_01", exact=False).wait_for(timeout=30000)
+
 
 if __name__ == "__main__":
     unittest.main()
