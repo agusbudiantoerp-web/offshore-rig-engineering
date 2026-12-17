@@ -415,7 +415,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         # Exercise the actual solid-display selector on the generated tapered jacket.
         display = self.page.get_by_role("combobox", name="Display mode")
         display.click()
-        self.page.get_by_text("Section Solid · PIPE / BOX dimensions", exact=True).click()
+        self.page.get_by_role("option", name="Section Solid · PIPE / BOX dimensions", exact=True).click()
         plot = self.page.locator(".js-plotly-plot").first
         plot.wait_for(timeout=30000)
         mesh_count = plot.evaluate(
