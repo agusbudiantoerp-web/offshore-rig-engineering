@@ -388,6 +388,76 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertAlmostEqual(float(diagram["Vy_N"][-1]), 0.0, places=6)
         self.assertAlmostEqual(float(diagram["Mz_Nm"][-1]), 0.0, places=5)
 
+    def test_spanwise_piecewise_ramp_plateau_ramp_down_satisfies_cut_equilibrium(self):
+        # Piecewise-linear local-y load: ramp 0->80 N/m, plateau,
+        # ramp down to zero, then unloaded tail. Knots deliberately do not
+        # coincide with the 37 recovery stations.
+        length = 10.0
+        knot_x = np.asarray([0.0, 2.0, 6.0, 8.0, 10.0])
+        knot_q = np.asarray([0.0, 80.0, 80.0, 0.0, 0.0])
+        q_samples = [
+            {"x_over_L": float(x / length), "q_local_N_per_m": [0.0, float(q), 0.0]}
+            for x, q in zip(knot_x, knot_q)
+        ]
+        # Independent Gauss-Legendre integration of the exact piecewise
+        # linear load to obtain the fixed-end resultant and moment.
+        gx, gw = np.polynomial.legendre.leggauss(16)
+
+        def integrate_from_cut(cut, moment=False):
+            total = 0.0
+            for xa, xb in zip(knot_x[:-1], knot_x[1:]):
+                lo = max(float(cut), float(xa))
+                hi = float(xb)
+                if hi <= lo:
+                    continue
+                points = 0.5 * (hi - lo) * gx + 0.5 * (hi + lo)
+                q = np.interp(points, knot_x, knot_q)
+                values = q * (points - cut if moment else 1.0)
+                total += 0.5 * (hi - lo) * float(np.dot(gw, values))
+            return total
+
+        total_shear = integrate_from_cut(0.0)
+        fixed_moment = integrate_from_cut(0.0, moment=True)
+        response = {
+            "member_responses": [{
+                "member_id": "M1",
+                "end_actions_local_N_Nm": [
+                    0.0, -total_shear, 0.0, 0.0, 0.0, -fixed_moment,
+                    0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                ],
+            }],
+            "joint_displacements": {"A": [0.0]*6, "B": [0.0]*6},
+        }
+        load_case = {"element_distributed_load_local": {"M1": q_samples}}
+        diagram = recover_member_force_diagrams(
+            self.model, self.assembly, response, load_case, stations=37
+        )[0]
+        x = np.asarray(diagram["x_m"], dtype=float)
+        expected_v = np.asarray([integrate_from_cut(float(cut)) for cut in x])
+        expected_m = np.asarray([integrate_from_cut(float(cut), moment=True) for cut in x])
+
+        np.testing.assert_allclose(diagram["Vy_N"], expected_v, rtol=1e-11, atol=1e-8)
+        np.testing.assert_allclose(diagram["Mz_Nm"], expected_m, rtol=1e-11, atol=1e-7)
+        self.assertAlmostEqual(float(diagram["Vy_N"][0]), total_shear, places=8)
+        self.assertAlmostEqual(float(diagram["Mz_Nm"][0]), fixed_moment, places=7)
+        self.assertAlmostEqual(float(diagram["Vy_N"][-1]), 0.0, places=8)
+        self.assertAlmostEqual(float(diagram["Mz_Nm"][-1]), 0.0, places=8)
+
+        # Local differential/equilibrium checks over every adjacent cut:
+        # V(a)-V(b)=integral(q dx), M(a)-M(b)=integral(V dx).
+        for i in range(len(x) - 1):
+            a, b = float(x[i]), float(x[i + 1])
+            self.assertAlmostEqual(
+                diagram["Vy_N"][i] - diagram["Vy_N"][i + 1],
+                integrate_from_cut(a) - integrate_from_cut(b),
+                delta=1e-7,
+            )
+            self.assertAlmostEqual(
+                diagram["Mz_Nm"][i] - diagram["Mz_Nm"][i + 1],
+                expected_m[i] - expected_m[i + 1],
+                delta=1e-7,
+            )
+
     def test_spanwise_morison_stress_and_displacement_scaling(self):
         case=build_load_case(self.model,self.assembly,{"case_id":"H2","type":"WAVE_MORISON",
             "water_depth_m":10,"wave_height_m":4,"wave_period_s":8,"still_water_level_m":0,
