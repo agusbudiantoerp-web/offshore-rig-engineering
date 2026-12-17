@@ -391,6 +391,64 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
             "Solved load cases: SEISMIC_BROWSER_01, MANUAL_NODAL_BROWSER_01", exact=True
         ).wait_for(timeout=30000)
 
+    def test_z_generate_tapered_jacket_and_publish_to_fem(self):
+        # Return to the builder after the preceding manual-CAD/FEM browser test.
+        self.page.goto(BASE, wait_until="domcontentloaded", timeout=90000)
+        self.page.get_by_role("link", name="Open Main Structure Model Builder").click(timeout=90000)
+        self.page.get_by_text("Canonical model JSON import", exact=True).wait_for(timeout=30000)
+
+        self.page.get_by_role("radio", name="Template structure").check()
+        template = self.page.get_by_role("combobox", name="Structure template")
+        template.click()
+        template.fill("Fixed jacket (4-leg, tapered)")
+        template.press("Enter")
+        expect(self.page.get_by_role("spinbutton", name="Top leg spacing X (m)")).to_be_visible()
+        self.page.get_by_role("spinbutton", name="Top leg spacing X (m)").fill("8")
+        self.page.get_by_role("spinbutton", name="Top leg spacing Y (m)").fill("6")
+        self.page.get_by_role("spinbutton", name="Bay spacing X (m)").fill("12")
+        self.page.get_by_role("spinbutton", name="Bay spacing Y (m)").fill("10")
+        self.page.get_by_role("spinbutton", name="Total height (m)").fill("24")
+        self.page.get_by_role("spinbutton", name="Vertical bays").fill("3")
+        self.page.get_by_role("button", name="Generate template model").click()
+
+        self.page.get_by_text("Geometry and member assignment input checks passed. This is not design acceptance.", exact=True).wait_for(timeout=30000)
+        expect(self.page.get_by_text("16", exact=True)).to_be_visible()
+        expect(self.page.get_by_text("40", exact=True)).to_be_visible()
+        publish = self.page.get_by_role("button", name="Publish assigned model to shared geometry register")
+        expect(publish).to_be_enabled(timeout=30000)
+        publish.click()
+        self.page.get_by_text(
+            "Assigned model published to shared Geometry Builder session and canonical FEM handoff record.",
+            exact=True,
+        ).wait_for(timeout=30000)
+
+        with self.page.expect_download(timeout=30000) as download_info:
+            self.page.get_by_role("button", name="Export canonical assigned model JSON").click()
+        exported_path = download_info.value.path()
+        self.assertIsNotNone(exported_path)
+        import json
+        with open(exported_path, "r", encoding="utf-8") as stream:
+            exported = json.load(stream)
+        self.assertEqual(exported["record_type"], "main_structure_model")
+        self.assertEqual(exported["model_source"], "TEMPLATE: Fixed jacket (4-leg, tapered)")
+        self.assertEqual(len(exported["joints"]), 16)
+        self.assertEqual(len(exported["members"]), 40)
+        by_id = {row["joint_id"]: row for row in exported["joints"]}
+        self.assertAlmostEqual(by_id["N_0_0_0"]["x_m"], 0.0)
+        self.assertAlmostEqual(by_id["N_0_0_1"]["x_m"], 12.0)
+        self.assertAlmostEqual(by_id["N_3_0_0"]["x_m"], 2.0)
+        self.assertAlmostEqual(by_id["N_3_0_1"]["x_m"], 10.0)
+        self.assertAlmostEqual(by_id["N_0_1_0"]["y_m"], 10.0)
+        self.assertAlmostEqual(by_id["N_3_1_0"]["y_m"], 8.0)
+        self.assertEqual(exported["fem_handoff"]["status"], "INPUTS_ASSIGNED_NOT_SOLVED")
+        self.assertEqual(exported["engineering_status"], "REVIEW REQUIRED")
+
+        # Verify the same published canonical geometry is visible to the FEM page.
+        self.page.get_by_role("link", name="Load Cases & Response").click(timeout=30000)
+        self.page.get_by_text("1 · Support restraints", exact=True).wait_for(timeout=30000)
+        self.page.get_by_role("checkbox", name="N_0_0_0 · UX").wait_for(timeout=30000)
+        self.page.get_by_role("checkbox", name="N_3_1_1 · RZ").wait_for(timeout=30000)
+
 
 if __name__ == "__main__":
     unittest.main()
