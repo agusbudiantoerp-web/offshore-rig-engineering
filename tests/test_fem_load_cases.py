@@ -555,6 +555,77 @@ class FEMLoadCaseTests(unittest.TestCase):
                 delta=1e-6,
             )
 
+    def test_morison_combined_wave_and_current_matches_independent_vector_quadrature(self):
+        # Independently integrate all 12 consistent local end actions for
+        # combined Airy-wave velocity, steady current and wave acceleration.
+        rho, cd, cm = 1025.0, 1.15, 1.9
+        height, period, depth = 2.4, 8.5, 10.0
+        current, phase = 0.85, 0.41
+        diameter = self.profile["outer_diameter_m"]
+        omega = 2.0 * np.pi / period
+        k = wave_number(period, depth)
+        amplitude = height / 2.0
+        points, weights = np.polynomial.legendre.leggauss(192)
+        xis = 0.5 * (points + 1.0)
+        xis_weights = 0.5 * weights
+        R = np.asarray(self.assembly["element_data"][0]["rotation_local_from_global"])
+        length = float(self.assembly["element_data"][0]["length_m"])
+        expected = np.zeros(12)
+
+        for xi, weight in zip(xis, xis_weights):
+            z = -depth + xi * length
+            ratio = np.cosh(k * (z + depth)) / np.sinh(k * depth)
+            wave_velocity = amplitude * omega * ratio * np.cos(phase)
+            total_velocity = wave_velocity + current
+            acceleration = amplitude * omega**2 * ratio * np.sin(phase)
+            drag = 0.5 * rho * cd * diameter * abs(total_velocity) * total_velocity
+            inertia = rho * cm * (np.pi * diameter**2 / 4.0) * acceleration
+            q_local = R @ np.asarray([drag + inertia, 0.0, 0.0])
+
+            shape = np.zeros((3, 12))
+            shape[0, 0], shape[0, 6] = 1.0 - xi, xi
+            shape[1, [1, 5, 7, 11]] = [
+                1 - 3*xi**2 + 2*xi**3,
+                length*(xi - 2*xi**2 + xi**3),
+                3*xi**2 - 2*xi**3,
+                length*(-xi**2 + xi**3),
+            ]
+            shape[2, [2, 4, 8, 10]] = [
+                1 - 3*xi**2 + 2*xi**3,
+                -length*(xi - 2*xi**2 + xi**3),
+                3*xi**2 - 2*xi**3,
+                length*(-xi**2 + xi**3),
+            ]
+            expected += shape.T @ q_local * (weight * length)
+
+        case = build_load_case(self.model, self.assembly, {
+            "case_id": "WAVE_CURRENT_COMBINED",
+            "type": "WAVE_MORISON",
+            "water_density_kg_m3": rho,
+            "Cd": cd,
+            "Cm": cm,
+            "water_depth_m": depth,
+            "wave_height_m": height,
+            "wave_period_s": period,
+            "still_water_level_m": 0.0,
+            "current_speed_m_s": current,
+            "phase_rad": phase,
+            "direction_global": [1.0, 0.0, 0.0],
+        })
+        actual = np.asarray(case["element_loads_local"]["M1"], dtype=float)
+        np.testing.assert_allclose(actual, expected, rtol=3e-7, atol=2e-5)
+
+        # Verify the nonlinear combined-velocity drag is not silently treated
+        # as the sum of independently calculated wave-only/current-only drag.
+        wave_only = 0.5 * rho * cd * diameter * abs(
+            amplitude * omega * ratio * np.cos(phase)
+        ) * (amplitude * omega * ratio * np.cos(phase))
+        combined_drag = 0.5 * rho * cd * diameter * abs(
+            amplitude * omega * ratio * np.cos(phase) + current
+        ) * (amplitude * omega * ratio * np.cos(phase) + current)
+        self.assertNotAlmostEqual(float(combined_drag), float(wave_only), places=4)
+        self.assertEqual(case["engineering_status"], "REVIEW REQUIRED")
+
     def test_spanwise_morison_stress_and_displacement_scaling(self):
         case=build_load_case(self.model,self.assembly,{"case_id":"H2","type":"WAVE_MORISON",
             "water_depth_m":10,"wave_height_m":4,"wave_period_s":8,"still_water_level_m":0,
