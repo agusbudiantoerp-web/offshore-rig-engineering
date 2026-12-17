@@ -171,7 +171,10 @@ def build_load_case(model: dict, assembly: dict, case: dict) -> dict:
         # spanwise force recovery. Include one-sided samples around each
         # breakpoint so linear interpolation does not smear a finite load
         # jump across an entire 1/80 member interval.
-        sample_points=list(np.linspace(0.0,1.0,81))
+        # Morison loads vary nonlinearly with Airy kinematics; denser recovery
+        # samples reduce interpolation error between the analytically split wet/dry knots.
+        sample_count=321 if kind=="WAVE_MORISON" else 81
+        sample_points=list(np.linspace(0.0,1.0,sample_count))
         eps=1e-9
         for crossing in integration_breakpoints:
             sample_points.extend((max(0.0,crossing-eps),crossing,min(1.0,crossing+eps)))
