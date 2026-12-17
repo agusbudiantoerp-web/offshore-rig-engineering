@@ -343,6 +343,51 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertAlmostEqual(float(diagram["Mz_Nm"][-1]), 0.0, places=7)
         self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
 
+    def test_spanwise_recovery_matches_linear_triangular_distributed_load(self):
+        # Independent closed-form recovery for q(x)=q_max*x/L in local-y.
+        # End actions are prescribed from exact force and first-moment integrals,
+        # isolating the spanwise equilibrium recovery from the FEM solver.
+        length = 10.0
+        q_max = 120.0
+        stations = 41
+        xs = np.linspace(0.0, length, stations)
+        q_samples = np.linspace(0.0, q_max, 81)
+        total_shear = q_max * length / 2.0
+        fixed_end_moment = q_max * length**2 / 3.0
+        response = {
+            "member_responses": [{
+                "member_id": "M1",
+                "end_actions_local_N_Nm": [
+                    0.0, -total_shear, 0.0, 0.0, 0.0, -fixed_end_moment,
+                    0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                ],
+            }],
+            "joint_displacements": {"A": [0.0]*6, "B": [0.0]*6},
+        }
+        load_case = {
+            "element_distributed_load_local": {
+                "M1": [
+                    {"x_over_L": float(i / 80.0),
+                     "q_local_N_per_m": [0.0, float(q), 0.0]}
+                    for i, q in enumerate(q_samples)
+                ]
+            }
+        }
+        diagram = recover_member_force_diagrams(
+            self.model, self.assembly, response, load_case, stations=stations
+        )[0]
+        x = np.asarray(diagram["x_m"], dtype=float)
+        expected_shear = q_max * (length**2 - x**2) / (2.0 * length)
+        expected_moment = q_max * (
+            2.0 * length**3 - 3.0 * x * length**2 + x**3
+        ) / (6.0 * length)
+        np.testing.assert_allclose(diagram["Vy_N"], expected_shear, rtol=2e-5, atol=1e-5)
+        np.testing.assert_allclose(diagram["Mz_Nm"], expected_moment, rtol=2e-5, atol=1e-4)
+        self.assertAlmostEqual(float(diagram["Vy_N"][0]), total_shear, places=6)
+        self.assertAlmostEqual(float(diagram["Mz_Nm"][0]), fixed_end_moment, places=5)
+        self.assertAlmostEqual(float(diagram["Vy_N"][-1]), 0.0, places=6)
+        self.assertAlmostEqual(float(diagram["Mz_Nm"][-1]), 0.0, places=5)
+
     def test_spanwise_morison_stress_and_displacement_scaling(self):
         case=build_load_case(self.model,self.assembly,{"case_id":"H2","type":"WAVE_MORISON",
             "water_depth_m":10,"wave_height_m":4,"wave_period_s":8,"still_water_level_m":0,
