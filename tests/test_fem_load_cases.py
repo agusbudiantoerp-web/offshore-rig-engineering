@@ -422,11 +422,14 @@ class FEMLoadCaseTests(unittest.TestCase):
 
         result = solve_load_case(self.assembly, case, self.restraints)
         reaction = np.asarray(result["support_reactions"]["A"], dtype=float)
-        # The equivalent nodal forces act at z=-10 m and z=0 m. Their
-        # resultant acts at z=-5 m, so the global-Y moment is -5*F.
-        expected_applied_moment_y = -0.5 * length * expected_force
+        # Take moments about the restrained support A at z=-10 m.
+        # The equivalent nodal forces act at A and B, so their resultant
+        # has a +5 m lever arm from A and produces +5*F about global Y.
+        expected_applied_moment_y_about_support = 0.5 * length * expected_force
         self.assertAlmostEqual(reaction[0], -expected_force, places=6)
-        self.assertAlmostEqual(reaction[4], -expected_applied_moment_y, places=6)
+        self.assertAlmostEqual(
+            reaction[4], -expected_applied_moment_y_about_support, places=6
+        )
         self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
 
 
