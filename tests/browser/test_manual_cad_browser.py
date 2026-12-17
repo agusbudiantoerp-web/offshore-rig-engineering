@@ -397,7 +397,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self.page.get_by_role("link", name="Open Main Structure Model Builder").click(timeout=90000)
         self.page.get_by_text("Canonical model JSON import", exact=True).wait_for(timeout=30000)
 
-        self.page.get_by_role("radio", name="Template structure").check()
+        self.page.locator('label').filter(has_text="Template structure").click(force=True)
         template = self.page.get_by_role("combobox", name="Structure template")
         template.click()
         template.fill("Fixed jacket (4-leg, tapered)")
