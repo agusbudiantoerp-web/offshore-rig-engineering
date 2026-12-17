@@ -166,6 +166,33 @@ class FEMLoadCaseTests(unittest.TestCase):
         )
         self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
 
+    def test_manual_nodal_actions_are_included_in_generated_load_case_and_equilibrate(self):
+        applied = np.asarray([12500.0, -7500.0, 3200.0, 1500.0, -900.0, 600.0])
+        case = build_load_case(self.model, self.assembly, {
+            "case_id": "MANUAL_NODAL",
+            "type": "LIVE",
+            "manual_nodal_loads": {"B": applied.tolist()},
+        })
+        np.testing.assert_allclose(case["nodal_loads"]["B"], applied, atol=1e-10)
+        result = solve_load_case(self.assembly, case, self.restraints)
+        reaction = np.asarray(result["support_reactions"]["A"], dtype=float)
+        np.testing.assert_allclose(reaction[:3], -applied[:3], rtol=1e-10, atol=1e-7)
+        expected_moment = -np.cross(np.asarray([0.0, 0.0, 10.0]), applied[:3]) - applied[3:]
+        np.testing.assert_allclose(reaction[3:], expected_moment, rtol=1e-10, atol=1e-7)
+        self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
+
+    def test_manual_nodal_actions_reject_unknown_joint_and_invalid_vector(self):
+        with self.assertRaisesRegex(ValueError, "unknown joint"):
+            build_load_case(self.model, self.assembly, {
+                "case_id": "BAD_JOINT", "type": "LIVE",
+                "manual_nodal_loads": {"UNKNOWN": [0.0] * 6},
+            })
+        with self.assertRaisesRegex(ValueError, "six finite components"):
+            build_load_case(self.model, self.assembly, {
+                "case_id": "BAD_VECTOR", "type": "LIVE",
+                "manual_nodal_loads": {"B": [0.0, 1.0]},
+            })
+
     def test_wind_load_generates_transverse_member_action(self):
         case=build_load_case(self.model,self.assembly,{"case_id":"W1","type":"WIND",
             "wind_speed_m_s":35,"direction_global":[1,0,0],"drag_coefficient":1.2})
