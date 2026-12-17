@@ -36,7 +36,9 @@ def _member(member_id: str, kind: str, start: str, end: str, profile: dict) -> d
 
 def build_template(template: str, bay_x_m: float = 12.0, bay_y_m: float = 12.0,
                    height_m: float = 24.0, bays_z: int = 3,
-                   profile: dict | None = None) -> tuple[list[dict], list[dict]]:
+                   profile: dict | None = None,
+                   top_bay_x_m: float | None = None,
+                   top_bay_y_m: float | None = None) -> tuple[list[dict], list[dict]]:
     """Generate editable conceptual templates; dimensions are illustrative."""
     profile = profile or {"section_shape": "PIPE", "outer_diameter_m": 1.2,
                           "wall_thickness_m": 0.04, "material": "S355"}
@@ -53,30 +55,42 @@ def build_template(template: str, bay_x_m: float = 12.0, bay_y_m: float = 12.0,
         raise ValueError("bays_z must be a positive integer.")
     joints: list[dict] = []
     members: list[dict] = []
-    if template in ("Fixed jacket (4-leg)", "Fixed jacket (6-leg)"):
-        xs = [0.0, bay_x_m] if template.endswith("(4-leg)") else [0.0, bay_x_m, 2 * bay_x_m]
-        ys = [0.0, bay_y_m]
+    if template in ("Fixed jacket (4-leg)", "Fixed jacket (4-leg, tapered)", "Fixed jacket (6-leg)"):
+        tapered = template == "Fixed jacket (4-leg, tapered)"
+        x_count = 2 if template != "Fixed jacket (6-leg)" else 3
         levels = [height_m * i / bays_z for i in range(bays_z + 1)]
+        top_x = float(top_bay_x_m if top_bay_x_m is not None else bay_x_m)
+        top_y = float(top_bay_y_m if top_bay_y_m is not None else bay_y_m)
+        if tapered and (not math.isfinite(top_x) or not math.isfinite(top_y) or top_x <= 0 or top_y <= 0):
+            raise ValueError("Top jacket widths must be finite positive numbers.")
         for k, z in enumerate(levels):
+            ratio = z / height_m
+            width_x = bay_x_m + (top_x - bay_x_m) * ratio if tapered else bay_x_m
+            width_y = bay_y_m + (top_y - bay_y_m) * ratio if tapered else bay_y_m
+            xs = [width_x * i for i in range(x_count)]
+            ys = [0.0, width_y]
+            if tapered:
+                xs = [x + (bay_x_m - width_x) / 2.0 for x in xs]
+                ys = [y + (bay_y_m - width_y) / 2.0 for y in ys]
             for j, y in enumerate(ys):
                 for i, x in enumerate(xs):
                     joints.append(_joint(f"N_{k}_{j}_{i}", x, y, z))
         def node(k, j, i): return f"N_{k}_{j}_{i}"
-        for j in range(len(ys)):
-            for i in range(len(xs)):
+        for j in range(2):
+            for i in range(x_count):
                 for k in range(bays_z):
                     members.append(_member(f"LEG_{j}_{i}_{k+1}", "LEG", node(k,j,i), node(k+1,j,i), profile))
         for k in range(bays_z + 1):
-            for j in range(len(ys)):
-                for i in range(len(xs)-1):
+            for j in range(2):
+                for i in range(x_count-1):
                     members.append(_member(f"XBR_{k}_{j}_{i}", "HORIZONTAL", node(k,j,i), node(k,j,i+1), profile))
-            for i in range(len(xs)):
+            for i in range(x_count):
                 members.append(_member(f"YBR_{k}_{i}", "HORIZONTAL", node(k,0,i), node(k,1,i), profile))
         for k in range(bays_z):
-            for j in range(len(ys)):
-                for i in range(len(xs)-1):
+            for j in range(2):
+                for i in range(x_count-1):
                     members.append(_member(f"DIAG_X_{k}_{j}_{i}", "BRACE", node(k,j,i), node(k+1,j,i+1), profile))
-            for i in range(len(xs)):
+            for i in range(x_count):
                 members.append(_member(f"DIAG_Y_{k}_{i}", "BRACE", node(k,0,i), node(k+1,1,i), profile))
     elif template in ("Portal frame", "Pipe rack"):
         span = bay_x_m
