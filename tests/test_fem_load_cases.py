@@ -1084,5 +1084,96 @@ class FEMLoadCaseTests(unittest.TestCase):
                 self.assertEqual(case["engineering_status"], "REVIEW REQUIRED")
 
 
+    def test_morison_fully_above_swl_and_fully_below_seabed_have_zero_load(self):
+        # The two dry-domain limits must remain exactly unloaded, including
+        # the consistent nodal force and moment vector.
+        for z in (1.0, -11.0):
+            with self.subTest(centerline_elevation_m=z):
+                model = {**self.model, "joints": [
+                    {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": z},
+                    {"joint_id": "B", "x_m": 10.0, "y_m": 0.0, "z_m": z},
+                ]}
+                assembly = assemble_global_stiffness(model)
+                case = build_load_case(model, assembly, {
+                    "case_id": f"WAVE_DRY_LIMIT_{z}", "type": "WAVE_MORISON",
+                    "water_density_kg_m3": 1025.0, "Cd": 1.0, "Cm": 2.0,
+                    "water_depth_m": 10.0, "wave_height_m": 2.0,
+                    "wave_period_s": 8.0, "still_water_level_m": 0.0,
+                    "current_speed_m_s": 0.4, "phase_rad": 0.3,
+                    "direction_global": [0.0, 1.0, 0.0],
+                })
+                for sample in case["element_distributed_load_local"]["M1"]:
+                    np.testing.assert_array_equal(sample["q_local_N_per_m"], np.zeros(3))
+                np.testing.assert_allclose(case["element_loads_local"]["M1"], np.zeros(12), atol=1e-12)
+
+    def test_morison_partial_submergence_parameter_sweep_matches_independent_wrench_quadrature(self):
+        # Sweep wave period/height, current, diameter, depth and inclination.
+        # Every member crosses both seabed and SWL, so the independent
+        # high-order reference integrates only the analytically defined wet
+        # interval and compares the complete global force + moment wrench.
+        scenarios = [
+            {"depth": 8.0, "height": 1.2, "period": 6.5, "current": 0.2, "diameter": 0.30, "dx": 3.0},
+            {"depth": 10.0, "height": 2.4, "period": 8.5, "current": 0.85, "diameter": 0.40, "dx": 6.0},
+            {"depth": 14.0, "height": 3.0, "period": 11.0, "current": -0.35, "diameter": 0.55, "dx": 9.0},
+        ]
+        points, weights = np.polynomial.legendre.leggauss(256)
+        for index, item in enumerate(scenarios):
+            with self.subTest(scenario=index):
+                depth, height, period = item["depth"], item["height"], item["period"]
+                p0 = np.array([0.0, 0.0, -depth-2.0])
+                delta = np.array([item["dx"], 0.0, depth+4.0])
+                p1 = p0 + delta
+                profile = {**self.profile, "outer_diameter_m": item["diameter"],
+                           "wall_thickness_m": min(0.02, item["diameter"]/20.0)}
+                model = {**self.model, "joints": [
+                    {"joint_id": "A", "x_m": float(p0[0]), "y_m": float(p0[1]), "z_m": float(p0[2])},
+                    {"joint_id": "B", "x_m": float(p1[0]), "y_m": float(p1[1]), "z_m": float(p1[2])},
+                ], "profile_catalog": [profile]}
+                assembly = assemble_global_stiffness(model)
+                params = {
+                    "case_id": f"WAVE_SWEEP_{index}", "type": "WAVE_MORISON",
+                    "water_density_kg_m3": 1025.0, "Cd": 1.1, "Cm": 1.8,
+                    "water_depth_m": depth, "wave_height_m": height,
+                    "wave_period_s": period, "still_water_level_m": 0.0,
+                    "current_speed_m_s": item["current"], "phase_rad": 0.37,
+                    "direction_global": [0.0, 1.0, 0.0],
+                }
+                case = build_load_case(model, assembly, params)
+                element = assembly["element_data"][0]
+                R = np.asarray(element["rotation_local_from_global"], dtype=float)
+                length = float(element["length_m"])
+                axis = delta/length
+                direction = np.asarray(params["direction_global"], dtype=float)
+                transverse = direction - np.dot(direction, axis)*axis
+                left = ( -depth - p0[2] ) / delta[2]
+                right = ( 0.0 - p0[2] ) / delta[2]
+                xis = left + (right-left)*0.5*(points+1.0)
+                dxis = (right-left)*0.5*weights
+                omega = 2.0*np.pi/period
+                wave_number_value = wave_number(period, depth)
+                amplitude = height/2.0
+                expected_force = np.zeros(3)
+                expected_moment = np.zeros(3)
+                for xi, weight in zip(xis, dxis):
+                    point = p0 + xi*delta
+                    ratio = np.cosh(wave_number_value*(point[2]+depth))/np.sinh(wave_number_value*depth)
+                    velocity = amplitude*omega*ratio*np.cos(params["phase_rad"]) + item["current"]
+                    acceleration = amplitude*omega**2*ratio*np.sin(params["phase_rad"])
+                    drag = 0.5*1025.0*1.1*item["diameter"]*abs(velocity)*velocity
+                    inertia = 1025.0*1.8*(np.pi*item["diameter"]**2/4.0)*acceleration
+                    dforce = (drag+inertia)*transverse*(weight*length)
+                    expected_force += dforce
+                    expected_moment += np.cross(point, dforce)
+                fe = np.asarray(case["element_loads_local"]["M1"], dtype=float)
+                actual_force = R.T @ (fe[:3]+fe[6:9])
+                actual_moment = (
+                    np.cross(p0, R.T@fe[:3]) + R.T@fe[3:6]
+                    + np.cross(p1, R.T@fe[6:9]) + R.T@fe[9:12]
+                )
+                np.testing.assert_allclose(actual_force, expected_force, rtol=5e-7, atol=3e-5)
+                np.testing.assert_allclose(actual_moment, expected_moment, rtol=1e-6, atol=5e-4)
+                self.assertEqual(case["engineering_status"], "REVIEW REQUIRED")
+
+
 if __name__=="__main__":
     unittest.main()
