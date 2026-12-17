@@ -361,8 +361,18 @@ if mode == "3D CAD manual drawing":
 
 if mode == "Template structure":
     template = st.selectbox("Structure template", [
-        "Fixed jacket (4-leg)", "Fixed jacket (6-leg)", "Portal frame", "Pipe rack"
+        "Fixed jacket (4-leg)", "Fixed jacket (4-leg, tapered)",
+        "Fixed jacket (6-leg)", "Portal frame", "Pipe rack"
     ])
+    top_span_x = top_span_y = None
+    if template == "Fixed jacket (4-leg, tapered)":
+        st.markdown("#### Tapered jacket geometry")
+        st.caption("Atur jarak antar kaki pada elevasi atas secara terpisah dari dimensi kaki bawah. Taper dibuat simetris terhadap pusat jacket dan berubah linier sepanjang tinggi.")
+        tc1, tc2 = st.columns(2)
+        with tc1:
+            top_span_x = st.number_input("Top leg spacing X (m)", min_value=1.0, max_value=100.0, value=8.0, step=0.5, key="template_jacket_top_x")
+        with tc2:
+            top_span_y = st.number_input("Top leg spacing Y (m)", min_value=1.0, max_value=100.0, value=8.0, step=0.5, key="template_jacket_top_y")
     c1, c2, c3 = st.columns(3)
     with c1:
         span_x = st.number_input("Bay spacing X (m)", min_value=1.0, max_value=100.0, value=12.0, step=1.0)
@@ -372,7 +382,10 @@ if mode == "Template structure":
         height = st.number_input("Total height (m)", min_value=1.0, max_value=200.0, value=24.0, step=1.0)
     bays = st.number_input("Vertical bays", min_value=1, max_value=20, value=3, step=1)
     if st.button("Generate template model", type="primary"):
-        joints, members = build_template(template, span_x, span_y, height, int(bays), profile)
+        joints, members = build_template(
+            template, span_x, span_y, height, int(bays), profile,
+            top_bay_x_m=top_span_x, top_bay_y_m=top_span_y,
+        )
         _bump_main_structure_editor_revision()
         st.session_state["main_structure_joints"] = pd.DataFrame(joints)
         profile_row = {"profile_id": "MODEL_DEFAULT", "section_shape": profile["section_shape"],
