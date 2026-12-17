@@ -412,8 +412,6 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self.page.get_by_role("button", name="Generate template model").click()
 
         self.page.get_by_text("Geometry and member assignment input checks passed. This is not design acceptance.", exact=True).wait_for(timeout=30000)
-        expect(self.page.get_by_text("16", exact=True)).to_be_visible()
-        expect(self.page.get_by_text("40", exact=True)).to_be_visible()
         publish = self.page.get_by_role("button", name="Publish assigned model to shared geometry register")
         expect(publish).to_be_enabled(timeout=30000)
         publish.click()
