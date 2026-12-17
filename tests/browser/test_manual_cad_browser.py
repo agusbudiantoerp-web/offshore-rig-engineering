@@ -385,10 +385,11 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
 
         self.page.get_by_role("button", name="Assemble FEM and solve all load cases").click()
         self.page.get_by_text("Load cases solved.", exact=True).wait_for(timeout=30000)
-        # Streamlit data-editor gridcells can remain in the DOM while hidden.
-        # Require an actually visible rendered occurrence of each solved case ID.
-        self.page.locator("text=SEISMIC_BROWSER_01:visible").first.wait_for(timeout=30000)
-        self.page.locator("text=MANUAL_NODAL_BROWSER_01:visible").first.wait_for(timeout=30000)
+        # Assert the explicit accessible solved-case status, rather than
+        # relying on virtualized dataframe/gridcell text in the DOM.
+        self.page.get_by_text(
+            "Solved load cases: SEISMIC_BROWSER_01, MANUAL_NODAL_BROWSER_01", exact=True
+        ).wait_for(timeout=30000)
 
 
 if __name__ == "__main__":
