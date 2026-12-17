@@ -37,7 +37,28 @@ cols=["joint_id","UX","UY","UZ","RX","RY","RZ"]
 if st.session_state.get("s5_signature")!=restraint_signature:
     st.session_state["s5_restraints"]=pd.DataFrame([{"joint_id":j["joint_id"],**{k:False for k in cols[1:]}} for j in joints])
     st.session_state["s5_signature"]=restraint_signature
-rdf=st.data_editor(st.session_state["s5_restraints"],key="s5_restraints_"+suffix,disabled=["joint_id"],hide_index=True,use_container_width=True)
+# Use native, individually labelled checkboxes instead of a canvas-backed data
+# editor. This is more accessible and makes each of the six restrained DOFs
+# explicit and reliably testable in browser automation.
+stored=st.session_state["s5_restraints"].set_index("joint_id").to_dict("index")
+header=st.columns([1.5,1,1,1,1,1,1])
+header[0].markdown("**Joint**")
+for idx,dof in enumerate(cols[1:],start=1):
+    header[idx].markdown(f"**{dof}**")
+restraint_rows=[]
+for joint in joints:
+    jid=str(joint["joint_id"])
+    row=st.columns([1.5,1,1,1,1,1,1])
+    row[0].markdown(f"**{jid}**")
+    values={"joint_id":jid}
+    for idx,dof in enumerate(cols[1:],start=1):
+        key=f"s5_restraint_{suffix}_{jid}_{dof}"
+        values[dof]=row[idx].checkbox(
+            f"{jid} · {dof}", value=bool(stored.get(jid,{}).get(dof,False)),
+            key=key, label_visibility="collapsed",
+        )
+    restraint_rows.append(values)
+rdf=pd.DataFrame(restraint_rows,columns=cols)
 st.session_state["s5_restraints"]=rdf
 restraints={str(r["joint_id"]):[bool(r[k]) for k in cols[1:]] for r in rdf.to_dict("records")}
 st.subheader("2 · Load case definition")
