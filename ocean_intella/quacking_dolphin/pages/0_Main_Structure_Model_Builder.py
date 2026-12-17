@@ -27,6 +27,7 @@ from engineering_validation.geometry.member_assignment import (
     validate_member_assignments, validate_profile_catalog,
 )
 from engineering_validation.geometry.member_section_display import member_section_mesh
+from engineering_validation.geometry.member_junction_diagnostics import diagnose_member_junctions
 
 
 if "main_structure_profiles" not in st.session_state:
@@ -604,6 +605,60 @@ if joints_df is not None and members_df is not None:
     geometry_report = validate_geometry(legacy_joints, legacy_members)
     geometry_valid = geometry_report["valid"]
     assignment_valid = assignment_check["valid"]
+
+    with st.expander("Member junction topology diagnostics", expanded=False):
+        st.caption(
+            "Checks shared-node connectivity, member incidence, included centerline angles, "
+            "and distinct joint IDs located within the coordinate tolerance. It does not "
+            "calculate PIPE/BOX surface intersection or fabrication-joint geometry."
+        )
+        try:
+            junction_report = diagnose_member_junctions(legacy_joints, legacy_members)
+            j1, j2, j3 = st.columns(3)
+            j1.metric("Shared joints", junction_report["junction_count"])
+            j2.metric("Near-coincident pairs", len(junction_report["near_coincident_joint_pairs"]))
+            j3.metric("Isolated joints", len(junction_report["isolated_joint_ids"]))
+            if junction_report["junctions"]:
+                st.dataframe(
+                    [{
+                        "Joint": row["joint_id"],
+                        "Connected members": row["incident_count"],
+                        "Member IDs": ", ".join(row["incident_member_ids"]),
+                    } for row in junction_report["junctions"]],
+                    use_container_width=True, hide_index=True,
+                )
+                pair_rows = [
+                    {
+                        "Joint": row["joint_id"],
+                        "Member A": pair["member_a"],
+                        "Type A": pair["member_type_a"],
+                        "Section A": pair["section_shape_a"],
+                        "Member B": pair["member_b"],
+                        "Type B": pair["member_type_b"],
+                        "Section B": pair["section_shape_b"],
+                        "Included angle (deg)": round(pair["included_angle_deg"], 3),
+                    }
+                    for row in junction_report["junctions"]
+                    for pair in row["member_pairs"]
+                ]
+                if pair_rows:
+                    st.dataframe(pd.DataFrame(pair_rows), use_container_width=True, hide_index=True)
+            if junction_report["near_coincident_joint_pairs"]:
+                st.warning(
+                    "Distinct joint IDs are within the 1e-6 m coordinate tolerance. "
+                    "Review whether these should be merged; no automatic merge is performed."
+                )
+                st.dataframe(pd.DataFrame(junction_report["near_coincident_joint_pairs"]),
+                             use_container_width=True, hide_index=True)
+            if junction_report["isolated_joint_ids"]:
+                st.warning("Isolated joints detected: " + ", ".join(junction_report["isolated_joint_ids"]))
+            st.info(
+                "Topology diagnostics only. A shared joint does not prove that tubular/box "
+                "surfaces intersect correctly, nor that a weld, saddle, bevel or load-transfer "
+                "detail is adequate. Status: REVIEW REQUIRED."
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            st.warning(f"Junction diagnostics unavailable until geometry references are valid: {exc}")
 
     # Compare the live CAD draft with the last published model. Any geometry or
     # assignment edit makes prior FEM output unusable, even before republishing.
