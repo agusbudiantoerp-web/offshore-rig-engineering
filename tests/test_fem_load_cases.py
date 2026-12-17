@@ -131,6 +131,41 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertGreater(abs(result["joint_displacements"]["B"][2]),0.0)
         self.assertEqual(result["engineering_status"],"REVIEW REQUIRED")
 
+    def test_nodal_point_load_reaction_matches_recovered_member_end_actions(self):
+        applied = np.asarray([12500.0, -7500.0, 0.0, 0.0, 0.0, 0.0])
+        case = {
+            "case_id": "NODAL_POINT_LOAD",
+            "type": "NODAL",
+            "nodal_loads": {"B": applied.tolist()},
+            "element_loads_local": {},
+        }
+        result = solve_load_case(self.assembly, case, self.restraints)
+        reaction = np.asarray(result["support_reactions"]["A"], dtype=float)
+        np.testing.assert_allclose(
+            reaction[:3], -applied[:3], rtol=1e-10, atol=1e-7
+        )
+        position = np.asarray([0.0, 0.0, 10.0])
+        expected_reaction_moment = -np.cross(position, applied[:3])
+        np.testing.assert_allclose(
+            reaction[3:], expected_reaction_moment,
+            rtol=1e-10, atol=1e-7
+        )
+
+        end_local = np.asarray(
+            result["member_responses"][0]["end_actions_local_N_Nm"],
+            dtype=float,
+        )[:6]
+        rotation = self.assembly["element_data"][0]["rotation_local_from_global"]
+        recovered_global_end_action = np.concatenate((
+            rotation.T @ end_local[:3],
+            rotation.T @ end_local[3:],
+        ))
+        np.testing.assert_allclose(
+            recovered_global_end_action, reaction,
+            rtol=1e-10, atol=1e-7
+        )
+        self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
+
     def test_wind_load_generates_transverse_member_action(self):
         case=build_load_case(self.model,self.assembly,{"case_id":"W1","type":"WIND",
             "wind_speed_m_s":35,"direction_global":[1,0,0],"drag_coefficient":1.2})
