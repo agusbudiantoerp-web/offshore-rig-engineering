@@ -43,9 +43,7 @@ def _consistent_local_load(q_local: np.ndarray, length: float, breakpoints=()) -
     """Integrate varying local distributed force, splitting at known discontinuities."""
     L=float(length)
     fe=np.zeros(12)
-    # Twelve-point Gauss-Legendre integration on [0,1]. The higher order
-    # resolves the nonlinear |u|u Morison drag term more accurately than
-    # the former four-point rule for combined wave/current kinematics.
+    # Twelve-point Gauss-Legendre integration resolves nonlinear Morison drag.
     points, gauss_weights=np.polynomial.legendre.leggauss(12)
     cuts=sorted({0.0,1.0,*[float(x) for x in breakpoints if 0.0<float(x)<1.0]})
     for left,right in zip(cuts[:-1],cuts[1:]):
@@ -53,18 +51,17 @@ def _consistent_local_load(q_local: np.ndarray, length: float, breakpoints=()) -
         weights=(right-left)*0.5*gauss_weights
         for r,w in zip(xis,weights):
             q=np.asarray(q_local(r),dtype=float)
-        if q.shape!=(3,) or not np.all(np.isfinite(q)):
-            raise ValueError("Distributed load callback must return three finite local components.")
-        N=np.zeros((3,12))
-        # Axial linear interpolation.
-        N[0,0]=1-r; N[0,6]=r
-        # Local-y displacement and local-z rotation.
-        N[1,[1,5,7,11]]=[1-3*r*r+2*r**3,L*(r-2*r*r+r**3),3*r*r-2*r**3,L*(-r*r+r**3)]
-        # Local-z displacement and local-y rotation (sign convention).
-        N[2,[2,4,8,10]]=[1-3*r*r+2*r**3,-L*(r-2*r*r+r**3),3*r*r-2*r**3,L*(-r*r+r**3)]
-        fe += N.T@q*(w*L)
+            if q.shape!=(3,) or not np.all(np.isfinite(q)):
+                raise ValueError("Distributed load callback must return three finite local components.")
+            N=np.zeros((3,12))
+            # Axial linear interpolation.
+            N[0,0]=1-r; N[0,6]=r
+            # Local-y displacement and local-z rotation.
+            N[1,[1,5,7,11]]=[1-3*r*r+2*r**3,L*(r-2*r*r+r**3),3*r*r-2*r**3,L*(-r*r+r**3)]
+            # Local-z displacement and local-y rotation (sign convention).
+            N[2,[2,4,8,10]]=[1-3*r*r+2*r**3,-L*(r-2*r*r+r**3),3*r*r-2*r**3,L*(-r*r+r**3)]
+            fe += N.T@q*(w*L)
     return fe
-
 
 def _member_profile_map(model):
     return {str(p.get("profile_id")):p for p in model.get("profile_catalog",[])}
