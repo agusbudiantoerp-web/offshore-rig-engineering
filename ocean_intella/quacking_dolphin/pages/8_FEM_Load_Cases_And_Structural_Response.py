@@ -96,6 +96,28 @@ elif kind=="WAVE_MORISON":
     st.caption("Regular Airy wave + Morison drag/inertia; simplified projected width. No irregular spectra, shielding, diffraction or slamming.")
 else:
     st.caption("Dead load uses gross section area × assigned density × gravity. No buoyancy, marine growth, appurtenances or contents are inferred.")
+
+# Optional explicit joint actions are independent of generated member loads.
+# These are global-axis actions in N and N·m and remain attached to this case.
+manual_nodal={}
+with st.expander("Manual nodal actions · FX/FY/FZ (N), MX/MY/MZ (N·m)", expanded=False):
+    st.caption("Enter six global components per joint. Zero values are omitted. These actions are added to any generated effects in the selected load case.")
+    for joint in joints:
+        jid=str(joint["joint_id"])
+        action_cols=st.columns(6)
+        components=("FX","FY","FZ","MX","MY","MZ")
+        values=[]
+        for col,component in zip(action_cols,components):
+            unit="N" if component.startswith("F") else "N·m"
+            values.append(col.number_input(
+                f"{jid} {component} ({unit})",value=0.0,
+                key=f"s5_manual_{suffix}_{jid}_{component}",
+                help=f"Global {component} action applied at joint {jid}.",
+            ))
+        if any(value != 0.0 for value in values):
+            manual_nodal[jid]=values
+case["manual_nodal_loads"]=manual_nodal
+
 if "s5_cases" not in st.session_state or st.session_state.get("s5_case_signature")!=signature:
     st.session_state["s5_cases"]=[]; st.session_state["s5_case_signature"]=signature
 if st.button("Add / replace load case"):
