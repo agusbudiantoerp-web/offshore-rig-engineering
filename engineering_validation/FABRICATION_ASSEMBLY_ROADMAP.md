@@ -128,3 +128,25 @@ All outputs remain `PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PR
 - CI for Campaign D4 code snapshot bd6cbf78b27a8b4d2cc223e95b50d86b9b5adda9 completed SUCCESS in GitHub Actions run [#50254346756](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50254346756): all four jobs passed (unit-tests, streamlit-startup-smoke, manual-cad-browser, openscad-cad-reference). Unit tests: 573 passed, 2 skipped. The OpenSCAD reference job ran both the existing independent CSG scenarios and the new model-adapter saddle-only comparison; both tests passed. The CI-tested code snapshot is the commit above; this following roadmap-only update does not change engineering code.
 
 All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PROCUREMENT / IFC.
+
+
+## Campaign D5 — tubular saddle mesh convergence (2026-12-18)
+
+- Added a resolution-sensitivity runner for saddle-only Boolean solids at increasing circumferential section counts. It records per-member volume, surface area, watertightness and winding consistency at every resolution.
+- Successive-resolution relative changes are calculated for volume and surface area. The final pair must meet the configured numerical study thresholds (initial UI defaults: volume 1%, surface area 2%); all resolutions must retain valid topology and independent saddle checks.
+- Added a Streamlit action in Fabrication Assembly BOQ to run 48 / 72 / 96 / 128 circumferential sections and display the convergence table. Results are tied to source-model signature and selected joint.
+- Convergence status is explicitly a numerical geometry gate only. It never grants fabrication release and does not prove physical accuracy, weldability or structural capacity.
+- Added tests for converged and non-converged results, successive volume/area changes, and invalid resolution sequences.
+- CI for latest D5 code snapshot 7e2acf95f80fb6f443bc7b59225d5006c7008118 completed SUCCESS in GitHub Actions run [#50255545923](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50255545923): all four jobs passed (unit-tests, manual-cad-browser, streamlit-startup-smoke, openscad-cad-reference). Unit tests: 576 passed, 2 skipped.
+
+## Campaign D6 — eccentric / offset tubular intersection curves (2026-12-18)
+
+- Extended the analytical tubular joint geometry API with explicit joint_end_offsets_m, a mapping from incident member ID to a finite 3D end offset in metres at the selected joint.
+- Offset members receive a shifted end origin and a recomputed axis, length and orthonormal local frame toward the unchanged far endpoint. All outer/inner surface-pair intersection curves are then recomputed from the offset member axes.
+- The result explicitly reports whether the selected joint is eccentric/offset and records each applied offset. Unknown member IDs, non-finite offsets and zero-length offset members are rejected.
+- Boolean saddle solids are intentionally blocked when any non-zero offset is supplied. The current common-node Trimesh-Manifold and OpenSCAD references are not valid evidence for eccentric geometry; an offset-aware CSG adapter and independent reference must be developed before solid trimming.
+- Added tests for shifted frame origins, changed intersection curves, residual checks, invalid offsets, and the offset-solid safety gate.
+- CI validation is pending for the D6 code and tests. No physical offset-joint project model has yet been qualified.
+- No cut length, bevel, cope, root gap, weld quantity or structural capacity is calculated.
+
+All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PROCUREMENT / IFC.
