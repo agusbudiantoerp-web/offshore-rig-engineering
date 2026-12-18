@@ -21,7 +21,7 @@
 
 1. Add rule-assisted breakdown by jacket leg, elevation/bay, face, and selected member sets; retain manual override.
 2. Add assembly 3D isolation/explode view and assembly-level dimensions.
-3. Add drawing sheets: overall GA, assembly GA, member detail, connection detail, weld map, and cutting list.
+3. Extend the preliminary three-view SVG arrangement sheet into controlled GA sheets, then add member detail, connection detail, weld map, and cutting list.
 4. Add verified connection/fabrication geometry before deriving cut lengths, bevels, weld quantities, and fabrication mass.
 5. Add material take-off and BOQ export to XLSX/PDF with revision, units, source-model signature, and audit trail.
 6. Add drawing register, revision comparison, superseded-document control, and browser regression using a manually built jacket.
