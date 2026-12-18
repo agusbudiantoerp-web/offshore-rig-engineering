@@ -16,6 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from engineering_validation.geometry.assembly_drawing_svg import generate_subassembly_arrangement_svg
+from engineering_validation.geometry.fabrication_jacket_rules import suggest_jacket_assemblies
 from engineering_validation.geometry.fabrication_assembly import (
     generate_preliminary_boq,
     suggest_assemblies_by_elevation_and_type,
@@ -118,6 +119,42 @@ if suggestion:
         st.session_state["fabrication_boq_source_signature"] = None
         st.session_state["fabrication_assignment_revision"] += 1
         st.success("Suggested breakdown applied. Review and edit every assignment below.")
+        st.rerun()
+
+st.subheader("2A · Jacket leg / face / elevation breakdown")
+st.caption("Geometry-assisted suggestion identifies corner legs and members on the four plan-extreme jacket faces. Complete source members are never split automatically.")
+jacket_bands = st.number_input(
+    "Jacket elevation bands",
+    min_value=1, max_value=20, value=3, step=1,
+    key="fab_jacket_elevation_bands",
+)
+if st.button("Analyse jacket legs, faces & elevation bays", key="fab_suggest_jacket_rules"):
+    try:
+        st.session_state["fabrication_jacket_suggestion"] = suggest_jacket_assemblies(
+            joints, members, elevation_bands=int(jacket_bands)
+        )
+        st.session_state["fabrication_jacket_suggestion_error"] = ""
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        st.session_state["fabrication_jacket_suggestion_error"] = str(exc)
+        st.session_state["fabrication_jacket_suggestion"] = None
+if st.session_state.get("fabrication_jacket_suggestion_error"):
+    st.error(st.session_state["fabrication_jacket_suggestion_error"])
+jacket_suggestion = st.session_state.get("fabrication_jacket_suggestion")
+if jacket_suggestion:
+    st.dataframe(pd.DataFrame(jacket_suggestion["assemblies"]), use_container_width=True, hide_index=True)
+    st.markdown("**Member classification**")
+    st.dataframe(pd.DataFrame(jacket_suggestion["member_classification"]), use_container_width=True, hide_index=True)
+    if jacket_suggestion["crosses_elevation_band"]:
+        st.warning("Members cross elevation-band boundaries but remain whole source members: " + ", ".join(jacket_suggestion["crosses_elevation_band"]))
+    if jacket_suggestion["ambiguous_face_member_ids"]:
+        st.warning("Members cannot be assigned confidently to one jacket face. Review and manually allocate: " + ", ".join(jacket_suggestion["ambiguous_face_member_ids"]))
+    st.info("This is a grouping suggestion based on plan-extreme planes and midpoint elevation. It does not split members at assembly boundaries or define field joints.")
+    if st.button("Apply jacket leg / face suggestion (replace current assignments)", key="fab_apply_jacket_suggestion"):
+        st.session_state["fabrication_assemblies"] = jacket_suggestion["assemblies"]
+        st.session_state["fabrication_assignments"] = jacket_suggestion["assignments"]
+        st.session_state["fabrication_boq_result"] = None
+        st.session_state["fabrication_boq_source_signature"] = None
+        st.session_state["fabrication_assignment_revision"] += 1
         st.rerun()
 
 st.subheader("3 · Define sub-assemblies")
