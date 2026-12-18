@@ -427,11 +427,13 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         # Exercise the actual solid-display selector on the generated tapered jacket.
         display = self.page.get_by_role("combobox", name="Display mode")
         display.click()
-        # Streamlit's custom selectbox popup is not consistently exposed as
-        # ARIA role=option across supported frontend versions. Use the
-        # keyboard interaction supported by the combobox itself.
-        display.press("ArrowDown")
-        display.press("Enter")
+        # Select the explicit rendered option. Arrow-key navigation can leave
+        # the React-Aria combobox on its current value when the popup rerenders.
+        solid_option = self.page.get_by_role(
+            "option", name="Section Solid · PIPE / BOX dimensions", exact=True
+        )
+        solid_option.wait_for(state="visible", timeout=10000)
+        solid_option.click()
         expect(display).to_have_value("Section Solid · PIPE / BOX dimensions")
         plot = self.page.locator(".js-plotly-plot").first
         plot.wait_for(timeout=30000)
@@ -512,11 +514,17 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         # action is exercised rather than only the all-members preview.
         assembly_selector = self.page.get_by_role("combobox", name="Assembly to isolate")
         assembly_selector.click()
-        assembly_selector.press("ArrowDown")
-        assembly_selector.press("ArrowDown")
-        assembly_selector.press("Enter")
-        selected_assembly = assembly_selector.input_value()
-        self.assertNotIn(selected_assembly, ("ALL MEMBERS", "UNASSIGNED", ""))
+        assembly_options = self.page.get_by_role("option")
+        assembly_options.first.wait_for(state="visible", timeout=10000)
+        option_labels = assembly_options.all_inner_texts()
+        concrete_assemblies = [
+            label.strip() for label in option_labels
+            if label.strip() not in ("ALL MEMBERS", "UNASSIGNED", "")
+        ]
+        self.assertTrue(concrete_assemblies, f"No concrete assembly option rendered: {option_labels}")
+        selected_assembly = concrete_assemblies[0]
+        self.page.get_by_role("option", name=selected_assembly, exact=True).click()
+        expect(assembly_selector).to_have_value(selected_assembly)
         svg_button = self.page.get_by_role(
             "button", name="Download 3-view sub-assembly arrangement (SVG)"
         )
@@ -548,8 +556,12 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
             xlsx_button.click()
         xlsx_path = xlsx_download_info.value.path()
         self.assertIsNotNone(xlsx_path)
+        from io import BytesIO
         from openpyxl import load_workbook
-        workbook = load_workbook(xlsx_path, read_only=True, data_only=True)
+        with open(xlsx_path, "rb") as stream:
+            xlsx_payload = stream.read()
+        self.assertTrue(xlsx_payload.startswith(b"PK\\x03\\x04"), "XLSX download must be a ZIP/OOXML payload.")
+        workbook = load_workbook(BytesIO(xlsx_payload), read_only=True, data_only=True)
         self.assertEqual(workbook.sheetnames, [
             "Assembly Register", "Member Schedule", "Material BOQ", "Calculation Basis"
         ])
