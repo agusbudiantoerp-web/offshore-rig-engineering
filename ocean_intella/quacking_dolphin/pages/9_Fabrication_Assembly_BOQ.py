@@ -31,6 +31,34 @@ joints_df = st.session_state.get("main_structure_joints")
 members_df = st.session_state.get("main_structure_members")
 profiles_df = st.session_state.get("main_structure_profiles")
 
+# The fabrication workspace must also consume the published canonical handoff.
+# Navigating through FEM or another page must not make a valid published model
+# disappear merely because the editable builder draft is not the active source.
+published_model = st.session_state.get("main_structure_model")
+if isinstance(published_model, dict):
+    if joints_df is None or getattr(joints_df, "empty", True):
+        published_joints = published_model.get("joints") or []
+        if published_joints:
+            joints_df = pd.DataFrame(published_joints)
+    if members_df is None or getattr(members_df, "empty", True):
+        published_members = published_model.get("members") or []
+        if published_members:
+            members_df = pd.DataFrame(published_members)
+    if profiles_df is None or getattr(profiles_df, "empty", True):
+        published_profiles = published_model.get("profile_catalog") or published_model.get("profiles") or []
+        if published_profiles:
+            profiles_df = pd.DataFrame(published_profiles)
+
+# Last-resort shared Geometry Builder register for legacy handoff records.
+if joints_df is None or getattr(joints_df, "empty", True):
+    shared_joints = st.session_state.get("geometry_joints")
+    if shared_joints is not None and not getattr(shared_joints, "empty", True):
+        joints_df = shared_joints
+if members_df is None or getattr(members_df, "empty", True):
+    shared_members = st.session_state.get("geometry_members")
+    if shared_members is not None and not getattr(shared_members, "empty", True):
+        members_df = shared_members
+
 if joints_df is None or members_df is None or joints_df.empty or members_df.empty:
     st.warning("Belum ada canonical structure model pada session ini. Buat atau import model di Main Structure Model Builder terlebih dahulu.")
     st.stop()
