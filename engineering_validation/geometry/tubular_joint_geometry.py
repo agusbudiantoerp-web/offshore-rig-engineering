@@ -181,6 +181,8 @@ def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples
     else:
         leg_candidates=[str(m.get("member_id","")) for m in incident
                         if "LEG" in str(m.get("member_type",m.get("kind",""))).upper()]
+        if len(incident) >= 3:
+            raise ValueError("Three-member and multi-member joints require chord_member_id explicitly.")
         if len(leg_candidates)>1:
             raise ValueError("Multiple LEG members meet this joint; select chord_member_id explicitly.")
         chosen_chord=leg_candidates[0] if leg_candidates else max(frames,key=lambda f:f["outer_radius_m"])["member_id"]
