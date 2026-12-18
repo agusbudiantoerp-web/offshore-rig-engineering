@@ -1,0 +1,122 @@
+import unittest
+import numpy as np
+
+from engineering_validation.geometry.fem_nonlinear_element_2d import (
+    corotational_frame_internal_force_2d,
+    corotational_frame_tangent_2d,
+)
+
+
+class CorotationalFrameElement2DTests(unittest.TestCase):
+    def setUp(self):
+        self.coordinates = np.array([[0.0, 0.0], [3.0, 0.0]])
+        self.E = 200.0e9
+        self.area = 0.012
+        self.inertia = 8.0e-5
+
+    def force(self, displacement):
+        return corotational_frame_internal_force_2d(
+            self.coordinates, displacement, self.E, self.area, self.inertia
+        )
+
+    def tangent(self, displacement, step=2.0e-6):
+        return corotational_frame_tangent_2d(
+            self.coordinates, displacement, self.E, self.area, self.inertia,
+            relative_step=step,
+        )
+
+    def test_rigid_translation_and_rotation_produce_zero_internal_force(self):
+        angle = 0.37
+        rotation = np.array([
+            [np.cos(angle), -np.sin(angle)],
+            [np.sin(angle), np.cos(angle)],
+        ])
+        translation = np.array([2.4, -1.7])
+        moved = (rotation @ self.coordinates.T).T + translation
+        displacement = np.zeros(6)
+        displacement[:2] = moved[0] - self.coordinates[0]
+        displacement[2] = angle
+        displacement[3:5] = moved[1] - self.coordinates[1]
+        displacement[5] = angle
+        result = self.force(displacement)
+        np.testing.assert_allclose(
+            result["internal_force_N_Nm"], np.zeros(6), atol=2e-5, rtol=0.0
+        )
+        np.testing.assert_allclose(
+            result["basic_deformations_m_rad"], np.zeros(3), atol=1e-12
+        )
+
+    def test_axial_force_is_recovered_from_current_element_extension(self):
+        displacement = np.array([0.0, 0.0, 0.0, 0.003, 0.0, 0.0])
+        result = self.force(displacement)
+        expected = self.E * self.area / 3.0 * 0.003
+        self.assertAlmostEqual(result["axial_force_N"], expected, delta=1e-5)
+        self.assertEqual(
+            result["axial_force_convention"],
+            "TENSION_POSITIVE_COMPRESSION_NEGATIVE",
+        )
+
+    def test_internal_force_is_self_equilibrated(self):
+        displacement = np.array([0.0, 0.0, 0.0, 0.012, 0.018, 0.025])
+        force = self.force(displacement)["internal_force_N_Nm"]
+        np.testing.assert_allclose(force[0] + force[3], 0.0, atol=1e-7)
+        np.testing.assert_allclose(force[1] + force[4], 0.0, atol=1e-7)
+        moment = (
+            self.coordinates[0, 0] * force[1]
+            - self.coordinates[0, 1] * force[0] + force[2]
+            + (self.coordinates[1, 0] + displacement[3]) * force[4]
+            - (self.coordinates[1, 1] + displacement[4]) * force[3]
+            + force[5]
+        )
+        self.assertAlmostEqual(moment, 0.0, delta=1e-6)
+
+    def test_tangent_is_symmetric_and_matches_independent_directional_difference(self):
+        displacement = np.array([0.002, -0.004, 0.018, 0.021, 0.032, -0.011])
+        tangent = self.tangent(displacement)["tangent_global_N_per_m"]
+        np.testing.assert_allclose(tangent, tangent.T, rtol=0.0, atol=1e-7)
+
+        direction = np.array([0.31, -0.22, 0.17, -0.13, 0.29, -0.19])
+        direction[[0, 1, 3, 4]] *= 3.0
+        h = 3.0e-6
+        plus = displacement + h * direction
+        minus = displacement - h * direction
+        fp = self.force(plus)["internal_force_N_Nm"]
+        fm = self.force(minus)["internal_force_N_Nm"]
+        independent = (fp - fm) / (2.0*h)
+        predicted = tangent @ direction
+        relative_error = np.linalg.norm(predicted - independent) / max(
+            1.0, np.linalg.norm(independent)
+        )
+        self.assertLess(relative_error, 2.0e-5)
+
+    def test_zero_state_tangent_has_three_rigid_body_modes(self):
+        tangent = self.tangent(np.zeros(6))["tangent_global_N_per_m"]
+        eigenvalues = np.linalg.eigvalsh(tangent)
+        self.assertEqual(np.count_nonzero(np.abs(eigenvalues) < 1e-3), 3)
+        self.assertGreater(eigenvalues[-1], 0.0)
+
+    def test_invalid_and_collapsed_geometry_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.force(np.zeros(5))
+        with self.assertRaises(ValueError):
+            corotational_frame_internal_force_2d(
+                [[0.0, 0.0], [0.0, 0.0]], np.zeros(6),
+                self.E, self.area, self.inertia,
+            )
+        with self.assertRaises(ValueError):
+            self.force(np.array([0.0, 0.0, 0.0, -3.0, 0.0, 0.0]))
+        with self.assertRaises(ValueError):
+            corotational_frame_tangent_2d(
+                self.coordinates, np.zeros(6), self.E, self.area,
+                self.inertia, relative_step=0.1,
+            )
+
+    def test_audit_status_is_never_a_safety_approval(self):
+        force = self.force(np.zeros(6))
+        tangent = self.tangent(np.zeros(6))
+        self.assertEqual(force["engineering_status"], "REVIEW REQUIRED")
+        self.assertEqual(tangent["engineering_status"], "REVIEW REQUIRED")
+
+
+if __name__ == "__main__":
+    unittest.main()
