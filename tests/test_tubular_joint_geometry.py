@@ -75,6 +75,46 @@ class TubularJointGeometryTests(unittest.TestCase):
         self.assertFalse(result["boolean_trimmed_solids_generated"])
         self.assertFalse(result["fabrication_cut_geometry_verified"])
 
+    def test_eccentric_joint_offsets_shift_member_origin_and_intersection(self):
+        baseline = build_tubular_joint_geometry(
+            self.joints, self.members, self.profiles, "J0", samples=720
+        )
+        offset = build_tubular_joint_geometry(
+            self.joints, self.members, self.profiles, "J0", samples=720,
+            joint_end_offsets_m={"MY": (0.0, 0.0, 0.25)},
+        )
+        self.assertFalse(baseline["eccentric_or_offset_joint"])
+        self.assertTrue(offset["eccentric_or_offset_joint"])
+        frame = next(row for row in offset["frames"] if row["member_id"] == "MY")
+        self.assertEqual(frame["origin_m"], (0.0, 0.0, 0.25))
+        self.assertEqual(frame["joint_end_offset_m"], (0.0, 0.0, 0.25))
+        self.assertNotEqual(
+            baseline["member_pairs"][0]["curves"]["OUTER_A__OUTER_B"],
+            offset["member_pairs"][0]["curves"]["OUTER_A__OUTER_B"],
+        )
+        self.assertTrue(offset["member_pairs"][0]["intersection_found"])
+        self.assertLess(offset["member_pairs"][0]["max_outer_outer_residual_m"], 1e-8)
+        self.assertIn("NO OFFSET CSG SOLID", offset["geometry_validation_status"])
+
+    def test_offset_joint_boolean_solid_is_blocked_until_csg_is_validated(self):
+        with self.assertRaisesRegex(ValueError, "offset-aware CSG reference"):
+            build_tubular_joint_geometry(
+                self.joints, self.members, self.profiles, "J0",
+                build_solids=True, joint_end_offsets_m={"MY": (0.0, 0.0, 0.25)},
+            )
+
+    def test_invalid_or_nonincident_joint_offsets_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "finite 3-vector"):
+            build_tubular_joint_geometry(
+                self.joints, self.members, self.profiles, "J0",
+                joint_end_offsets_m={"MY": (0.0, float("nan"), 0.0)},
+            )
+        with self.assertRaisesRegex(ValueError, "non-incident members"):
+            build_tubular_joint_geometry(
+                self.joints, self.members, self.profiles, "J0",
+                joint_end_offsets_m={"OTHER": (0.0, 0.0, 0.1)},
+            )
+
     def test_non_pipe_and_parallel_axes_are_rejected(self):
         bad_profiles = [{"profile_id": "P1", "section_shape": "BOX",
                          "section_width_m": 1.0, "section_depth_m": 1.0,
