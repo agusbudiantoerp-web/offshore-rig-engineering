@@ -17,6 +17,7 @@ def build_tubular_joint_mesh_convergence(
     volume_tolerance=0.01,
     area_tolerance=0.02,
     chord_member_id=None,
+    joint_end_offsets_m=None,
 ):
     """Compare saddle-only Boolean solids at increasing circumferential meshes.
 
@@ -45,6 +46,7 @@ def build_tubular_joint_mesh_convergence(
             samples=samples, build_solids=True,
             chord_member_id=chord_member_id,
             circumferential_sections=resolution,
+            joint_end_offsets_m=joint_end_offsets_m,
         )
         solids = {}
         for row in result["solid_geometry"]["member_solids"]:
@@ -89,6 +91,11 @@ def build_tubular_joint_mesh_convergence(
     passed = all_topology_valid and all_saddle_checks_pass and final_pair_converged
     return {
         "joint_id": str(joint_id),
+        "joint_end_offsets_m": dict(joint_end_offsets_m or {}),
+        "eccentric_or_offset_joint": any(
+            math.sqrt(sum(float(v) ** 2 for v in offset)) > 0.0
+            for offset in (joint_end_offsets_m or {}).values()
+        ),
         "method": "SADDLE-ONLY BOOLEAN MESH RESOLUTION SENSITIVITY",
         "resolutions": list(resolutions),
         "volume_relative_tolerance": float(volume_tolerance),
