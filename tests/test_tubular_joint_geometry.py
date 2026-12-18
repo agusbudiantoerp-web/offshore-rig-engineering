@@ -94,14 +94,26 @@ class TubularJointGeometryTests(unittest.TestCase):
         )
         self.assertTrue(offset["member_pairs"][0]["intersection_found"])
         self.assertLess(offset["member_pairs"][0]["max_outer_outer_residual_m"], 1e-8)
-        self.assertIn("NO OFFSET CSG SOLID", offset["geometry_validation_status"])
+        self.assertEqual(offset["geometry_validation_status"], "OFFSET SADDLE SOLID REVIEW")
 
-    def test_offset_joint_boolean_solid_is_blocked_until_csg_is_validated(self):
-        with self.assertRaisesRegex(ValueError, "offset-aware CSG reference"):
-            build_tubular_joint_geometry(
-                self.joints, self.members, self.profiles, "J0",
-                build_solids=True, joint_end_offsets_m={"MY": (0.0, 0.0, 0.25)},
-            )
+    def test_offset_joint_boolean_solid_is_generated_but_remains_review_required(self):
+        result = build_tubular_joint_geometry(
+            self.joints, self.members, self.profiles, "J0",
+            build_solids=True, joint_end_offsets_m={"MY": (0.0, 0.0, 0.25)},
+        )
+        self.assertTrue(result["eccentric_or_offset_joint"])
+        self.assertTrue(result["boolean_trimmed_solids_generated"])
+        self.assertFalse(result["bevel_preparation_applied"])
+        self.assertEqual(
+            result["solid_geometry"]["joint_end_offsets_m"]["MY"],
+            [0.0, 0.0, 0.25],
+        )
+        self.assertEqual(result["solid_geometry"]["independent_bevel_checks"], [])
+        self.assertIn("OFFSET SADDLE SOLID", result["geometry_validation_status"])
+        self.assertIn(
+            result["solid_geometry"]["independent_saddle_checks"][0]["validation_status"],
+            {"PASS", "REVIEW REQUIRED"},
+        )
 
     def test_invalid_or_nonincident_joint_offsets_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "finite 3-vector"):
