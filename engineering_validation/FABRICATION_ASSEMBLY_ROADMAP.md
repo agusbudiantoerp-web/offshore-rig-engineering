@@ -236,3 +236,17 @@ All FEM outputs remain PRELIMINARY — REVIEW REQUIRED. No design certification 
 - Preserve the first-order linear FEM solver and its existing regression baselines unchanged.
 
 All FEM outputs remain PRELIMINARY — REVIEW REQUIRED. No design certification or engineering release is implied.
+
+
+### F1 follow-up — classical column end-restraint benchmark CI close-out (2026-12-18)
+
+- Added a separate ideal-column eigenvalue benchmark for fixed-free, fixed-pinned, and fixed-fixed restraints, retaining the pinned-pinned Euler benchmark as the prior regression anchor.
+- Analytical roots use mu = pi/2 (fixed-free), mu = 4.493409457909064 (fixed-pinned, first positive root of tan(mu) = mu), and mu = 2 pi (fixed-fixed), with P_cr = mu^2 E I / L^2.
+- The benchmark assembles elastic and unit-compression geometric stiffness matrices from cubic-Hermite beam elements and compares the lowest positive real eigenvalue with the corresponding classical reference.
+- Added regression coverage for end-restraint analytical loads, mesh-refinement error reduction, length/slenderness scaling (doubling length reduces analytical critical load by a factor of four), and invalid restraints/mesh inputs.
+- CI run [#50292148095](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50292148095) completed SUCCESS, all four jobs passed; unit tests ran 596 tests, 4 skipped.
+- CI run [#50292153307](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50292153307) completed SUCCESS, all four jobs passed; unit tests ran 599 tests, 4 skipped.
+- These are ideal prismatic Euler-Bernoulli column eigenvalue verification cases only. They do not establish general frame stability, second-order equilibrium, imperfections, residual stress, material nonlinearity, post-buckling behavior, or design-code resistance.
+- Next gate: add an independently derived slenderness sweep across more than one section/material set and verify nondimensional scaling. After that, design a separate 3D frame P-Delta iteration implementation with load stepping, tangent stiffness, convergence criteria, and force/moment equilibrium residual checks. Keep it isolated from the first-order linear solver until independently validated.
+
+All FEM outputs remain PRELIMINARY — REVIEW REQUIRED. No design certification or engineering release is implied.
