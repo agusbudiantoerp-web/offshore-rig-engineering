@@ -159,7 +159,19 @@ All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PRO
 - The independent quadratic saddle reference is evaluated from each branch's translated origin and the translated chord cutter axis. The OpenSCAD CSG reference uses the translated member endpoints and the same explicit chord cutter coordinates, with a separate Boolean engine.
 - The canonical model adapter now passes its joint-end offsets into the solid builder. Offset saddle-only solid generation is enabled; offset bevel preparation remains explicitly blocked.
 - Added an OpenSCAD regression for an eccentric brace joint. It checks watertightness, winding consistency, positive branch volume, independent saddle residual status and OpenSCAD-vs-Manifold relative volume agreement within 3%. Added guard tests for unknown member offsets and blocked bevel preparation.
-- Numerical evidence from the latest CI is pending. Runs #1244 and #1245 were still in progress at the time of this update; no pass is claimed for the offset-aware CSG workflow until the latest run completes.
+- CI validation: GitHub Actions run [#50261293145](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50261293145), code snapshot `f62144f56d3ecf1594e279c225d714ea5c804867`, completed SUCCESS with all four jobs passing. Unit tests: 581 run, 3 skipped. OpenSCAD CAD reference: 4 tests passed, including the eccentric brace saddle comparison. Manual CAD browser: 3 tests passed. Streamlit startup smoke: passed. The independent eccentric saddle quadratic retains the projected branch-joint offset relative to the chord axis; this term vanishes for the common-node case.
 - The supported geometry remains ideal straight circular cylinders with translated member ends. This does not qualify multi-member fabrication, measured eccentricity tolerances, ovality, taper, bevel, cope, root gap, cut length, weld quantity or structural capacity.
+
+All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PROCUREMENT / IFC.
+
+
+## Campaign D6.3 — offset geometry verification matrix (next validation stage)
+
+- Expand eccentric-joint verification beyond the single demonstrated Y-offset case: isolated X, Y and Z offsets, combined three-axis offsets, and brace inclination cases spanning representative acute and obtuse configurations where the geometry remains well-conditioned.
+- Add a three-member LEG–BRACE–HORIZONTAL offset scenario with an explicitly selected chord. Verify that every offset member frame and pairwise intersection curve is recomputed from its translated endpoint; reject ambiguous chord selection and degenerate/near-parallel intersections.
+- For supported saddle-only solid cases, compare Manifold results with independently generated OpenSCAD CSG. Record watertightness, winding, positive volume, independent saddle residuals, and volume agreement; do not relax tolerances to obtain a pass.
+- Extend mesh-resolution sensitivity to eccentric cases and report volume/surface-area convergence separately for each trimmed member. Convergence remains a numerical geometry check, not physical or fabrication qualification.
+- Preserve the explicit bevel-preparation block for offset joints. No cut length, cope allowance, bevel, root gap, weld quantity or structural capacity is enabled by this campaign.
+- D6.3 remains pending implementation and CI.
 
 All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PROCUREMENT / IFC.
