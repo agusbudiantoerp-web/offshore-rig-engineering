@@ -89,6 +89,29 @@ class CorotationalFrameElement2DTests(unittest.TestCase):
         )
         self.assertLess(relative_error, 2.0e-5)
 
+    def test_zero_state_tangent_matches_linear_2d_frame_matrix(self):
+        # Independent textbook Euler-Bernoulli 2D frame stiffness, local/global
+        # axes coincide for this horizontal member.
+        L = 3.0
+        EA_L = self.E * self.area / L
+        EI = self.E * self.inertia
+        k = np.zeros((6, 6))
+        k[0, 0] = k[3, 3] = EA_L
+        k[0, 3] = k[3, 0] = -EA_L
+        b = EI / L**3 * np.array([
+            [12.0, 6.0*L, -12.0, 6.0*L],
+            [6.0*L, 4.0*L**2, -6.0*L, 2.0*L**2],
+            [-12.0, -6.0*L, 12.0, -6.0*L],
+            [6.0*L, 2.0*L**2, -6.0*L, 4.0*L**2],
+        ])
+        k[np.ix_([1, 2, 4, 5], [1, 2, 4, 5])] = b
+        actual = self.tangent(np.zeros(6), step=1.0e-7)[
+            "tangent_global_N_per_m"
+        ]
+        relative_error = np.linalg.norm(actual-k) / np.linalg.norm(k)
+        self.assertLess(relative_error, 1.0e-7)
+        np.testing.assert_allclose(actual, k, rtol=1.0e-7, atol=1.0e-3)
+
     def test_zero_state_tangent_has_three_rigid_body_modes(self):
         tangent = self.tangent(np.zeros(6))["tangent_global_N_per_m"]
         eigenvalues = np.linalg.eigvalsh(tangent)
