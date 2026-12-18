@@ -429,9 +429,12 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         # Streamlit's BaseWeb selectbox is a searchable combobox; filling the
         # visible input selects the exact label reliably without depending on
         # popup-only ARIA option nodes that are not exposed in headless Chromium.
-        display.fill("Section Solid · PIPE / BOX dimensions")
-        display.press("Enter")
+        display.click()
+        self.page.get_by_text("Section Solid · PIPE / BOX dimensions", exact=True).last.click()
         expect(display).to_have_value("Section Solid · PIPE / BOX dimensions")
+        self.page.get_by_text(
+            "Section-solid preview: 40/40 members rendered as meshes.", exact=True
+        ).wait_for(timeout=30000)
         # The page can contain more than one Plotly graph. Inspect every graph
         # and wait for the generated structure preview, not an unrelated first
         # graph that may still be showing an earlier wireframe.
@@ -563,7 +566,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         from openpyxl import load_workbook
         with open(xlsx_path, "rb") as stream:
             xlsx_payload = stream.read()
-        self.assertTrue(xlsx_payload.startswith(b"PK\\x03\\x04"), "XLSX download must be a ZIP/OOXML payload.")
+        self.assertEqual(xlsx_payload[:4], bytes.fromhex("504b0304"), "XLSX download must be a ZIP/OOXML payload.")
         workbook = load_workbook(BytesIO(xlsx_payload), read_only=True, data_only=True)
         self.assertEqual(workbook.sheetnames, [
             "Assembly Register", "Member Schedule", "Material BOQ", "Calculation Basis"
@@ -571,7 +574,8 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         basis_rows = list(workbook["Calculation Basis"].iter_rows(values_only=True))
         basis = {row[0]: row[1] for row in basis_rows[1:] if row and row[0] is not None}
         self.assertEqual(basis.get("Status"), "REVIEW REQUIRED")
-        self.assertIn("SHA-256", basis.get("Source model SHA-256", ""))
+        self.assertEqual(len(basis.get("Source model SHA-256", "")), 64)
+        self.assertTrue(all(ch in "0123456789abcdef" for ch in basis["Source model SHA-256"]))
         self.assertIn("bevel", basis.get("Excluded quantities", ""))
         workbook.close()
 
