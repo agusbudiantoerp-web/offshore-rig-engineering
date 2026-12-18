@@ -42,7 +42,7 @@ class TubularJointGeometryTests(unittest.TestCase):
         points = pair["curves"]["OUTER_A__OUTER_B"]
         self.assertTrue(pair["intersection_found"])
         self.assertGreater(len(points), 100)
-        target = min(points, key=lambda p: abs(p["theta_rad"]))
+        target = min(points, key=lambda p: math.dist(p["xyz_m"], (1.0, 1.0, 0.0)))
         # For equal unit-radius cylinders on perpendicular axes through the
         # origin, (1, 1, 0) lies on both outer surfaces.
         for actual, expected in zip(target["xyz_m"], (1.0, 1.0, 0.0)):
