@@ -110,13 +110,22 @@ def _independent_saddle_reference(branch: dict, chord: dict,
     e1 /= np.linalg.norm(e1)
     e2 = np.cross(u, e1)
     projection = np.eye(3) - np.outer(v, v)
+    # The branch joint origin may be eccentric to the chord axis. Retain its
+    # projected offset in the quadratic; omitting this term is only valid for
+    # a common-node (zero-eccentricity) joint.
+    joint_from_chord = joint - c_near
+    projected_joint = projection @ joint_from_chord
     a = float(u @ projection @ u)
     angles = np.linspace(0.0, 2.0 * math.pi, samples, endpoint=False)
     points = []
     for theta in angles:
         radial = rb * (math.cos(theta) * e1 + math.sin(theta) * e2)
-        b = 2.0 * float(u @ projection @ radial)
-        c = float(radial @ projection @ radial - rc * rc)
+        b = 2.0 * float(u @ (projected_joint + projection @ radial))
+        c = float(
+            joint_from_chord @ projection @ joint_from_chord
+            + 2.0 * joint_from_chord @ projection @ radial
+            + radial @ projection @ radial - rc * rc
+        )
         discriminant = b * b - 4.0 * a * c
         if discriminant < 0:
             continue
