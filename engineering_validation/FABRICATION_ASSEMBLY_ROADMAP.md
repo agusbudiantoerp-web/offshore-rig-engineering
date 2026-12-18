@@ -175,3 +175,21 @@ All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PRO
 - D6.3 remains pending implementation and CI.
 
 All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PROCUREMENT / IFC.
+
+## Campaign D6.3 — eccentric intersection verification matrix and multi-member chord governance (2026-12-18)
+
+- Added an offset verification matrix covering independent X, Y and Z offsets and a combined XYZ offset. Tests verify translated local-frame origins, eccentric-joint flags, sampled outer/outer intersection availability and residuals below 1e-8 m.
+- Added a brace-inclination matrix at 30°, 45°, 60°, 120°, 135° and 150° with a transverse eccentric offset. All cases retain a sampled intersection and residuals below 1e-8 m.
+- Multi-member analytical joints (three or more incident members) now require an explicit `chord_member_id`; the adapter no longer silently chooses a chord based on a single LEG classification. A three-member LEG–BRACE–HORIZONTAL test verifies the explicit selection and all three pairwise intersection results.
+- Eccentric mesh-convergence inputs are supported by the D5 resolution-sensitivity runner. The selected offsets and eccentric-joint flag are retained in its result so runs can be traced to their geometry inputs.
+- CI run [#50263346095](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50263346095) completed SUCCESS, all four jobs passed: unit-tests, OpenSCAD CAD reference, manual CAD browser and Streamlit startup.
+- CI run [#50263424860](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50263424860) completed SUCCESS, all four jobs passed on the latest D6.3 test snapshot, including the brace-inclination matrix.
+- Relevant code/test commits: `dc7776691d7e94e3e5b08ff12b04fe037680b65a`, `328e75efcc54ecc0c3e64f2dda9a8d6c03f15456`, `06e1454ae4f8cea6369f4e961c93bf34537d5d5e`, `5da2f4f65c447fd66f41d127c5cc5bd829c34598`, `eafa739b486f9471d4e7eb35e74fd1a89a94005d`, and `fa9868cfa0e6b8b0e1e67e1cd7ae398fa4025270`.
+- Scope remains analytical surface-intersection verification plus the existing eccentric two-member saddle-solid/OpenSCAD reference. The three-member case is currently validated for analytical pairwise curves and explicit chord governance; an independent multi-member eccentric Boolean reference has not yet been established.
+- No bevel, cope, root gap, cut length, weld quantity, fabrication tolerance qualification or structural connection capacity is released by this campaign.
+
+### D6.3 close-out and next validation
+
+- D6.3's implemented analytical and regression scope above is CI-green. The broader eccentric solid qualification remains open.
+- Next: extend the independent OpenSCAD/Manifold reference matrix to multiple eccentric directions and brace inclinations; add offset-aware mesh-convergence regression for at least one eccentric geometry; then assess whether multi-member solid trimming needs a distinct multi-chord/cutter definition rather than assuming one chord cutter is sufficient.
+- Do not enable fabrication cut-detail, bevel/cope or weld-quantity calculations from these results. Maintain PRELIMINARY / REVIEW REQUIRED / NOT FOR FABRICATION / PROCUREMENT / IFC status.
