@@ -21,6 +21,11 @@ from engineering_validation.geometry.fabrication_assembly import (
     suggest_assemblies_by_elevation_and_type,
 )
 from engineering_validation.geometry.fabrication_boq_xlsx import build_preliminary_boq_xlsx
+from engineering_validation.geometry.member_connection_detail_drawings import (
+    build_connection_detail_readiness,
+    generate_connection_review_svg,
+    generate_member_detail_svg,
+)
 from engineering_validation.geometry.fabrication_boq_state import (
     canonical_fabrication_model_signature,
     invalidate_fabrication_boq,
@@ -345,6 +350,72 @@ if assemblies:
             )
         except (KeyError, TypeError, ValueError, OverflowError) as exc:
             st.info("3-view drawing is not available yet: " + str(exc))
+
+
+    st.markdown("**Member detail drawing**")
+    detail_member_ids = sorted(mid for mid in preview_ids if mid in set(member_ids))
+    if detail_member_ids:
+        selected_detail_member = st.selectbox(
+            "Select member for detail sheet", detail_member_ids, key="fab_member_detail_selection"
+        )
+        try:
+            member_detail_svg = generate_member_detail_svg(
+                joints, drawing_members, selected_detail_member, profiles,
+                drawing_number=f"MEM-{selected_detail_member}-DET",
+                revision=drawing_revision,
+            )
+            st.download_button(
+                "Download member detail drawing (SVG)",
+                data=member_detail_svg.encode("utf-8"),
+                file_name=f"MEM-{re.sub(r'[^A-Za-z0-9_.-]+', '_', selected_detail_member)}-detail.svg",
+                mime="image/svg+xml",
+                key="fab_download_member_detail_svg",
+            )
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            st.warning("Member detail drawing blocked: " + str(exc))
+    else:
+        st.caption("No source member is available in this assembly for a member detail sheet.")
+
+    st.markdown("**Connection detail review schematic**")
+    try:
+        connection_readiness = build_connection_detail_readiness(joints, drawing_members, profiles)
+        assembly_connection_rows = [
+            row for row in connection_readiness["connections"]
+            if any(entry["member_id"] in preview_ids for entry in row["incident_members"])
+        ]
+        if assembly_connection_rows:
+            connection_options = [row["joint_id"] for row in assembly_connection_rows]
+            selected_connection = st.selectbox(
+                "Select shared joint for connection review",
+                connection_options, key="fab_connection_review_selection",
+            )
+            selected_connection_row = next(
+                row for row in assembly_connection_rows if row["joint_id"] == selected_connection
+            )
+            st.warning(
+                "Geometry gate BLOCKED: shared-node topology is available, but physical surface "
+                "intersection / cope / saddle / bevel / root-gap geometry is not verified. "
+                "This export is a review schematic, not a fabrication detail."
+            )
+            with st.expander("Connection detail eligibility blockers"):
+                for blocker in selected_connection_row["blockers"]:
+                    st.write("- " + blocker)
+            connection_svg = generate_connection_review_svg(
+                joints, drawing_members, selected_connection, profiles,
+                drawing_number=f"CONN-{selected_connection}-REVIEW",
+                revision=drawing_revision,
+            )
+            st.download_button(
+                "Download connection review schematic (SVG)",
+                data=connection_svg.encode("utf-8"),
+                file_name=f"CONN-{re.sub(r'[^A-Za-z0-9_.-]+', '_', selected_connection)}-review.svg",
+                mime="image/svg+xml",
+                key="fab_download_connection_review_svg",
+            )
+        else:
+            st.caption("No multi-member shared joint is associated with the selected assembly.")
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        st.warning("Connection review schematic blocked: " + str(exc))
 
 
 st.subheader("6 · Generate preliminary BOQ")
