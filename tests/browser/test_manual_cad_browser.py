@@ -493,7 +493,16 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         fabrication_link.click()
         self.page.get_by_text("Sub-Assembly & Fabrication BOQ", exact=True).wait_for(timeout=30000)
 
-        self.page.get_by_role("button", name="Generate automatic breakdown suggestion").click()
+        suggestion_button = self.page.get_by_role("button", name="Generate automatic breakdown suggestion")
+        try:
+            suggestion_button.wait_for(state="visible", timeout=15000)
+        except Exception as exc:
+            self.fail(
+                "Fabrication workspace did not render its assembly suggestion control. "
+                f"Visible page text: {self.page.locator('body').inner_text()[:8000]}; "
+                f"browser diagnostics: {self.browser_diagnostics}; wait error: {exc}"
+            )
+        suggestion_button.click()
         self.page.get_by_text("source members assigned by suggestion", exact=False).wait_for(timeout=30000)
         self.page.get_by_role(
             "button", name="Apply suggested breakdown (replace current assignments)"
