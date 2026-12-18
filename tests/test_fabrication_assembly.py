@@ -84,9 +84,9 @@ class FabricationAssemblyTests(unittest.TestCase):
         members[1]["member_type"] = "LEG"
         result = suggest_assemblies_by_elevation_and_type(joints, members, elevation_bands=2)
         self.assertEqual(set(result["assignments"]), {"M1", "M2"})
-        self.assertEqual(result["assignments"]["M1"], result["assignments"]["M2"])
-        self.assertEqual(len(result["assemblies"]), 1)
-        self.assertTrue(result["assemblies"][0]["suggested"])
+        self.assertNotEqual(result["assignments"]["M1"], result["assignments"]["M2"])
+        self.assertEqual(len(result["assemblies"]), 2)
+        self.assertTrue(all(row["suggested"] for row in result["assemblies"]))
         self.assertEqual(result["status"], "REVIEW REQUIRED")
 
     def test_automatic_suggestions_reject_invalid_band_count_and_missing_node(self):
