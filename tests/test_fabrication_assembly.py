@@ -1,5 +1,6 @@
 import math
 import unittest
+import xml.etree.ElementTree as ET
 
 from engineering_validation.geometry.assembly_drawing_svg import generate_subassembly_arrangement_svg\nfrom engineering_validation.geometry.fabrication_assembly import (
     build_assembly_breakdown,
@@ -104,8 +105,7 @@ class FabricationAssemblyTests(unittest.TestCase):
             joints, members, "A-LEG", {"M1": "A-LEG", "M2": "A-BAY"},
             project_name="Test Jacket", drawing_number="JKT-SUB-001", revision="B",
         )
-        self.assertIn("<svg", svg)
-        self.assertIn("FRONT ELEVATION", svg)
+        root = ET.fromstring(svg)\n        self.assertTrue(root.tag.endswith("svg"))\n        self.assertIn("<svg", svg)\n        self.assertIn("FRONT ELEVATION", svg)
         self.assertIn("SIDE ELEVATION", svg)
         self.assertIn("PLAN", svg)
         self.assertIn("M1", svg)
