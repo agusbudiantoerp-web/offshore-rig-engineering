@@ -112,9 +112,26 @@ def generate_subassembly_arrangement_svg(
                 mid_pos = (chain_positions[idx] + chain_positions[idx+1]) / 2
                 segment = chain_values[idx+1] - chain_values[idx]
                 pieces.append(f'<text x="{mid_pos:.2f}" y="{dim_y+14}" text-anchor="middle" class="dim">{segment:.3f}</text>')
+        # Horizontal dimensions follow axis_a; omit a zero-span dimension rather than
+        # presenting a misleading 0.000 m overall. Vertical dimensions follow axis_b.
         overall_y = y0 + box_h - 7
-        pieces.append(f'<line x1="{left:.2f}" y1="{overall_y}" x2="{left + used_w:.2f}" y2="{overall_y}" class="thin"/>')
-        pieces.append(f'<text x="{left + used_w/2:.2f}" y="{overall_y-3}" text-anchor="middle" class="dim">OVERALL {span_a:.3f} m</text>')
+        if max_a - min_a > 1e-9:
+            pieces.append(f'<line x1="{left:.2f}" y1="{overall_y}" x2="{left + used_w:.2f}" y2="{overall_y}" class="thin"/>')
+            pieces.append(f'<text x="{left + used_w/2:.2f}" y="{overall_y-3}" text-anchor="middle" class="dim">OVERALL {span_a:.3f} m</text>')
+
+        vertical_x = x0 + box_w - 38
+        vertical_values = sorted({round(p[1], 9) for p in points})
+        vertical_positions = [bottom - (value - min_b) * scale for value in vertical_values]
+        if len(vertical_positions) >= 2:
+            pieces.append(f'<line x1="{vertical_x:.2f}" y1="{vertical_positions[0]:.2f}" x2="{vertical_x:.2f}" y2="{vertical_positions[-1]:.2f}" class="thin"/>')
+            for pos, value in zip(vertical_positions, vertical_values):
+                pieces.append(f'<line x1="{vertical_x-5:.2f}" y1="{pos:.2f}" x2="{vertical_x+5:.2f}" y2="{pos:.2f}" class="thin"/>')
+                pieces.append(f'<text x="{vertical_x-8:.2f}" y="{pos+4:.2f}" text-anchor="end" class="dim">{value:.3f}</text>')
+            for idx in range(len(vertical_positions)-1):
+                mid_pos = (vertical_positions[idx] + vertical_positions[idx+1]) / 2
+                segment = vertical_values[idx+1] - vertical_values[idx]
+                pieces.append(f'<text x="{vertical_x-12:.2f}" y="{mid_pos:.2f}" text-anchor="end" class="dim">{segment:.3f}</text>')
+            pieces.append(f'<text x="{x0 + box_w - 8:.2f}" y="{(vertical_positions[0] + vertical_positions[-1]) / 2:.2f}" text-anchor="middle" class="dim" transform="rotate(-90 {x0 + box_w - 8:.2f} {(vertical_positions[0] + vertical_positions[-1]) / 2:.2f})">OVERALL {span_b:.3f} m</text>')
     pieces.extend([
         '<rect x="625" y="475" width="520" height="270" class="border"/>',
         '<text x="645" y="505" class="viewtitle">MODEL QUANTITY / DRAWING NOTES</text>',
