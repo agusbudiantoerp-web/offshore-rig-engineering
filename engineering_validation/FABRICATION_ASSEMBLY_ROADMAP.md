@@ -81,3 +81,20 @@ All outputs remain preliminary and REVIEW REQUIRED.
 - All drawing and workbook outputs remain PRELIMINARY / REVIEW REQUIRED / NOT FOR FABRICATION, PROCUREMENT OR IFC.
 
 - Follow-up: drawing generation now merges section and material attributes from the canonical profile catalog before rendering the SVG schedule. Unit assertions cover the overall dimension label and schedule headings.
+
+
+## Campaign D2 — verification and cache invalidation follow-up (2026-12-18)
+
+- Added deterministic SHA-256 source-model signature helper covering canonical joints, members and profile catalog.
+- Centralized BOQ invalidation for assembly assignment edits, suggestion replacement, clearing assemblies, orphan-assignment cleanup and manual assignment-editor changes. An assignment edit clears both the cached BOQ result and its stored source signature.
+- Canonical source-model changes are compared against the signature captured with the cached BOQ. A mismatch clears the prior BOQ and signature and raises a stale-model notice; unchanged source geometry retains the cache.
+- Unit tests cover assignment invalidation, changed canonical coordinates invalidating the old BOQ/signature, and unchanged canonical geometry preserving the cache.
+- Main Structure Model Builder now reports the number of members rendered as section-solid meshes. Browser regression selects Section Solid, asserts the 40/40 mesh-render status and independently checks the Plotly graph contains 40 Mesh3d traces for the 40-member tapered jacket.
+- Browser regression also downloads and inspects the three-view SVG (front, side and member/material schedule, with NOT FOR FABRICATION / REVIEW REQUIRED notices) and the four-sheet XLSX. The XLSX test verifies ZIP/OOXML signature, exact sheet names, status and a 64-character SHA-256 value in Calculation Basis.
+- CI validation for code snapshot `a02e74a33f747215a51bee45c550298e831fb406`: GitHub Actions run [#50248742624](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50248742624) completed SUCCESS, all 4/4 jobs:
+  - `unit-tests`: PASS — 562 tests, 1 skipped.
+  - `manual-cad-browser`: PASS — all 3 browser tests passed, including the 40-mesh tapered jacket and SVG/XLSX download checks.
+  - `streamlit-startup-smoke`: PASS.
+  - `openscad-cad-reference`: PASS — independent OpenSCAD boolean reference test passed.
+- This CI result validates the code snapshot above. The roadmap-only follow-up commit does not alter the tested engineering code.
+- All drawings and BOQ remain PRELIMINARY / REVIEW REQUIRED / NOT FOR FABRICATION, PROCUREMENT OR IFC. No fabrication cut lengths, bevels, copes, saddles, root gaps, weld quantities or tolerances are inferred.
