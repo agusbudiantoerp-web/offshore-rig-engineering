@@ -131,3 +131,125 @@ def pinned_pinned_euler_buckling_benchmark(
             "material nonlinearity and frame-level stability are excluded."
         ),
     }
+
+
+def column_end_restraint_buckling_benchmark(
+    boundary_condition: str,
+    elastic_modulus_pa: float = 200.0e9,
+    second_moment_m4: float = 8.0e-5,
+    length_m: float = 3.0,
+    element_counts: tuple[int, ...] = (2, 4, 8, 16),
+) -> dict:
+    """Compare beam-column eigenloads with classical ideal-column end restraints.
+
+    Supported restraints and analytical roots mu in P_cr = mu**2 E I / L**2:
+    fixed-free (pi/2), pinned-pinned (pi), fixed-pinned (4.493409...),
+    and fixed-fixed (2*pi). The fixed-pinned root is the first positive
+    solution of tan(mu) = mu.
+
+    This is a linear elastic eigenvalue benchmark, not a general frame
+    stability or code-based buckling design solver.
+    """
+    roots = {
+        "fixed-free": math.pi / 2.0,
+        "pinned-pinned": math.pi,
+        "fixed-pinned": 4.493409457909064,
+        "fixed-fixed": 2.0 * math.pi,
+    }
+    if boundary_condition not in roots:
+        raise ValueError(
+            "boundary_condition must be one of: "
+            + ", ".join(roots)
+        )
+    try:
+        E = float(elastic_modulus_pa)
+        I = float(second_moment_m4)
+        length = float(length_m)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("E, I and length must be finite numeric values.") from exc
+    if not all(math.isfinite(x) and x > 0.0 for x in (E, I, length)):
+        raise ValueError("E, I and length must be finite and positive.")
+    if not isinstance(element_counts, (tuple, list)) or not element_counts:
+        raise ValueError("element_counts must be a nonempty tuple or list of positive integers.")
+    counts = []
+    for value in element_counts:
+        if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 1:
+            raise ValueError("Every element count must be a positive integer.")
+        counts.append(int(value))
+    if len(set(counts)) != len(counts):
+        raise ValueError("element_counts must not contain duplicates.")
+    if boundary_condition == "fixed-fixed" and min(counts) < 2:
+        raise ValueError("fixed-fixed benchmark requires at least two elements.")
+
+    exact = roots[boundary_condition]**2 * E * I / length**2
+    restraints = {
+        "fixed-free": (0, 1),
+        "pinned-pinned": (0, 2 * max(counts)),
+        "fixed-pinned": (0, 1, 2 * max(counts)),
+        "fixed-fixed": (0, 1, 2 * max(counts), 2 * max(counts) + 1),
+    }
+    rows = []
+    for count in counts:
+        le = length / count
+        ndof = 2 * (count + 1)
+        elastic = np.zeros((ndof, ndof), dtype=float)
+        geometric_unit = np.zeros_like(elastic)
+        ke = (E * I / le**3) * np.array([
+            [12.0, 6.0*le, -12.0, 6.0*le],
+            [6.0*le, 4.0*le**2, -6.0*le, 2.0*le**2],
+            [-12.0, -6.0*le, 12.0, -6.0*le],
+            [6.0*le, 2.0*le**2, -6.0*le, 4.0*le**2],
+        ])
+        kg_unit = beam_column_geometric_stiffness_2d(le, 1.0)
+        for element in range(count):
+            dofs = [2*element, 2*element+1, 2*element+2, 2*element+3]
+            elastic[np.ix_(dofs, dofs)] += ke
+            geometric_unit[np.ix_(dofs, dofs)] += kg_unit
+        fixed = set()
+        if boundary_condition == "fixed-free":
+            fixed.update((0, 1))
+        elif boundary_condition == "pinned-pinned":
+            fixed.update((0, 2*count))
+        elif boundary_condition == "fixed-pinned":
+            fixed.update((0, 1, 2*count))
+        else:
+            fixed.update((0, 1, 2*count, 2*count+1))
+        free = np.array([i for i in range(ndof) if i not in fixed], dtype=int)
+        kf = elastic[np.ix_(free, free)]
+        gf = geometric_unit[np.ix_(free, free)]
+        try:
+            eigenvalues = np.linalg.eigvals(np.linalg.solve(gf, kf))
+        except np.linalg.LinAlgError as exc:
+            raise ValueError("Buckling benchmark geometric matrix is singular.") from exc
+        candidates = [
+            float(v.real) for v in eigenvalues
+            if abs(float(v.imag)) <= 1e-8 * max(1.0, abs(float(v.real)))
+            and math.isfinite(float(v.real)) and float(v.real) > 0.0
+        ]
+        if not candidates:
+            raise ValueError("No positive real buckling eigenvalue was found.")
+        critical = min(candidates)
+        rows.append({
+            "element_count": count,
+            "critical_load_N": critical,
+            "analytical_critical_load_N": exact,
+            "relative_error": abs(critical - exact) / exact,
+        })
+    errors = [row["relative_error"] for row in rows]
+    return {
+        "benchmark": "CLASSICAL_COLUMN_END_RESTRAINT_EIGENVALUE",
+        "boundary_condition": boundary_condition,
+        "analytical_root_mu": roots[boundary_condition],
+        "analytical_critical_load_N": exact,
+        "mesh_results": rows,
+        "error_reduces_with_refinement": all(
+            later <= earlier for earlier, later in zip(errors, errors[1:])
+        ),
+        "finest_mesh_relative_error": errors[-1],
+        "engineering_status": "REVIEW REQUIRED",
+        "note": (
+            "Ideal prismatic Euler-Bernoulli column eigenvalue benchmark only. "
+            "No imperfections, residual stress, material nonlinearity, "
+            "frame interaction, or design-code resistance checks."
+        ),
+    }
