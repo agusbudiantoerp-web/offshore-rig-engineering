@@ -120,7 +120,7 @@ if suggestion:
         st.success("Suggested breakdown applied. Review and edit every assignment below.")
         st.rerun()
 
-st.subheader("2 · Define sub-assemblies")
+st.subheader("3 · Define sub-assemblies")
 with st.form("fabrication_add_assembly", clear_on_submit=True):
     a1, a2, a3 = st.columns([1, 2, 1])
     with a1:
@@ -146,7 +146,7 @@ if assemblies:
 else:
     st.caption("Belum ada assembly. Tambahkan assembly ID dan nama untuk mulai membagi struktur.")
 
-st.subheader("3 · Assign source members")
+st.subheader("4 · Assign source members")
 if assemblies:
     options = [str(row["assembly_id"]) for row in assemblies]
     orphaned_assignments = sorted(set(st.session_state["fabrication_assignments"]) - set(member_ids))
@@ -189,7 +189,7 @@ if assemblies:
 else:
     st.info("Buat minimal satu assembly sebelum mengalokasikan member.")
 
-st.subheader("4 · Sub-assembly 3D preview")
+st.subheader("5 · Sub-assembly 3D preview")
 if assemblies:
     preview_options = ["ALL MEMBERS", "UNASSIGNED"] + [str(row["assembly_id"]) for row in assemblies]
     selected_preview = st.selectbox("Assembly to isolate", preview_options, key="fab_preview_assembly")
@@ -261,7 +261,7 @@ if assemblies:
             st.info("3-view drawing is not available yet: " + str(exc))
 
 
-st.subheader("4 · Generate preliminary BOQ")
+st.subheader("6 · Generate preliminary BOQ")
 st.caption("BOQ dibuat dari node, member, section profile, dan assignment pada canonical model aktif.")
 if st.button("Generate assembly schedule & BOQ", disabled=not assemblies, key="fab_generate_boq"):
     try:
@@ -281,6 +281,7 @@ if st.session_state.get("fabrication_boq_error"):
 result = st.session_state.get("fabrication_boq_result")
 if result:
     st.warning("PRELIMINARY · REVIEW REQUIRED — bukan IFC fabrication release atau procurement BOQ.")
+    st.caption("Source model signature: " + str(result.get("source_model_signature", "NOT AVAILABLE")))
     totals = result["totals"]
     t1, t2, t3, t4 = st.columns(4)
     t1.metric("Member quantity", totals["member_count"])
