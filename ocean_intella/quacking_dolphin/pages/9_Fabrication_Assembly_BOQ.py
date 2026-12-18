@@ -22,6 +22,7 @@ from engineering_validation.geometry.fabrication_assembly import (
 )
 from engineering_validation.geometry.fabrication_boq_xlsx import build_preliminary_boq_xlsx
 from engineering_validation.geometry.tubular_joint_geometry import build_tubular_joint_geometry
+from engineering_validation.geometry.tubular_joint_convergence import build_tubular_joint_mesh_convergence
 from engineering_validation.geometry.member_connection_detail_drawings import (
     build_connection_detail_readiness,
     generate_connection_review_svg,
@@ -520,6 +521,64 @@ if assemblies:
                     "root gap, cut length, weld size or weld quantity has been generated. "
                     "OpenSCAD CSG agreement is checked separately in CI."
                 )
+                st.markdown("**Mesh convergence · saddle-only**")
+                st.caption(
+                    "Membandingkan volume dan luas permukaan solid pada resolusi keliling "
+                    "48 → 72 → 96 → 128. Ini pemeriksaan sensitivitas numerik, bukan persetujuan fabrikasi."
+                )
+                if st.button(
+                    "Run tubular saddle mesh convergence",
+                    key="fab_run_tubular_mesh_convergence",
+                ):
+                    try:
+                        convergence = build_tubular_joint_mesh_convergence(
+                            joints, drawing_members, profiles, selected_connection,
+                            resolutions=(48, 72, 96, 128), samples=720,
+                            chord_member_id=selected_chord_member,
+                            volume_tolerance=0.01, area_tolerance=0.02,
+                        )
+                        st.session_state["tubular_joint_convergence_result"] = {
+                            "source_signature": source_model_signature,
+                            "joint_id": selected_connection,
+                            "result": convergence,
+                        }
+                        st.session_state["tubular_joint_convergence_error"] = ""
+                    except (ImportError, KeyError, TypeError, ValueError, RuntimeError, OverflowError) as exc:
+                        st.session_state["tubular_joint_convergence_error"] = str(exc)
+                        st.session_state.pop("tubular_joint_convergence_result", None)
+                if st.session_state.get("tubular_joint_convergence_error"):
+                    st.warning("Mesh convergence blocked: " + st.session_state["tubular_joint_convergence_error"])
+                convergence_cache = st.session_state.get("tubular_joint_convergence_result")
+                if (
+                    convergence_cache
+                    and convergence_cache.get("source_signature") == source_model_signature
+                    and convergence_cache.get("joint_id") == selected_connection
+                ):
+                    convergence_result = convergence_cache["result"]
+                    st.metric("Mesh convergence status", convergence_result["mesh_convergence_status"])
+                    st.dataframe(pd.DataFrame([
+                        {
+                            "Circumferential sections": run["circumferential_sections"],
+                            "Member": member_id,
+                            "Volume (m³)": values["volume_m3"],
+                            "Surface area (m²)": values["surface_area_m2"],
+                            "Topology valid": values["topology_valid"],
+                            "Δ volume vs previous": run["successive_resolution_comparison"].get(member_id, {}).get("relative_volume_change"),
+                            "Δ area vs previous": run["successive_resolution_comparison"].get(member_id, {}).get("relative_surface_area_change"),
+                        }
+                        for run in convergence_result["runs"]
+                        for member_id, values in run["members"].items()
+                    ]), use_container_width=True, hide_index=True)
+                    st.caption(
+                        "Final pair converged: "
+                        + str(convergence_result["final_resolution_pair_converged"])
+                        + " · Independent saddle checks: "
+                        + str(convergence_result["independent_saddle_checks_pass_all_resolutions"])
+                    )
+                    st.warning(
+                        "Numerical convergence does not establish physical accuracy, weldability, "
+                        "structural capacity or fabrication readiness. Design status remains REVIEW REQUIRED."
+                    )
         else:
             st.caption("No multi-member shared joint is associated with the selected assembly.")
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
