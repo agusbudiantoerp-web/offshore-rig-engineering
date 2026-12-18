@@ -61,7 +61,7 @@ def generate_subassembly_arrangement_svg(
     xyz = list(coords.values())
     extents = [max(p[i] for p in xyz) - min(p[i] for p in xyz) for i in range(3)]
 
-    width, height = 1200, 850
+    width, height = 1200, 1040
     views = [
         {"name": "FRONT ELEVATION · X-Z", "axes": (0, 2), "box": (55, 105, 520, 300)},
         {"name": "SIDE ELEVATION · Y-Z", "axes": (1, 2), "box": (625, 105, 520, 300)},
@@ -69,7 +69,7 @@ def generate_subassembly_arrangement_svg(
     ]
     pieces = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
-        '<rect width="1200" height="850" fill="#ffffff"/>',
+        '<rect width="1200" height="1040" fill="#ffffff"/>',
         '<style>text{font-family:Arial,sans-serif;fill:#172b3a}.title{font-size:22px;font-weight:bold}.subtitle{font-size:12px}.viewtitle{font-size:14px;font-weight:bold}.member{font-size:9px}.dim{font-size:11px;fill:#34566b}.thin{stroke:#667f8e;stroke-width:1;fill:none}.memberline{stroke:#174f70;stroke-width:3;fill:none;stroke-linecap:round}.border{stroke:#314b5c;stroke-width:1;fill:none}</style>',
         f'<text x="55" y="42" class="title">{_safe_text(project_name)} · SUB-ASSEMBLY ARRANGEMENT</text>',
         f'<text x="55" y="68" class="subtitle">Assembly: {_safe_text(assembly_id)} | Revision: {_safe_text(revision)} | Units: m | Status: PRELIMINARY · REVIEW REQUIRED</text>',
@@ -99,13 +99,22 @@ def generate_subassembly_arrangement_svg(
         for jid in used_joint_ids:
             px, py = project(jid)
             pieces.append(f'<circle cx="{px:.2f}" cy="{py:.2f}" r="3" fill="#d97728"/>')
-        # Overall projected dimensions: extension lines and dimension line.
-        dim_y = y0 + box_h - 12
-        pieces.append(f'<line x1="{left:.2f}" y1="{dim_y}" x2="{left + used_w:.2f}" y2="{dim_y}" class="thin"/>')
-        pieces.append(f'<line x1="{left:.2f}" y1="{dim_y-5}" x2="{left:.2f}" y2="{dim_y+5}" class="thin"/>')
-        pieces.append(f'<line x1="{left + used_w:.2f}" y1="{dim_y-5}" x2="{left + used_w:.2f}" y2="{dim_y+5}" class="thin"/>')
-        pieces.append(f'<text x="{left + used_w/2:.2f}" y="{dim_y-6}" text-anchor="middle" class="dim">{span_a:.3f} m</text>')
-        pieces.append(f'<text x="{x0+8}" y="{y0+box_h-8}" class="dim">Projected overall: {span_a:.3f} × {span_b:.3f} m</text>')
+        # Coordinate-based dimension chain for each distinct projected grid station.
+        dim_y = y0 + box_h - 34
+        chain_values = sorted({round(p[axis_a], 9) for p in points})
+        chain_positions = [left + (value - min_a) * scale for value in chain_values]
+        if len(chain_positions) >= 2:
+            pieces.append(f'<line x1="{chain_positions[0]:.2f}" y1="{dim_y}" x2="{chain_positions[-1]:.2f}" y2="{dim_y}" class="thin"/>')
+            for pos, value in zip(chain_positions, chain_values):
+                pieces.append(f'<line x1="{pos:.2f}" y1="{dim_y-5}" x2="{pos:.2f}" y2="{dim_y+5}" class="thin"/>')
+                pieces.append(f'<text x="{pos:.2f}" y="{dim_y-8}" text-anchor="middle" class="dim">{value:.3f}</text>')
+            for idx in range(len(chain_positions)-1):
+                mid_pos = (chain_positions[idx] + chain_positions[idx+1]) / 2
+                segment = chain_values[idx+1] - chain_values[idx]
+                pieces.append(f'<text x="{mid_pos:.2f}" y="{dim_y+14}" text-anchor="middle" class="dim">{segment:.3f}</text>')
+        overall_y = y0 + box_h - 7
+        pieces.append(f'<line x1="{left:.2f}" y1="{overall_y}" x2="{left + used_w:.2f}" y2="{overall_y}" class="thin"/>')
+        pieces.append(f'<text x="{left + used_w/2:.2f}" y="{overall_y-3}" text-anchor="middle" class="dim">OVERALL {span_a:.3f} m</text>')
     pieces.extend([
         '<rect x="625" y="475" width="520" height="270" class="border"/>',
         '<text x="645" y="505" class="viewtitle">MODEL QUANTITY / DRAWING NOTES</text>',
@@ -116,10 +125,36 @@ def generate_subassembly_arrangement_svg(
         '<text x="645" y="640" class="subtitle">connections, welds, bevels, root gaps and fabrication tolerances</text>',
         '<text x="645" y="660" class="subtitle">are not represented or verified on this sheet.</text>',
         '<text x="645" y="695" class="subtitle">NOT FOR FABRICATION · REVIEW REQUIRED</text>',
-        '<rect x="55" y="785" width="1090" height="42" class="border"/>',
-        f'<text x="70" y="811" class="subtitle">DRAWING: {_safe_text(drawing_number)}</text>',
-        f'<text x="430" y="811" class="subtitle">ASSEMBLY: {_safe_text(assembly_id)}</text>',
-        f'<text x="830" y="811" class="subtitle">REV: {_safe_text(revision)}</text>',
+        '<rect x="55" y="770" width="1090" height="205" class="border"/>',
+        '<text x="75" y="798" class="viewtitle">MEMBER / MATERIAL SCHEDULE · MODEL-DERIVED</text>',
+    ])
+    headers = [("MARK", 75), ("TYPE", 220), ("PROFILE / SECTION", 390), ("MATERIAL", 700), ("CL LENGTH (m)", 980)]
+    for label, x in headers:
+        pieces.append(f'<text x="{x}" y="824" class="subtitle">{label}</text>')
+    for idx, member in enumerate(selected[:7]):
+        y = 849 + idx * 17
+        mid = str(member.get("member_id", ""))
+        shape = str(member.get("section_shape", "UNSPECIFIED"))
+        profile = str(member.get("profile_id", "UNASSIGNED"))
+        material = str(member.get("material_grade", member.get("material", "UNSPECIFIED")))
+        if shape == "PIPE":
+            dims = f'OD {member.get("outer_diameter_m", "?")} / t {member.get("wall_thickness_m", "?")}'
+        elif shape in ("BOX", "RHS", "SHS"):
+            dims = f'{member.get("section_width_m", "?")} × {member.get("section_depth_m", "?")} / t {member.get("wall_thickness_m", "?")}'
+        else:
+            dims = shape
+        length = math.dist(coords[str(member["start_joint"])], coords[str(member["end_joint"])])
+        for value, x in [(mid, 75), (str(member.get("member_type", "UNSPECIFIED")), 220),
+                         (f"{profile} · {dims}", 390), (material, 700), (f"{length:.3f}", 980)]:
+            pieces.append(f'<text x="{x}" y="{y}" class="subtitle">{_safe_text(value)}</text>')
+    if len(selected) > 7:
+        pieces.append(f'<text x="75" y="972" class="subtitle">Remaining {len(selected)-7} members are listed in the XLSX schedule.</text>')
+    pieces.extend([
+        '<text x="75" y="995" class="subtitle">Centreline schedule only · NOT FOR FABRICATION · REVIEW REQUIRED</text>',
+        '<rect x="55" y="1005" width="1090" height="30" class="border"/>',
+        f'<text x="70" y="1025" class="subtitle">DRAWING: {_safe_text(drawing_number)}</text>',
+        f'<text x="430" y="1025" class="subtitle">ASSEMBLY: {_safe_text(assembly_id)}</text>',
+        f'<text x="830" y="1025" class="subtitle">REV: {_safe_text(revision)}</text>',
         '</svg>',
     ])
     return "\n".join(pieces)
