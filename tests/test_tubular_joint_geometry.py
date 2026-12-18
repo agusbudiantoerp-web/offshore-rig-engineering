@@ -34,6 +34,20 @@ class TubularJointGeometryTests(unittest.TestCase):
         self.assertAlmostEqual(frame["outer_radius_m"], 1.0)
         self.assertAlmostEqual(frame["inner_radius_m"], 0.9)
 
+    def test_named_global_local_y_reference_matches_canonical_model_convention(self):
+        member = dict(self.members[0], local_y_reference="GLOBAL_Z", section_roll_deg=0.0)
+        frame = member_local_frame(self.joints, member, at_joint="J0", profiles=self.profiles)
+        self.assertEqual(frame["local_y"], (0.0, 0.0, 1.0))
+        self.assertEqual(frame["local_z"], (0.0, -1.0, 0.0))
+        vertical_joints = [
+            {"joint_id": "V0", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "V1", "x_m": 0.0, "y_m": 0.0, "z_m": 5.0},
+        ]
+        vertical = {"member_id": "V", "start_joint": "V0", "end_joint": "V1",
+                    "profile_id": "P1", "local_y_reference": "GLOBAL_Z"}
+        vertical_frame = member_local_frame(vertical_joints, vertical, at_joint="V0", profiles=self.profiles)
+        self.assertEqual(vertical_frame["local_y"], (0.0, 1.0, 0.0))
+
     def test_perpendicular_equal_cylinders_have_expected_analytic_intersection_point(self):
         result = build_tubular_joint_geometry(
             self.joints, self.members, self.profiles, "J0", samples=720
