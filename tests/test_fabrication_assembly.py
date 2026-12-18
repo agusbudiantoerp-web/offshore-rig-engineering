@@ -196,25 +196,5 @@ class FabricationAssemblyTests(unittest.TestCase):
         self.assertIn("NOT fabrication cut length", basis["Length basis"])
         self.assertIn("bevel", basis["Excluded quantities"])
         self.assertEqual(basis["Status"], "REVIEW REQUIRED")
-    def test_xlsx_export_has_four_required_sheets_and_explicit_basis(self):
-        from io import BytesIO
-        from openpyxl import load_workbook
-        from engineering_validation.geometry.fabrication_boq_xlsx import build_preliminary_boq_xlsx
-        joints, members, assemblies, assignments = _sample()
-        result = generate_preliminary_boq(joints, members, assemblies, assignments)
-        payload = build_preliminary_boq_xlsx(
-            result, source_model_signature="abc123", project_name="Test Jacket",
-            drawing_number="FAB-TEST-001", revision="B",
-        )
-        workbook = load_workbook(BytesIO(payload), data_only=True)
-        self.assertEqual(workbook.sheetnames, [
-            "Assembly Register", "Member Schedule", "Material BOQ", "Calculation Basis"
-        ])
-        basis = {row[0]: row[1] for row in workbook["Calculation Basis"].iter_rows(min_row=2, values_only=True)}
-        self.assertEqual(basis["Source model SHA-256"], "abc123")
-        self.assertIn("NOT fabrication cut length", basis["Length basis"])
-        self.assertIn("bevel", basis["Excluded quantities"])
-        self.assertEqual(basis["Status"], "REVIEW REQUIRED")
-
 if __name__ == "__main__":
     unittest.main()
