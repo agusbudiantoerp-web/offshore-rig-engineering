@@ -461,7 +461,11 @@ def build_watertight_tubular_joint(
             "euler_number": int(solid.euler_number),
             "trimmed_against_chord": not is_chord,
             "saddle_validation_status": saddle_status,
-            "solid_method": "Trimesh hollow tube minus finite chord and saddle-following bevel cutter using Manifold Boolean",
+            "solid_method": (
+                "Trimesh hollow tube minus finite chord using Manifold Boolean"
+                if not apply_bevel_preparation else
+                "Trimesh hollow tube minus finite chord and saddle-following bevel cutter using Manifold Boolean"
+            ),
         })
     all_checks_pass = (
         all(item["validation_status"] == "PASS" for item in saddle_checks)
@@ -480,12 +484,21 @@ def build_watertight_tubular_joint(
         "openscad_reference_scad": _build_openscad_reference(
             parsed, chord, chord_cut_start, chord_cut_end, bevel_cutters
         ),
-        "geometry_validation_status": "GEOMETRY_CHECKS_PASS — NOT FABRICATION APPROVED" if all_checks_pass else "REVIEW REQUIRED",
+        "geometry_validation_status": (
+            ("GEOMETRY_CHECKS_PASS — NOT FABRICATION APPROVED" if apply_bevel_preparation
+             else "SADDLE_GEOMETRY_CHECKS_PASS — NOT FABRICATION APPROVED")
+            if all_checks_pass else "REVIEW REQUIRED"
+        ),
         "design_status": "REVIEW REQUIRED",
+        "bevel_preparation_applied": bool(apply_bevel_preparation),
         "limitations": [
             "Ideal straight circular cylinders only; no eccentricity, ovality, taper or measured section tolerances.",
             "Boolean trim removes the branch from the finite chord OD; chord is intentionally left uncut.",
-            "Saddle-following bevel wedge, root face and root gap are cut into branch solids; independently render the OpenSCAD CSG reference before fabrication.",
+            (
+                "Saddle-following bevel wedge, root face and root gap are cut into branch solids; independently render the OpenSCAD CSG reference before fabrication."
+                if apply_bevel_preparation else
+                "Saddle-only trim: no bevel wedge, root face, root gap or end-preparation geometry is applied."
+            ),
             "No weld volume, weld size, access, WPS/PQR, weld capacity, fatigue or tubular-joint resistance check.",
             "Manifold tessellation is a geometric solid model, not a native parametric CAD/fabrication exchange model.",
             "Actual member wall thickness must come from an approved section schedule, not a display ratio.",
