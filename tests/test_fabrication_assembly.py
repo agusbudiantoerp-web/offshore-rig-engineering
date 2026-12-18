@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from engineering_validation.geometry.fabrication_assembly import (
+from engineering_validation.geometry.assembly_drawing_svg import generate_subassembly_arrangement_svg\nfrom engineering_validation.geometry.fabrication_assembly import (
     build_assembly_breakdown,
     generate_preliminary_boq,
     section_area_m2,
@@ -96,6 +96,30 @@ class FabricationAssemblyTests(unittest.TestCase):
         members[0]["start_joint"] = "MISSING"
         with self.assertRaisesRegex(ValueError, "unknown endpoint"):
             suggest_assemblies_by_elevation_and_type(joints, members)
+
+
+    def test_three_view_svg_contains_member_labels_dimensions_and_review_notice(self):
+        joints, members, _, _ = _sample()
+        svg = generate_subassembly_arrangement_svg(
+            joints, members, "A-LEG", {"M1": "A-LEG", "M2": "A-BAY"},
+            project_name="Test Jacket", drawing_number="JKT-SUB-001", revision="B",
+        )
+        self.assertIn("<svg", svg)
+        self.assertIn("FRONT ELEVATION", svg)
+        self.assertIn("SIDE ELEVATION", svg)
+        self.assertIn("PLAN", svg)
+        self.assertIn("M1", svg)
+        self.assertIn("3.000 m", svg)
+        self.assertIn("NOT FOR FABRICATION", svg)
+        self.assertIn("JKT-SUB-001", svg)
+
+    def test_three_view_svg_rejects_empty_or_invalid_assembly(self):
+        joints, members, _, _ = _sample()
+        with self.assertRaisesRegex(ValueError, "contains no assigned members"):
+            generate_subassembly_arrangement_svg(joints, members, "EMPTY", {})
+        members[0]["end_joint"] = "UNKNOWN"
+        with self.assertRaisesRegex(ValueError, "unknown endpoint"):
+            generate_subassembly_arrangement_svg(joints, members, "A-LEG", {"M1": "A-LEG"})
 
 
 if __name__ == "__main__":
