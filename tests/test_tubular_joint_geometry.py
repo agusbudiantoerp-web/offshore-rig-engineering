@@ -136,6 +136,32 @@ class TubularJointGeometryTests(unittest.TestCase):
                 self.assertTrue(pair["intersection_found"])
                 self.assertLess(pair["max_outer_outer_residual_m"], 1e-8)
 
+    def test_offset_intersection_remains_well_conditioned_across_brace_inclinations(self):
+        for angle_deg in (30.0, 45.0, 60.0, 120.0, 135.0, 150.0):
+            with self.subTest(brace_angle_deg=angle_deg):
+                angle = math.radians(angle_deg)
+                joints = [
+                    {"joint_id": "J0", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+                    {"joint_id": "JLEG", "x_m": 0.0, "y_m": 0.0, "z_m": 5.0},
+                    {"joint_id": "JBRACE", "x_m": 5.0 * math.sin(angle),
+                     "y_m": 0.0, "z_m": 5.0 * math.cos(angle)},
+                ]
+                members = [
+                    {"member_id": "LEG-01", "member_type": "LEG",
+                     "start_joint": "J0", "end_joint": "JLEG", "profile_id": "P1"},
+                    {"member_id": "BRACE-01", "member_type": "BRACE",
+                     "start_joint": "J0", "end_joint": "JBRACE", "profile_id": "P1"},
+                ]
+                result = build_tubular_joint_geometry(
+                    joints, members, self.profiles, "J0", samples=720,
+                    joint_end_offsets_m={"BRACE-01": (0.0, 0.025, 0.0)},
+                )
+                pair = result["member_pairs"][0]
+                self.assertTrue(pair["intersection_found"])
+                self.assertGreater(pair["outer_outer_point_count"], 0)
+                self.assertLess(pair["max_outer_outer_residual_m"], 1e-8)
+                self.assertTrue(result["eccentric_or_offset_joint"])
+
     def test_three_member_offset_joint_requires_and_honours_explicit_chord(self):
         joints = self.joints + [
             {"joint_id": "JZ", "x_m": 0.0, "y_m": 0.0, "z_m": 5.0},
