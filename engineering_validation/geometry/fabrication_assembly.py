@@ -207,3 +207,66 @@ def generate_preliminary_boq(
         ],
         "status": "REVIEW REQUIRED",
     }
+
+
+def suggest_assemblies_by_elevation_and_type(
+    joints: list[dict],
+    members: list[dict],
+    elevation_bands: int = 1,
+) -> dict:
+    """Suggest deterministic groups by member type and midpoint elevation.
+
+    This is a reviewable starting point, not a fabrication/transport optimizer.
+    Every member is assigned exactly once; manual editing remains authoritative.
+    """
+    if isinstance(elevation_bands, bool) or not isinstance(elevation_bands, int) or elevation_bands < 1 or elevation_bands > 100:
+        raise ValueError("Elevation band count must be an integer from 1 to 100.")
+    joint_map = {str(j.get("joint_id", "")): j for j in joints}
+    if len(joint_map) != len(joints) or "" in joint_map:
+        raise ValueError("Joint IDs must be non-empty and unique.")
+    if not members:
+        return {"assemblies": [], "assignments": {}, "status": "REVIEW REQUIRED"}
+    mid_elevations = {}
+    for member in members:
+        mid = str(member.get("member_id", ""))
+        if not mid:
+            raise ValueError("Member IDs must be non-empty.")
+        start_id, end_id = str(member.get("start_joint", "")), str(member.get("end_joint", ""))
+        if start_id not in joint_map or end_id not in joint_map:
+            raise ValueError(f"Member {mid} references an unknown endpoint.")
+        z0, z1 = float(joint_map[start_id]["z_m"]), float(joint_map[end_id]["z_m"])
+        if not math.isfinite(z0) or not math.isfinite(z1):
+            raise ValueError(f"Member {mid} has non-finite elevation.")
+        mid_elevations[mid] = (z0 + z1) / 2.0
+    if len(mid_elevations) != len(members):
+        raise ValueError("Member IDs must be unique.")
+    z_min, z_max = min(mid_elevations.values()), max(mid_elevations.values())
+    span = z_max - z_min
+    grouped = defaultdict(list)
+    for member in members:
+        mid = str(member["member_id"])
+        elevation = mid_elevations[mid]
+        band = 0 if span <= 1e-12 else min(
+            elevation_bands - 1,
+            int((elevation - z_min) / span * elevation_bands),
+        )
+        raw_type = str(member.get("member_type") or "MEMBER").strip().upper()
+        safe_type = "".join(ch if ch.isalnum() else "-" for ch in raw_type).strip("-") or "MEMBER"
+        grouped[(band, safe_type)].append(mid)
+    assemblies, assignments = [], {}
+    for sequence, ((band, member_type), member_ids) in enumerate(sorted(grouped.items()), start=1):
+        aid = f"AUTO-E{band + 1:02d}-{member_type}"
+        assemblies.append({
+            "assembly_id": aid,
+            "name": f"Elevation band {band + 1} · {member_type}",
+            "sequence": sequence * 10,
+            "suggested": True,
+        })
+        for mid in member_ids:
+            assignments[mid] = aid
+    return {
+        "assemblies": assemblies,
+        "assignments": assignments,
+        "status": "REVIEW REQUIRED",
+        "basis": "Member type + midpoint elevation bands; review and manually adjust before fabrication.",
+    }
