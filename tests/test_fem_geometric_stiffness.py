@@ -7,6 +7,7 @@ from engineering_validation.geometry.fem_geometric_stiffness import (
     column_end_restraint_buckling_benchmark,
     column_slenderness_sweep,
     cantilever_beam_column_tip_load_benchmark,
+    cantilever_beam_column_sensitivity_sweep,
 )
 
 
@@ -138,6 +139,60 @@ class CantileverBeamColumnTipLoadBenchmarkTests(unittest.TestCase):
             with self.subTest(kwargs=kwargs):
                 with self.assertRaises(ValueError):
                     cantilever_beam_column_tip_load_benchmark(**kwargs)
+
+
+
+class CantileverBeamColumnSensitivitySweepTests(unittest.TestCase):
+    def test_deflection_amplification_increases_toward_critical_load(self):
+        result = cantilever_beam_column_sensitivity_sweep(
+            compression_ratios=(0.0, 0.5, 0.9, 0.98, 0.995),
+            element_counts=(1, 4, 16, 32),
+        )
+        rows = result["compression_sweep"]
+        amplifications = [row["amplification_vs_zero_compression"] for row in rows]
+        self.assertAlmostEqual(amplifications[0], 1.0, places=14)
+        self.assertTrue(all(b > a for a, b in zip(amplifications, amplifications[1:])))
+        self.assertGreater(amplifications[-1], 50.0)
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
+    def test_near_critical_response_requires_mesh_refinement(self):
+        result = cantilever_beam_column_sensitivity_sweep(
+            compression_ratios=(0.995,),
+            element_counts=(1, 2, 4, 8, 16, 32),
+        )
+        row = result["compression_sweep"][0]
+        errors = [item["relative_error"] for item in row["mesh_results"]]
+        self.assertGreater(errors[0], 0.5)
+        self.assertTrue(all(b < a for a, b in zip(errors, errors[1:])))
+        self.assertLess(errors[-1], 2e-6)
+
+    def test_default_sweep_records_critical_load_and_mesh_error(self):
+        result = cantilever_beam_column_sensitivity_sweep()
+        self.assertAlmostEqual(
+            result["cantilever_euler_critical_load_N"], 4.3864908449e6, delta=1.0
+        )
+        first = result["compression_sweep"][0]
+        self.assertEqual(first["compression_ratio"], 0.0)
+        self.assertAlmostEqual(
+            first["analytical_tip_deflection_m"],
+            result["linear_tip_deflection_m"],
+            places=14,
+        )
+        self.assertLess(first["finest_mesh_relative_error"], 1e-10)
+
+    def test_invalid_ratios_and_meshes_are_rejected(self):
+        for kwargs in (
+            {"compression_ratios": ()},
+            {"compression_ratios": (-0.1,)},
+            {"compression_ratios": (1.0,)},
+            {"compression_ratios": (0.2, 0.2)},
+            {"element_counts": ()},
+            {"element_counts": (1, 1)},
+            {"element_counts": (0, 2)},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    cantilever_beam_column_sensitivity_sweep(**kwargs)
 
 
 class ColumnEndRestraintBucklingBenchmarkTests(unittest.TestCase):
