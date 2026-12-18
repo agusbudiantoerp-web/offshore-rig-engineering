@@ -151,3 +151,51 @@ class CorotationalFrameElement2DTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_rotated_element_force_and_tangent_are_covariant(self):
+        angle = 0.61
+        rotation = np.array([
+            [np.cos(angle), -np.sin(angle)],
+            [np.sin(angle), np.cos(angle)],
+        ])
+        coordinates = (rotation @ self.coordinates.T).T
+        displacement = np.array([0.002, -0.004, 0.018, 0.021, 0.032, -0.011])
+        rotated_displacement = displacement.copy()
+        for start in (0, 3):
+            rotated_displacement[start:start+2] = rotation @ displacement[start:start+2]
+
+        transform = np.zeros((6, 6))
+        for start in (0, 3):
+            transform[start:start+2, start:start+2] = rotation
+        transform[2, 2] = transform[5, 5] = 1.0
+
+        base_force = self.force(displacement)["internal_force_N_Nm"]
+        rotated_force = corotational_frame_internal_force_2d(
+            coordinates, rotated_displacement, self.E, self.area, self.inertia
+        )["internal_force_N_Nm"]
+        np.testing.assert_allclose(
+            rotated_force, transform @ base_force, rtol=2e-8, atol=2e-4
+        )
+
+        base_tangent = self.tangent(displacement)["tangent_global_N_per_m"]
+        rotated_tangent = corotational_frame_tangent_2d(
+            coordinates, rotated_displacement, self.E, self.area, self.inertia
+        )["tangent_global_N_per_m"]
+        expected = transform @ base_tangent @ transform.T
+        relative_error = np.linalg.norm(rotated_tangent-expected) / np.linalg.norm(expected)
+        self.assertLess(relative_error, 2e-6)
+
+    def test_directional_tangent_error_is_bounded_over_independent_step_sizes(self):
+        displacement = np.array([0.002, -0.004, 0.018, 0.021, 0.032, -0.011])
+        direction = np.array([0.31, -0.22, 0.17, -0.13, 0.29, -0.19])
+        direction[[0, 1, 3, 4]] *= 3.0
+        tangent = self.tangent(displacement, step=1.0e-7)["tangent_global_N_per_m"]
+        predicted = tangent @ direction
+        errors = []
+        for h in (1.0e-4, 3.0e-5, 1.0e-5):
+            fp = self.force(displacement+h*direction)["internal_force_N_Nm"]
+            fm = self.force(displacement-h*direction)["internal_force_N_Nm"]
+            reference = (fp-fm)/(2.0*h)
+            errors.append(np.linalg.norm(predicted-reference) / max(1.0, np.linalg.norm(reference)))
+        self.assertLess(max(errors), 2.0e-5)
