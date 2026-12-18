@@ -487,5 +487,23 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self.page.get_by_role("checkbox", name="N_3_1_1 · RZ").wait_for(timeout=30000)
 
 
+    def test_zz_fabrication_page_suggests_breakdown_and_generates_preliminary_boq(self):
+        fabrication_link = self.page.get_by_role("link", name="Fabrication Assembly BOQ")
+        fabrication_link.wait_for(state="visible", timeout=30000)
+        fabrication_link.click()
+        self.page.get_by_text("Sub-Assembly & Fabrication BOQ", exact=True).wait_for(timeout=30000)
+
+        self.page.get_by_role("button", name="Generate automatic breakdown suggestion").click()
+        self.page.get_by_text("Elevation band", exact=False).first.wait_for(timeout=30000)
+        self.page.get_by_role(
+            "button", name="Apply suggested breakdown (replace current assignments)"
+        ).click()
+
+        self.page.get_by_role("button", name="Generate assembly schedule & BOQ").click()
+        self.page.get_by_text("PRELIMINARY · REVIEW REQUIRED", exact=True).wait_for(timeout=30000)
+        self.page.get_by_role("button", name="Download BOQ CSV").wait_for(state="visible", timeout=30000)
+        self.page.get_by_role("button", name="Download member schedule CSV").wait_for(state="visible", timeout=30000)
+
+
 if __name__ == "__main__":
     unittest.main()
