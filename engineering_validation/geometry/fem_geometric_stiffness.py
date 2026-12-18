@@ -253,3 +253,98 @@ def column_end_restraint_buckling_benchmark(
             "frame interaction, or design-code resistance checks."
         ),
     }
+
+
+def column_slenderness_sweep(
+    cases: list[dict],
+    boundary_condition: str = "pinned-pinned",
+    element_counts: tuple[int, ...] = (4, 8, 16),
+) -> dict:
+    """Evaluate ideal-column eigenvalue benchmarks across section/material cases.
+
+    Each case must provide case_id, elastic_modulus_pa, area_m2,
+    second_moment_m4, and length_m. The radius of gyration is sqrt(I/A);
+    effective length factor K is pi/mu for the selected ideal restraint.
+    The normalized Euler stress is checked against pi^2/(K L/r)^2.
+    """
+    roots = {
+        "fixed-free": math.pi / 2.0,
+        "pinned-pinned": math.pi,
+        "fixed-pinned": 4.493409457909064,
+        "fixed-fixed": 2.0 * math.pi,
+    }
+    if boundary_condition not in roots:
+        raise ValueError("Unsupported column boundary_condition.")
+    if not isinstance(cases, (list, tuple)) or not cases:
+        raise ValueError("cases must be a nonempty list or tuple.")
+    mu = roots[boundary_condition]
+    effective_length_factor = math.pi / mu
+    results = []
+    seen_ids = set()
+    for index, case in enumerate(cases):
+        if not isinstance(case, dict):
+            raise ValueError("Every slenderness case must be a mapping.")
+        case_id = case.get("case_id", f"case-{index + 1}")
+        if not isinstance(case_id, str) or not case_id.strip() or case_id in seen_ids:
+            raise ValueError("case_id values must be unique nonempty strings.")
+        seen_ids.add(case_id)
+        try:
+            E = float(case["elastic_modulus_pa"])
+            area = float(case["area_m2"])
+            inertia = float(case["second_moment_m4"])
+            length = float(case["length_m"])
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(
+                "Each case requires finite E, area, I and length values."
+            ) from exc
+        if not all(math.isfinite(value) and value > 0.0
+                   for value in (E, area, inertia, length)):
+            raise ValueError("E, area, I and length must be finite and positive.")
+        radius_gyration = math.sqrt(inertia / area)
+        slenderness = effective_length_factor * length / radius_gyration
+        benchmark = column_end_restraint_buckling_benchmark(
+            boundary_condition=boundary_condition,
+            elastic_modulus_pa=E,
+            second_moment_m4=inertia,
+            length_m=length,
+            element_counts=element_counts,
+        )
+        exact_load = benchmark["analytical_critical_load_N"]
+        exact_stress = exact_load / area
+        normalized_stress = exact_stress / E
+        euler_normalized_stress = math.pi**2 / slenderness**2
+        results.append({
+            "case_id": case_id,
+            "material_label": str(case.get("material_label", "unspecified")),
+            "section_label": str(case.get("section_label", "unspecified")),
+            "area_m2": area,
+            "second_moment_m4": inertia,
+            "length_m": length,
+            "radius_of_gyration_m": radius_gyration,
+            "effective_length_factor": effective_length_factor,
+            "slenderness_KL_over_r": slenderness,
+            "analytical_critical_load_N": exact_load,
+            "analytical_critical_stress_Pa": exact_stress,
+            "normalized_critical_stress_over_E": normalized_stress,
+            "euler_pi2_over_slenderness_squared": euler_normalized_stress,
+            "normalized_stress_relative_error": abs(
+                normalized_stress - euler_normalized_stress
+            ) / euler_normalized_stress,
+            "mesh_results": benchmark["mesh_results"],
+            "finest_mesh_relative_error": benchmark["finest_mesh_relative_error"],
+        })
+    return {
+        "benchmark": "IDEAL_COLUMN_SLENDERNESS_SWEEP",
+        "boundary_condition": boundary_condition,
+        "effective_length_factor": effective_length_factor,
+        "cases": results,
+        "nondimensional_scaling_valid": all(
+            row["normalized_stress_relative_error"] <= 1e-12 for row in results
+        ),
+        "engineering_status": "REVIEW REQUIRED",
+        "note": (
+            "Elastic Euler slenderness verification only. It is not a code "
+            "column curve, resistance factor, local-buckling check, or "
+            "imperfection-sensitive design resistance."
+        ),
+    }
