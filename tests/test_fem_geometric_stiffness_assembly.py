@@ -216,3 +216,83 @@ class GlobalBeamColumnResponseBenchmarkTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MultiMemberGlobalGeometricCovarianceTests(unittest.TestCase):
+    @staticmethod
+    def _space_frame(rotation=None):
+        coordinates = {
+            "A": np.array([0.0, 0.0, 0.0]),
+            "B": np.array([3.0, 0.0, 0.0]),
+            "C": np.array([3.0, 4.0, 2.0]),
+        }
+        if rotation is not None:
+            coordinates = {key: rotation @ value for key, value in coordinates.items()}
+        return {
+            "joints": [
+                {"joint_id": key, "x_m": float(value[0]),
+                 "y_m": float(value[1]), "z_m": float(value[2])}
+                for key, value in coordinates.items()
+            ],
+            "members": [
+                {"member_id": "AB", "start_joint": "A", "end_joint": "B",
+                 "profile_id": "P", "local_y_reference": "GLOBAL_Z"},
+                {"member_id": "BC", "start_joint": "B", "end_joint": "C",
+                 "profile_id": "P", "local_y_reference": "GLOBAL_Z"},
+                {"member_id": "AC", "start_joint": "A", "end_joint": "C",
+                 "profile_id": "P", "local_y_reference": "GLOBAL_Z"},
+            ],
+            "profile_catalog": [{
+                "profile_id": "P", "section_shape": "PIPE",
+                "outer_diameter_m": 0.5, "wall_thickness_m": 0.02,
+                "elastic_modulus_mpa": 200000.0,
+            }],
+        }
+
+    def test_three_member_space_frame_is_covariant_under_global_z_rotation(self):
+        angle = np.deg2rad(37.0)
+        rotation = np.array([
+            [np.cos(angle), -np.sin(angle), 0.0],
+            [np.sin(angle), np.cos(angle), 0.0],
+            [0.0, 0.0, 1.0],
+        ])
+        axial = {"AB": -2.0e5, "BC": -1.5e5, "AC": 8.0e4}
+        base_assembly = assemble_global_stiffness(self._space_frame())
+        rotated_assembly = assemble_global_stiffness(self._space_frame(rotation))
+        base = assemble_global_geometric_stiffness(
+            base_assembly, axial
+        )["K_geometric_global_N_per_m"]
+        rotated = assemble_global_geometric_stiffness(
+            rotated_assembly, axial
+        )["K_geometric_global_N_per_m"]
+
+        transform = np.zeros((18, 18))
+        for node in range(3):
+            offset = 6 * node
+            transform[offset:offset+3, offset:offset+3] = rotation
+            transform[offset+3:offset+6, offset+3:offset+6] = rotation
+        np.testing.assert_allclose(
+            rotated, transform @ base @ transform.T,
+            rtol=2e-12, atol=1e-7,
+        )
+        self.assertEqual(base_assembly["dof_count"], 18)
+        self.assertEqual(len(base_assembly["element_data"]), 3)
+
+    def test_shared_joint_geometric_contributions_superpose_without_baseline_mutation(self):
+        assembly = assemble_global_stiffness(self._space_frame())
+        original_elastic = assembly["K_global_N_per_m"].copy()
+        forces = {"AB": -2.0e5, "BC": -1.5e5, "AC": 8.0e4}
+        combined = assemble_global_geometric_stiffness(
+            assembly, forces
+        )["K_geometric_global_N_per_m"]
+        separate = np.zeros_like(combined)
+        for element in assembly["element_data"]:
+            member_id = element["member_id"]
+            one_member_assembly = dict(assembly)
+            one_member_assembly["element_data"] = [element]
+            one = assemble_global_geometric_stiffness(
+                one_member_assembly, {member_id: forces[member_id]}
+            )["K_geometric_global_N_per_m"]
+            separate += one
+        np.testing.assert_allclose(combined, separate, rtol=1e-13, atol=1e-8)
+        np.testing.assert_array_equal(assembly["K_global_N_per_m"], original_elastic)
