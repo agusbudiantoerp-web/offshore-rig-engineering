@@ -69,3 +69,13 @@ All current outputs remain preliminary and `REVIEW REQUIRED`.
 5. Do not calculate cut length, weld volume or connection prep until actual connection/fabrication geometry and detailing rules are validated.
 
 All outputs remain preliminary and REVIEW REQUIRED.
+
+## Campaign D2 — dimensioned arrangement sheet and four-sheet XLSX
+
+- Three-view SVG arrangement sheets now include coordinate-based dimension chains at distinct projected model stations and overall projected dimensions.
+- Added a member/material schedule to the SVG with member mark, type, profile/section dimensions when stored on the member, material and model-derived centreline length. This is an arrangement schedule, not a fabrication cutting list.
+- Added XLSX export with exactly four worksheets: Assembly Register, Member Schedule, Material BOQ, Calculation Basis.
+- Calculation Basis records source-model SHA-256 signature, project/drawing/revision, member counts, centreline-length basis, nominal section-area assumptions, density source/default, estimated-mass formula and excluded fabrication quantities.
+- Cut length, bevel, cope, saddle, root gap, weld quantities, coating, wastage and fabrication tolerances remain intentionally uncalculated pending validated connection geometry and approved fabrication rules.
+- Added workbook tests for worksheet names, traceability and explicit calculation limitations.
+- All drawing and workbook outputs remain PRELIMINARY / REVIEW REQUIRED / NOT FOR FABRICATION, PROCUREMENT OR IFC.
