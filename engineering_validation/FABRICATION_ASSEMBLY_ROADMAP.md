@@ -47,3 +47,25 @@ No fabrication drawing or BOQ should be released as IFC until geometry, detailin
 4. Add XLSX export with separate assembly register, member schedule, grouped BOQ, and quantity-basis/limitations sheets.
 
 All current outputs remain preliminary and `REVIEW REQUIRED`.
+
+## Campaign D1 — geometry-assisted jacket assembly grouping and solid preview
+
+- Added fabrication_jacket_rules.py to group complete source members by plan-extreme corner legs or one of four plan-extreme faces, then by midpoint elevation band.
+- Every source member is assigned at most once. Members whose endpoints occupy different elevation bands are flagged as boundary-crossing; the source member is not split or duplicated.
+- Members that cannot be mapped confidently to one face are classified as CROSS-FACE-REVIEW and require manual allocation.
+- Added unit tests for leg/face classification, ambiguous cross-face members, elevation-boundary crossing, unique assignment, and invalid geometry/tolerance.
+- Connected the rule engine to the Sub-Assembly Streamlit page with classification tables, warnings, and an explicit apply action that replaces current assignments only after user confirmation.
+- Upgraded assembly preview to use the existing hollow PIPE/BOX section mesh builder and profile catalog. Invalid or incomplete section definitions fall back to centreline display and are counted transparently.
+- Display meshes remain visualization-only; no boolean union, physical tube intersection, cut/cope/bevel, weld geometry, or fabrication tolerances are inferred.
+- Commits: f7d4bc0 (rules), 2810766 (tests), 786e3c0 (UI grouping), dbf8af4 (solid preview).
+- Validation: awaiting a fresh repository CI run for this campaign.
+
+## Next steps
+
+1. Add a manual bay/face override and a clear report for members that cross more than one assembly zone.
+2. Add section-solid browser assertions for a manually constructed model.
+3. Extend arrangement SVG with dimension chains, member schedule and material labels.
+4. Add XLSX export with Assembly Register, Member Schedule, Material BOQ and Calculation Basis.
+5. Do not calculate cut length, weld volume or connection prep until actual connection/fabrication geometry and detailing rules are validated.
+
+All outputs remain preliminary and REVIEW REQUIRED.
