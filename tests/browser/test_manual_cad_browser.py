@@ -430,7 +430,9 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         # visible input selects the exact label reliably without depending on
         # popup-only ARIA option nodes that are not exposed in headless Chromium.
         display.click()
-        self.page.get_by_text("Section Solid · PIPE / BOX dimensions", exact=True).last.click()
+        display.fill("Section Solid")
+        display.press("ArrowDown")
+        display.press("Enter")
         expect(display).to_have_value("Section Solid · PIPE / BOX dimensions")
         self.page.get_by_text(
             "Section-solid preview: 40/40 members rendered as meshes.", exact=True
