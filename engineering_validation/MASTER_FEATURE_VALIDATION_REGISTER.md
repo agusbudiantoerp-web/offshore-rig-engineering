@@ -539,9 +539,11 @@ The independent Morison wrench comparison exposed a sign inconsistency in the lo
 
 - Added a canonical-model assembly breakdown engine. Each member retains its source `member_id`; assignments cannot refer to unknown members or assembly IDs, and unassigned members are explicitly reported.
 - Added automatic assembly suggestions by member type and midpoint elevation bands. The suggestion is reviewable and manually overridable; applying it explicitly replaces the current assembly assignments.
-- Added an assembly 3D centreline preview with selection of one assembly, unassigned members, or the complete model.\n- Added shared assembly-interface joint reporting wherever members assigned to different sub-assemblies meet at the same canonical joint ID.
+- Added an assembly 3D centreline preview with selection of one assembly, unassigned members, or the complete model.
+- Added shared assembly-interface joint reporting wherever members assigned to different sub-assemblies meet at the same canonical joint ID.
 - Added preliminary member schedule and grouped BOQ using PIPE annulus area or sharp-corner BOX hollow area, centreline length and section density.
-- Added CSV export for member schedule and grouped BOQ.\n- Added a three-view vector SVG arrangement sheet (front elevation, side elevation, plan) with member labels, projected dimensions, drawing number, revision and explicit NOT FOR FABRICATION notice.
+- Added CSV export for member schedule and grouped BOQ.
+- Added a three-view vector SVG arrangement sheet (front elevation, side elevation, plan) with member labels, projected dimensions, drawing number, revision and explicit NOT FOR FABRICATION notice.
 
 ### Explicit scope boundary
 
