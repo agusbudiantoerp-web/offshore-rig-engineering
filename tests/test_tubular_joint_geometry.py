@@ -115,6 +115,70 @@ class TubularJointGeometryTests(unittest.TestCase):
             {"PASS", "REVIEW REQUIRED"},
         )
 
+    def test_offset_verification_matrix_covers_xyz_and_combined_axes(self):
+        cases = {
+            "X": (0.05, 0.0, 0.0),
+            "Y": (0.0, 0.05, 0.0),
+            "Z": (0.0, 0.0, 0.05),
+            "XYZ": (0.03, -0.04, 0.05),
+        }
+        for label, vector in cases.items():
+            with self.subTest(offset_case=label):
+                result = build_tubular_joint_geometry(
+                    self.joints, self.members, self.profiles, "J0",
+                    samples=720, joint_end_offsets_m={"MY": vector},
+                )
+                frame = next(row for row in result["frames"] if row["member_id"] == "MY")
+                self.assertEqual(frame["joint_end_offset_m"], vector)
+                self.assertEqual(frame["origin_m"], vector)
+                self.assertTrue(result["eccentric_or_offset_joint"])
+                pair = result["member_pairs"][0]
+                self.assertTrue(pair["intersection_found"])
+                self.assertLess(pair["max_outer_outer_residual_m"], 1e-8)
+
+    def test_three_member_offset_joint_requires_and_honours_explicit_chord(self):
+        joints = self.joints + [
+            {"joint_id": "JZ", "x_m": 0.0, "y_m": 0.0, "z_m": 5.0},
+            {"joint_id": "JB", "x_m": 3.5355339059, "y_m": 0.0, "z_m": 3.5355339059},
+            {"joint_id": "JH", "x_m": 0.0, "y_m": 4.0, "z_m": 0.0},
+        ]
+        members = [
+            {"member_id": "LEG-01", "member_type": "LEG",
+             "start_joint": "J0", "end_joint": "JZ", "profile_id": "P1"},
+            {"member_id": "BRACE-01", "member_type": "BRACE",
+             "start_joint": "J0", "end_joint": "JB", "profile_id": "P1"},
+            {"member_id": "HORZ-01", "member_type": "HORIZONTAL",
+             "start_joint": "J0", "end_joint": "JH", "profile_id": "P1"},
+        ]
+        offsets = {
+            "BRACE-01": (0.04, 0.02, 0.0),
+            "HORZ-01": (0.0, 0.0, 0.03),
+        }
+        with self.assertRaisesRegex(ValueError, "select chord_member_id explicitly"):
+            build_tubular_joint_geometry(
+                joints, members, self.profiles, "J0",
+                joint_end_offsets_m=offsets,
+            )
+        result = build_tubular_joint_geometry(
+            joints, members, self.profiles, "J0",
+            chord_member_id="LEG-01", joint_end_offsets_m=offsets,
+        )
+        self.assertEqual(result["chord_member_id"], "LEG-01")
+        self.assertEqual(len(result["member_pairs"]), 3)
+        self.assertEqual(
+            {frame["member_id"] for frame in result["frames"]},
+            {"LEG-01", "BRACE-01", "HORZ-01"},
+        )
+        for member_id, vector in offsets.items():
+            frame = next(row for row in result["frames"] if row["member_id"] == member_id)
+            self.assertEqual(frame["joint_end_offset_m"], vector)
+            self.assertEqual(frame["origin_m"], vector)
+        self.assertTrue(all(pair["intersection_found"] for pair in result["member_pairs"]))
+        self.assertTrue(all(
+            pair["max_outer_outer_residual_m"] < 1e-8
+            for pair in result["member_pairs"]
+        ))
+
     def test_invalid_or_nonincident_joint_offsets_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "finite 3-vector"):
             build_tubular_joint_geometry(
