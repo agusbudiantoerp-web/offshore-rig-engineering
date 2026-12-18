@@ -217,6 +217,116 @@ def cantilever_beam_column_tip_load_benchmark(
         ),
     }
 
+
+def cantilever_beam_column_sensitivity_sweep(
+    elastic_modulus_pa: float = 200.0e9,
+    second_moment_m4: float = 8.0e-5,
+    length_m: float = 3.0,
+    lateral_tip_load_N: float = 1.0e3,
+    compression_ratios: tuple[float, ...] = (0.0, 0.1, 0.5, 0.9, 0.95, 0.98, 0.99, 0.995),
+    element_counts: tuple[int, ...] = (1, 2, 4, 8, 16),
+) -> dict:
+    """Sweep cantilever tip deflection from zero compression to near Euler load.
+
+    Compression ratios are P/P_cr for the cantilever's first elastic critical
+    load P_cr = pi^2 E I / (4 L^2). Each mesh uses cubic-Hermite Euler-
+    Bernoulli elements with K_t = K_e + K_g. Results are compared with the
+    exact constant-compression beam-column solution. This is a benchmark,
+    not a general nonlinear frame equilibrium solver.
+    """
+    try:
+        E, I, length, lateral = map(
+            float, (elastic_modulus_pa, second_moment_m4, length_m, lateral_tip_load_N)
+        )
+        ratios = tuple(float(value) for value in compression_ratios)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Sweep inputs must be finite numeric values.") from exc
+    if not all(math.isfinite(value) and value > 0.0 for value in (E, I, length)):
+        raise ValueError("E, I and length must be finite and positive.")
+    if not math.isfinite(lateral) or lateral == 0.0:
+        raise ValueError("lateral_tip_load_N must be finite and nonzero.")
+    if not ratios or any(not math.isfinite(value) or value < 0.0 or value >= 1.0
+                         for value in ratios):
+        raise ValueError("Compression ratios must be finite and in [0, 1).")
+    if len(set(ratios)) != len(ratios):
+        raise ValueError("Compression ratios must not contain duplicates.")
+    if not isinstance(element_counts, (tuple, list)) or not element_counts:
+        raise ValueError("element_counts must be a nonempty tuple or list.")
+    counts = []
+    for value in element_counts:
+        if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 1:
+            raise ValueError("Every element count must be a positive integer.")
+        counts.append(int(value))
+    if len(set(counts)) != len(counts):
+        raise ValueError("element_counts must not contain duplicates.")
+
+    critical_load = math.pi**2 * E * I / (4.0 * length**2)
+    linear_deflection = lateral * length**3 / (3.0 * E * I)
+    rows = []
+    for ratio in ratios:
+        compression = ratio * critical_load
+        if ratio == 0.0:
+            exact = linear_deflection
+        else:
+            wave_number = math.sqrt(compression / (E * I))
+            exact = (lateral / compression) * (
+                math.tan(wave_number * length) / wave_number - length
+            )
+        mesh_rows = []
+        for count in counts:
+            le = length / count
+            ndof = 2 * (count + 1)
+            tangent = np.zeros((ndof, ndof), dtype=float)
+            elastic_local = (E * I / le**3) * np.array([
+                [12.0, 6.0*le, -12.0, 6.0*le],
+                [6.0*le, 4.0*le**2, -6.0*le, 2.0*le**2],
+                [-12.0, -6.0*le, 12.0, -6.0*le],
+                [6.0*le, 2.0*le**2, -6.0*le, 4.0*le**2],
+            ], dtype=float)
+            geometric_local = beam_column_geometric_stiffness_2d(le, -compression)
+            for element in range(count):
+                dofs = [2*element, 2*element+1, 2*element+2, 2*element+3]
+                tangent[np.ix_(dofs, dofs)] += elastic_local + geometric_local
+            free = np.arange(2, ndof)
+            force = np.zeros(ndof, dtype=float)
+            force[-2] = lateral
+            try:
+                displacement = np.linalg.solve(
+                    tangent[np.ix_(free, free)], force[free]
+                )
+            except np.linalg.LinAlgError as exc:
+                raise ValueError(
+                    "Beam-column tangent became singular below the stated critical load."
+                ) from exc
+            tip = float(displacement[-2])
+            mesh_rows.append({
+                "element_count": count,
+                "tip_deflection_m": tip,
+                "relative_error": abs(tip - exact) / abs(exact),
+            })
+        rows.append({
+            "compression_ratio": ratio,
+            "compression_force_N": -compression,
+            "analytical_tip_deflection_m": exact,
+            "amplification_vs_zero_compression": exact / linear_deflection,
+            "mesh_results": mesh_rows,
+            "finest_mesh_relative_error": mesh_rows[-1]["relative_error"],
+        })
+    return {
+        "benchmark": "CANTILEVER_BEAM_COLUMN_COMPRESSION_SENSITIVITY",
+        "cantilever_euler_critical_load_N": critical_load,
+        "linear_tip_deflection_m": linear_deflection,
+        "compression_sweep": rows,
+        "engineering_status": "REVIEW REQUIRED",
+        "note": (
+            "Linearized beam-column tangent sensitivity against the exact "
+            "prismatic cantilever solution. One-element results are not "
+            "adequate near the critical load; mesh convergence is required. "
+            "No nonlinear equilibrium iteration or design resistance check "
+            "is performed."
+        ),
+    }
+
 def column_end_restraint_buckling_benchmark(
     boundary_condition: str,
     elastic_modulus_pa: float = 200.0e9,
