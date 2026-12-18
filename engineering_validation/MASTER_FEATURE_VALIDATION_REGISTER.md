@@ -527,3 +527,48 @@ The independent Morison wrench comparison exposed a sign inconsistency in the lo
 4. Keep B-05 PARTIAL until actual tubular-joint geometry and its independent geometric references are validated.
 
 **Disposition:** the utility and UI are implemented, but Campaign C3 remains **REVIEW REQUIRED** until corrected full CI run 50188772513 completes. Unit tests already passed; browser and OpenSCAD jobs are still running. Even after software CI passes, the result will remain a topology diagnostic only, not physical joint-intersection validation or design acceptance. All engineering outputs remain **REVIEW REQUIRED**. No merge to `main` was performed.
+
+
+## 17. Campaign D1 — sub-assembly breakdown and preliminary geometric BOQ
+
+**Validation branch:** `audit/engineering-hardening`  
+**Implementation commits:** `384a072` (initial assembly/BOQ engine and tests), `24c25b6` (Streamlit page and roadmap), `1bfcd26` (align tests with repository unittest runner), `782a612` (automatic elevation/type suggestions), `d695be8` and `10378fa` (suggestion regression tests), `144be92` (UI suggestion/apply workflow), `812fea0` (isolated 3D preview), and `beb3c23` (embedded profile fallback when no catalog is supplied).  
+**CI evidence:** run [50189382062](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50189382062) exposed a test-runner mismatch; corrected tests now use `unittest`. Run [50189710628](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50189710628) exposed a profile-catalog fixture assumption; the engine now permits member-embedded dimensions only when no catalog is supplied. Corrected full regression run [50189815511](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50189815511) is pending.
+
+### Scope and implementation
+
+- Added a canonical-model assembly breakdown engine. Each member retains its source `member_id`; assignments cannot refer to unknown members or assembly IDs, and unassigned members are explicitly reported.
+- Added automatic assembly suggestions by member type and midpoint elevation bands. The suggestion is reviewable and manually overridable; applying it explicitly replaces the current assembly assignments.
+- Added an assembly 3D centreline preview with selection of one assembly, unassigned members, or the complete model.
+- Added preliminary member schedule and grouped BOQ using PIPE annulus area or sharp-corner BOX hollow area, centreline length and section density.
+- Added CSV export for member schedule and grouped BOQ.
+
+### Explicit scope boundary
+
+- Elevation/type grouping is a deterministic starting point only. It does not optimize lifting weight, transport dimensions, vessel deck limits, weld access, erection stability, or fabrication sequence.
+- The 3D preview is centreline-only. It is not a dimensioned fabrication drawing, nor a physical assembly solid.
+- Lengths are node-to-node centreline lengths, not saw/cutting lengths. No bevel, cope, saddle, root gap, weld volume/consumable, coating, wastage, nesting, or stock-length allowance is derived.
+- PIPE mass uses nominal annulus area. BOX/RHS/SHS uses a sharp-corner approximation; corner radii and mill tolerances are excluded.
+- Default density is 7,850 kg/m³ unless an explicit profile density is provided.
+- Outputs are preliminary and must not be used as IFC fabrication or procurement documents.
+
+### Tests and acceptance evidence
+
+| Check | Evidence | Status |
+|---|---|---|
+| Preserve source member IDs and report unassigned members | `test_breakdown_preserves_source_member_ids_and_reports_unassigned` | REVIEW REQUIRED — CI pending |
+| Reject unknown members/assemblies and invalid section geometry | Unit tests in `tests/test_fabrication_assembly.py` | REVIEW REQUIRED — CI pending |
+| PIPE/BOX length, area and mass arithmetic | Independent closed-form test fixture | REVIEW REQUIRED — CI pending |
+| Profile catalog and explicit density handling | Profile-catalog unit test | REVIEW REQUIRED — CI pending |
+| Automatic elevation/type grouping | Unit tests for two bands, full assignment, invalid band count and missing node | REVIEW REQUIRED — CI pending |
+| Streamlit page and isolated 3D preview | Startup smoke; browser coverage not yet added | REVIEW REQUIRED — CI pending |
+
+### Next acceptance work
+
+1. Add browser regression using a manually drawn jacket, create/apply a suggested breakdown, change one member assignment, and verify the preview isolates the selected assembly.
+2. Add plan/front/side dimensioned assembly drawing sheets with stable drawing numbers, units, scales and revision metadata.
+3. Add geometry-aware cut-length and connection-detail calculations only after fabrication geometry is independently validated.
+4. Add XLSX/PDF drawing register, material take-off and BOQ exports with source-model signature and revision traceability.
+5. Add lifting/transport constraints as explicit user inputs; do not infer them from member categories.
+
+**Disposition:** the initial software implementation is present, but Campaign D1 remains **REVIEW REQUIRED** until corrected CI and browser regressions pass. It is not yet a fabrication drawing generator or fabrication-ready BOQ. All engineering outputs remain **REVIEW REQUIRED**. No merge to `main` was performed.
