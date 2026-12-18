@@ -150,3 +150,16 @@ All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PRO
 - No cut length, bevel, cope, root gap, weld quantity or structural capacity is calculated.
 
 All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PROCUREMENT / IFC.
+
+
+## Campaign D6.2 — offset-aware saddle-only solid geometry (2026-12-18)
+
+- Extended the hollow tubular solid builder with per-member joint-end offsets in metres. Each offset is applied to the endpoint at the nominal joint; member axes are then defined from the translated endpoint to the unchanged far endpoint.
+- The chord cutter is translated to the selected chord's offset origin and extended along its recomputed axis. Branch solids are trimmed against that offset-aware chord cylinder.
+- The independent quadratic saddle reference is evaluated from each branch's translated origin and the translated chord cutter axis. The OpenSCAD CSG reference uses the translated member endpoints and the same explicit chord cutter coordinates, with a separate Boolean engine.
+- The canonical model adapter now passes its joint-end offsets into the solid builder. Offset saddle-only solid generation is enabled; offset bevel preparation remains explicitly blocked.
+- Added an OpenSCAD regression for an eccentric brace joint. It checks watertightness, winding consistency, positive branch volume, independent saddle residual status and OpenSCAD-vs-Manifold relative volume agreement within 3%. Added guard tests for unknown member offsets and blocked bevel preparation.
+- Numerical evidence from the latest CI is pending. Runs #1244 and #1245 were still in progress at the time of this update; no pass is claimed for the offset-aware CSG workflow until the latest run completes.
+- The supported geometry remains ideal straight circular cylinders with translated member ends. This does not qualify multi-member fabrication, measured eccentricity tolerances, ovality, taper, bevel, cope, root gap, cut length, weld quantity or structural capacity.
+
+All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PROCUREMENT / IFC.
