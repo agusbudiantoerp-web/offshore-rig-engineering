@@ -394,9 +394,10 @@ if assemblies:
                 row for row in assembly_connection_rows if row["joint_id"] == selected_connection
             )
             st.warning(
-                "Geometry gate BLOCKED: shared-node topology is available, but physical surface "
-                "intersection / cope / saddle / bevel / root-gap geometry is not verified. "
-                "This export is a review schematic, not a fabrication detail."
+                "Fabrication-detail gate remains BLOCKED. Shared-node topology is available; "
+                "use the saddle-only geometry workflow below for nominal ideal-cylinder "
+                "intersection and solid-trim review. This SVG remains a topology schematic, "
+                "not a fabrication detail."
             )
             with st.expander("Connection detail eligibility blockers"):
                 for blocker in selected_connection_row["blockers"]:
