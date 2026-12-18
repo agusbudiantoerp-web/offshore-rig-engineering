@@ -125,7 +125,9 @@ class FabricationAssemblyTests(unittest.TestCase):
         self.assertIn("SIDE ELEVATION", svg)
         self.assertIn("PLAN", svg)
         self.assertIn("M1", svg)
-        self.assertIn("3.000 m", svg)
+        self.assertIn("OVERALL 3.000 m", svg)
+        self.assertIn("MEMBER / MATERIAL SCHEDULE", svg)
+        self.assertIn("CL LENGTH (m)", svg)
         self.assertIn("NOT FOR FABRICATION", svg)
         self.assertIn("JKT-SUB-001", svg)
 
