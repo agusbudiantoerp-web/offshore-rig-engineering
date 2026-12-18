@@ -348,3 +348,38 @@ def column_slenderness_sweep(
             "imperfection-sensitive design resistance."
         ),
     }
+
+def frame_element_geometric_stiffness_3d(
+    length_m: float,
+    axial_force_N: float,
+) -> np.ndarray:
+    """Return the local 12x12 Euler-Bernoulli frame geometric stiffness.
+
+    Local DOF order is [u, v, w, rx, ry, rz] at node i followed by
+    [u, v, w, rx, ry, rz] at node j. Axial force is signed using the
+    existing convention: tension positive, compression negative.
+
+    The cubic-Hermite geometric kernel is assembled in the local-v/rz
+    and local-w/ry bending planes. The latter plane uses the sign
+    transformation required by the local elastic stiffness DOF convention.
+    This is an element tangent contribution only, not a P-Delta solver.
+    """
+    try:
+        length = float(length_m)
+        axial = float(axial_force_N)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Length and axial force must be finite numeric values.") from exc
+    if not math.isfinite(length) or length <= 0.0:
+        raise ValueError("length_m must be finite and positive.")
+    if not math.isfinite(axial):
+        raise ValueError("axial_force_N must be finite.")
+
+    plane = beam_column_geometric_stiffness_2d(length, axial)
+    result = np.zeros((12, 12), dtype=float)
+    v_dofs = [1, 5, 7, 11]
+    result[np.ix_(v_dofs, v_dofs)] += plane
+
+    w_dofs = [2, 4, 8, 10]
+    sign = np.diag([1.0, -1.0, 1.0, -1.0])
+    result[np.ix_(w_dofs, w_dofs)] += sign @ plane @ sign
+    return result
