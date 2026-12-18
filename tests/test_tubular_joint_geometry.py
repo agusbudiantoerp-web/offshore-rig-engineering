@@ -1,0 +1,91 @@
+import math
+import unittest
+
+from engineering_validation.geometry.tubular_joint_geometry import (
+    build_tubular_joint_geometry,
+    member_local_frame,
+)
+
+
+class TubularJointGeometryTests(unittest.TestCase):
+    def setUp(self):
+        self.joints = [
+            {"joint_id": "J0", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "JX", "x_m": 5.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "JY", "x_m": 0.0, "y_m": 5.0, "z_m": 0.0},
+        ]
+        self.profiles = [
+            {"profile_id": "P1", "section_shape": "PIPE",
+             "outer_diameter_m": 2.0, "wall_thickness_m": 0.1},
+        ]
+        self.members = [
+            {"member_id": "MX", "start_joint": "J0", "end_joint": "JX", "profile_id": "P1"},
+            {"member_id": "MY", "start_joint": "J0", "end_joint": "JY", "profile_id": "P1"},
+        ]
+
+    def test_local_frame_is_orthonormal_and_outward_from_selected_joint(self):
+        frame = member_local_frame(self.joints, self.members[0], at_joint="J0", profiles=self.profiles)
+        self.assertEqual(frame["axis"], (1.0, 0.0, 0.0))
+        for vector in (frame["axis"], frame["local_y"], frame["local_z"]):
+            self.assertAlmostEqual(sum(v*v for v in vector), 1.0, places=10)
+        self.assertAlmostEqual(sum(a*b for a,b in zip(frame["axis"], frame["local_y"])), 0.0, places=10)
+        self.assertAlmostEqual(sum(a*b for a,b in zip(frame["axis"], frame["local_z"])), 0.0, places=10)
+        self.assertAlmostEqual(sum(a*b for a,b in zip(frame["local_y"], frame["local_z"])), 0.0, places=10)
+        self.assertAlmostEqual(frame["outer_radius_m"], 1.0)
+        self.assertAlmostEqual(frame["inner_radius_m"], 0.9)
+
+    def test_perpendicular_equal_cylinders_have_expected_analytic_intersection_point(self):
+        result = build_tubular_joint_geometry(
+            self.joints, self.members, self.profiles, "J0", samples=720
+        )
+        pair = result["member_pairs"][0]
+        points = pair["curves"]["OUTER_A__OUTER_B"]
+        self.assertTrue(pair["intersection_found"])
+        self.assertGreater(len(points), 100)
+        target = min(points, key=lambda p: abs(p["theta_rad"]))
+        # For equal unit-radius cylinders on perpendicular axes through the
+        # origin, (1, 1, 0) lies on both outer surfaces.
+        for actual, expected in zip(target["xyz_m"], (1.0, 1.0, 0.0)):
+            self.assertAlmostEqual(actual, expected, places=6)
+        self.assertLess(pair["max_outer_outer_residual_m"], 1e-8)
+
+    def test_inner_and_outer_surface_pairs_are_returned(self):
+        result = build_tubular_joint_geometry(
+            self.joints, self.members, self.profiles, "J0", samples=360
+        )
+        curves = result["member_pairs"][0]["curves"]
+        self.assertEqual(set(curves), {
+            "OUTER_A__OUTER_B", "OUTER_A__INNER_B",
+            "INNER_A__OUTER_B", "INNER_A__INNER_B",
+        })
+        self.assertFalse(result["boolean_trimmed_solids_generated"])
+        self.assertFalse(result["fabrication_cut_geometry_verified"])
+
+    def test_non_pipe_and_parallel_axes_are_rejected(self):
+        bad_profiles = [{"profile_id": "P1", "section_shape": "BOX",
+                         "section_width_m": 1.0, "section_depth_m": 1.0,
+                         "wall_thickness_m": 0.1}]
+        with self.assertRaisesRegex(ValueError, "must have PIPE"):
+            build_tubular_joint_geometry(self.joints, self.members, bad_profiles, "J0")
+        parallel_joints = [
+            {"joint_id":"J0","x_m":0,"y_m":0,"z_m":0},
+            {"joint_id":"J1","x_m":5,"y_m":0,"z_m":0},
+            {"joint_id":"J2","x_m":10,"y_m":0,"z_m":0},
+        ]
+        parallel_members = [
+            {"member_id":"A","start_joint":"J0","end_joint":"J1","profile_id":"P1"},
+            {"member_id":"B","start_joint":"J0","end_joint":"J2","profile_id":"P1"},
+        ]
+        with self.assertRaisesRegex(ValueError, "Near-parallel"):
+            build_tubular_joint_geometry(parallel_joints, parallel_members, self.profiles, "J0")
+
+    def test_invalid_wall_and_sample_count_are_rejected(self):
+        bad = [dict(self.profiles[0], wall_thickness_m=1.0)]
+        with self.assertRaisesRegex(ValueError, "OD > 2t"):
+            build_tubular_joint_geometry(self.joints, self.members, bad, "J0")
+        with self.assertRaisesRegex(ValueError, "samples"):
+            build_tubular_joint_geometry(self.joints, self.members, self.profiles, "J0", samples=12)
+
+
+if __name__ == "__main__":
+    unittest.main()
