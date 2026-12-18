@@ -275,7 +275,10 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
 
         # Confirm the CAD page exposes topology diagnostics for the manually
         # created model. This two-node/one-member case has no shared junction.
-        diagnostics = self.page.get_by_role("button", name="Member junction topology diagnostics")
+        diagnostics = self.page.locator("details").filter(
+            has_text="Member junction topology diagnostics"
+        ).locator("summary")
+        diagnostics.wait_for(state="visible", timeout=15000)
         diagnostics.click()
         self.page.get_by_text("Shared joints", exact=True).wait_for(timeout=15000)
         self.page.get_by_text("Near-coincident pairs", exact=True).wait_for(timeout=15000)
