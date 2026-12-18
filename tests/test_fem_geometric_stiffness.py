@@ -3,6 +3,7 @@ import numpy as np
 
 from engineering_validation.geometry.fem_geometric_stiffness import (
     beam_column_geometric_stiffness_2d,
+    pinned_pinned_euler_buckling_benchmark,
 )
 
 
@@ -44,6 +45,50 @@ class BeamColumnGeometricStiffnessTests(unittest.TestCase):
             with self.subTest(axial=axial):
                 with self.assertRaises(ValueError):
                     beam_column_geometric_stiffness_2d(1.0, axial)
+
+
+class PinnedPinnedEulerBucklingBenchmarkTests(unittest.TestCase):
+    def test_mesh_refinement_converges_to_euler_critical_load(self):
+        result = pinned_pinned_euler_buckling_benchmark()
+        self.assertEqual(
+            result["benchmark"],
+            "PINNED_PINNED_EULER_COLUMN_GEOMETRIC_STIFFNESS",
+        )
+        self.assertEqual(
+            result["reference"],
+            "P_CR = PI^2 E I / L^2",
+        )
+        self.assertTrue(result["error_reduces_with_refinement"])
+        self.assertLess(result["finest_mesh_relative_error"], 1e-4)
+        self.assertGreater(result["mesh_results"][0]["relative_error"], 0.20)
+        self.assertLess(result["mesh_results"][2]["relative_error"], 0.001)
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
+    def test_benchmark_records_analytical_and_numerical_loads(self):
+        result = pinned_pinned_euler_buckling_benchmark(
+            elastic_modulus_pa=210e9,
+            second_moment_m4=1.2e-4,
+            length_m=5.0,
+            element_counts=(2, 4, 8),
+        )
+        expected = np.pi**2 * 210e9 * 1.2e-4 / 5.0**2
+        self.assertAlmostEqual(result["analytical_critical_load_N"], expected)
+        self.assertEqual([x["element_count"] for x in result["mesh_results"]], [2, 4, 8])
+
+    def test_invalid_benchmark_inputs_are_rejected(self):
+        invalid_cases = [
+            {"elastic_modulus_pa": 0.0},
+            {"second_moment_m4": -1.0},
+            {"length_m": float("inf")},
+            {"element_counts": ()},
+            {"element_counts": (2, 2)},
+            {"element_counts": (2, 0)},
+            {"element_counts": (True, 4)},
+        ]
+        for kwargs in invalid_cases:
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    pinned_pinned_euler_buckling_benchmark(**kwargs)
 
 
 if __name__ == "__main__":
