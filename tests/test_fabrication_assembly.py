@@ -3,6 +3,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from engineering_validation.geometry.assembly_drawing_svg import generate_subassembly_arrangement_svg
+from engineering_validation.geometry.fabrication_jacket_rules import suggest_jacket_assemblies
 from engineering_validation.geometry.fabrication_assembly import (
     build_assembly_breakdown,
     generate_preliminary_boq,
@@ -135,6 +136,44 @@ class FabricationAssemblyTests(unittest.TestCase):
         members[0]["end_joint"] = "UNKNOWN"
         with self.assertRaisesRegex(ValueError, "unknown endpoint"):
             generate_subassembly_arrangement_svg(joints, members, "A-LEG", {"M1": "A-LEG"})
+
+
+    def test_jacket_rules_group_leg_and_face_and_flag_boundary_crossing_diagonals(self):
+        joints = [
+            {"joint_id": "A", "x_m": 0, "y_m": 0, "z_m": 0},
+            {"joint_id": "B", "x_m": 0, "y_m": 0, "z_m": 10},
+            {"joint_id": "C", "x_m": 10, "y_m": 0, "z_m": 5},
+            {"joint_id": "D", "x_m": 10, "y_m": 10, "z_m": 10},
+            {"joint_id": "E", "x_m": 10, "y_m": 0, "z_m": 0},
+        ]
+        members = [
+            {"member_id": "LEG-1", "member_type": "LEG", "start_joint": "A", "end_joint": "B"},
+            {"member_id": "BRACE-1", "member_type": "BRACE", "start_joint": "A", "end_joint": "C"},
+            {"member_id": "DIAG-X", "member_type": "BRACE", "start_joint": "A", "end_joint": "D"},
+        ]
+        result = suggest_jacket_assemblies(joints, members, elevation_bands=2)
+        by_id = {row["member_id"]: row for row in result["member_classification"]}
+        self.assertEqual(by_id["LEG-1"]["category"], "LEG")
+        self.assertEqual(by_id["LEG-1"]["zone"], "LEG-XMIN-YMIN")
+        self.assertEqual(by_id["BRACE-1"]["category"], "FACE")
+        self.assertEqual(by_id["BRACE-1"]["zone"], "YMIN")
+        self.assertEqual(by_id["DIAG-X"]["category"], "AMBIGUOUS")
+        self.assertEqual(result["ambiguous_face_member_ids"], ["DIAG-X"])
+        self.assertEqual(set(result["crosses_elevation_band"]), {"LEG-1", "BRACE-1", "DIAG-X"})
+        self.assertEqual(set(result["assignments"]), {"LEG-1", "BRACE-1", "DIAG-X"})
+        self.assertEqual(len(result["assignments"]), len(set(result["assignments"])))
+        self.assertEqual(result["status"], "REVIEW REQUIRED")
+
+    def test_jacket_rules_reject_invalid_plan_and_coordinate_tolerance(self):
+        joints = [
+            {"joint_id": "A", "x_m": 0, "y_m": 0, "z_m": 0},
+            {"joint_id": "B", "x_m": 0, "y_m": 0, "z_m": 5},
+        ]
+        with self.assertRaisesRegex(ValueError, "plan extents"):
+            suggest_jacket_assemblies(joints, [], elevation_bands=2)
+        joints[1]["x_m"] = 10
+        with self.assertRaisesRegex(ValueError, "tolerance"):
+            suggest_jacket_assemblies(joints, [], coordinate_tolerance_m=0)
 
 
 if __name__ == "__main__":
