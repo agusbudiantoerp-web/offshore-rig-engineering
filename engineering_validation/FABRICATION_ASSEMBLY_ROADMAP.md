@@ -201,3 +201,13 @@ All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PRO
 - CI run [#50284574796](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50284574796) completed SUCCESS (4/4 jobs) for expanded OpenSCAD eccentric matrix snapshot `9c31eaa1c19bbd204b15afb44c4af2227b8478d9`.
 - Added an integration regression using an actual eccentric LEG–BRACE geometry at 48 and 64 circumferential sections. It checks offset provenance, per-resolution member identity, topology validity and independent saddle checks. This regression is queued for CI verification; it does not assume mesh convergence passes merely because the topology checks pass.
 - The convergence result remains a numerical geometry gate only. A failed final resolution-pair tolerance remains REVIEW REQUIRED, and fabrication release eligibility remains false.
+
+### D6.3 follow-up — CI close-out (2026-12-18)
+
+- The actual eccentric LEG–BRACE mesh-convergence integration regression passed in the unit-test job: 588 tests ran, OK, with 4 skipped in the generic unit environment (OpenSCAD-specific checks run in the dedicated OpenSCAD job).
+- GitHub Actions run [#50285134280](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50285134280) completed SUCCESS; all four jobs passed: unit-tests, OpenSCAD CAD reference, manual CAD browser and Streamlit startup.
+- GitHub Actions run [#50285164819](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50285164819) completed SUCCESS; all four jobs passed: unit-tests, OpenSCAD CAD reference, manual CAD browser and Streamlit startup.
+- D6.3's implemented eccentric analytical matrix, supported saddle CSG checks and eccentric mesh-topology/convergence integration regression are CI-green. This does not qualify multi-member branch-to-branch interference, bevel/cope/root gap, fabrication tolerances, weld sizing/quantity or structural joint capacity.
+- Next geometry investigation: establish whether a multi-member joint requires explicit branch-to-branch trimming and an independent multi-cutter reference. Keep this separate from FEM/design qualification.
+
+All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PROCUREMENT / IFC.
