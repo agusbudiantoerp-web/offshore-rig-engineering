@@ -19,7 +19,7 @@ class CorotationalFrameElement2DTests(unittest.TestCase):
             self.coordinates, displacement, self.E, self.area, self.inertia
         )
 
-    def tangent(self, displacement, step=2.0e-6):
+    def tangent(self, displacement, step=1.0e-7):
         return corotational_frame_tangent_2d(
             self.coordinates, displacement, self.E, self.area, self.inertia,
             relative_step=step,
