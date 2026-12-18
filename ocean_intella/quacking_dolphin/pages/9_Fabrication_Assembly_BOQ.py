@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from engineering_validation.geometry.fabrication_assembly import generate_preliminary_boq
+from engineering_validation.geometry.fabrication_assembly import (\n    generate_preliminary_boq,\n    suggest_assemblies_by_elevation_and_type,\n)
 
 st.title("Sub-Assembly & Fabrication BOQ")
 st.caption("CANONICAL MODEL LINK · ASSEMBLY BREAKDOWN · PRELIMINARY MATERIAL TAKE-OFF")
@@ -59,6 +59,35 @@ def _add_assembly():
         st.session_state["fab_form_error"] = ""
         st.session_state["fabrication_boq_result"] = None
 
+
+st.subheader("2 · Automatic assembly suggestion")
+st.caption("Suggestion uses member type and midpoint elevation. It does not optimize transport weight, lifting capacity, weld access, or fabrication sequence.")
+band_count = st.number_input(
+    "Number of elevation bands",
+    min_value=1, max_value=20, value=3, step=1,
+    key="fab_auto_elevation_bands",
+)
+if st.button("Generate automatic breakdown suggestion", key="fab_suggest_breakdown"):
+    try:
+        st.session_state["fabrication_suggestion"] = suggest_assemblies_by_elevation_and_type(
+            joints, members, elevation_bands=int(band_count)
+        )
+        st.session_state["fabrication_suggestion_error"] = ""
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        st.session_state["fabrication_suggestion_error"] = str(exc)
+        st.session_state["fabrication_suggestion"] = None
+if st.session_state.get("fabrication_suggestion_error"):
+    st.error(st.session_state["fabrication_suggestion_error"])
+suggestion = st.session_state.get("fabrication_suggestion")
+if suggestion:
+    st.dataframe(pd.DataFrame(suggestion["assemblies"]), use_container_width=True, hide_index=True)
+    st.caption(f'{len(suggestion["assignments"])} source members assigned by suggestion.')
+    if st.button("Apply suggested breakdown (replace current assignments)", key="fab_apply_suggestion"):
+        st.session_state["fabrication_assemblies"] = suggestion["assemblies"]
+        st.session_state["fabrication_assignments"] = suggestion["assignments"]
+        st.session_state["fabrication_boq_result"] = None
+        st.success("Suggested breakdown applied. Review and edit every assignment below.")
+        st.rerun()
 
 st.subheader("2 · Define sub-assemblies")
 with st.form("fabrication_add_assembly", clear_on_submit=True):
