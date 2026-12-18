@@ -174,7 +174,7 @@ class OpenSCADReferenceTests(unittest.TestCase):
         self.assertTrue(branch["is_watertight"])
         self.assertTrue(branch["is_winding_consistent"])
         self.assertGreater(branch["volume_m3"], 0.0)
-        self.assertEqual(result["solid_geometry"]["independent_saddle_checks"][0]["validation_status"], "PASS")
+        self.assertEqual(result["solid_geometry"]["independent_saddle_checks"][0]["validation_status"], "PASS", msg=str(result["solid_geometry"]["independent_saddle_checks"][0]))
         self.assertIn("OFFSET SADDLE SOLID", result["geometry_validation_status"])
 
         with tempfile.TemporaryDirectory() as temp_dir:
