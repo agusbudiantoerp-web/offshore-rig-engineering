@@ -244,5 +244,62 @@ class FrameElementGeometricStiffness3DTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     frame_element_geometric_stiffness_3d(length, axial)
 
+
+    def test_matrix_matches_independent_closed_form_coefficients(self):
+        from engineering_validation.geometry.fem_geometric_stiffness import (
+            frame_element_geometric_stiffness_3d,
+        )
+        L, N = 2.5, -75000.0
+        c = N / (30.0 * L)
+        expected_plane = c * np.array([
+            [36.0, 3.0*L, -36.0, 3.0*L],
+            [3.0*L, 4.0*L**2, -3.0*L, -L**2],
+            [-36.0, -3.0*L, 36.0, -3.0*L],
+            [3.0*L, -L**2, -3.0*L, 4.0*L**2],
+        ])
+        actual = frame_element_geometric_stiffness_3d(L, N)
+        np.testing.assert_allclose(
+            actual[np.ix_([1, 5, 7, 11], [1, 5, 7, 11])],
+            expected_plane, rtol=1e-14, atol=1e-12,
+        )
+        signs = np.diag([1.0, -1.0, 1.0, -1.0])
+        np.testing.assert_allclose(
+            actual[np.ix_([2, 4, 8, 10], [2, 4, 8, 10])],
+            signs @ expected_plane @ signs, rtol=1e-14, atol=1e-12,
+        )
+
+    def test_global_transform_matches_fem_frame_convention_and_preserves_spectrum(self):
+        from engineering_validation.geometry.fem_geometric_stiffness import (
+            frame_element_geometric_stiffness_3d,
+            transform_frame_geometric_stiffness_3d,
+        )
+        from engineering_validation.geometry.fem_frame import element_transformation
+        local = frame_element_geometric_stiffness_3d(3.7, -95000.0)
+        a, b = np.deg2rad(31.0), np.deg2rad(-22.0)
+        rz = np.array([[np.cos(a), -np.sin(a), 0.0],
+                       [np.sin(a), np.cos(a), 0.0],
+                       [0.0, 0.0, 1.0]])
+        ry = np.array([[np.cos(b), 0.0, np.sin(b)],
+                       [0.0, 1.0, 0.0],
+                       [-np.sin(b), 0.0, np.cos(b)]])
+        rotation = ry @ rz
+        actual = transform_frame_geometric_stiffness_3d(local, rotation)
+        T = element_transformation(rotation)
+        np.testing.assert_allclose(actual, T.T @ local @ T, rtol=1e-13, atol=1e-10)
+        np.testing.assert_allclose(actual, actual.T, atol=1e-10)
+        np.testing.assert_allclose(
+            np.linalg.eigvalsh(actual), np.linalg.eigvalsh(local),
+            rtol=1e-11, atol=1e-9,
+        )
+
+    def test_global_transform_rejects_improper_rotation(self):
+        from engineering_validation.geometry.fem_geometric_stiffness import (
+            frame_element_geometric_stiffness_3d,
+            transform_frame_geometric_stiffness_3d,
+        )
+        local = frame_element_geometric_stiffness_3d(2.0, -1.0)
+        with self.assertRaises(ValueError):
+            transform_frame_geometric_stiffness_3d(local, np.diag([1.0, 1.0, -1.0]))
+
 if __name__ == "__main__":
     unittest.main()
