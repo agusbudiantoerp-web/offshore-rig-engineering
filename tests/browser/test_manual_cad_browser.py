@@ -432,23 +432,25 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         display.fill("Section Solid · PIPE / BOX dimensions")
         display.press("Enter")
         expect(display).to_have_value("Section Solid · PIPE / BOX dimensions")
-        plot = self.page.locator(".js-plotly-plot").first
-        plot.wait_for(timeout=30000)
-        # Wait for the Streamlit rerun and Plotly's asynchronous calc step;
-        # reading _fullData immediately after the widget value changes can
-        # observe the previous wireframe render.
+        # The page can contain more than one Plotly graph. Inspect every graph
+        # and wait for the generated structure preview, not an unrelated first
+        # graph that may still be showing an earlier wireframe.
         self.page.wait_for_function(
-            """() => {
-                const graph = document.querySelector('.js-plotly-plot');
-                const traces = graph && (graph._fullData || graph.data || []);
+            """() => Array.from(document.querySelectorAll('.js-plotly-plot')).some(graph => {
+                const traces = graph._fullData || graph.data || [];
                 return traces.filter(trace => trace.type === 'mesh3d').length === 40;
-            }""",
+            })""",
             timeout=30000,
         )
-        mesh_count = plot.evaluate(
-            "(element) => (element._fullData || element.data || []).filter(trace => trace.type === 'mesh3d').length"
+        mesh_counts = self.page.locator(".js-plotly-plot").evaluate_all(
+            """graphs => graphs.map(graph =>
+                (graph._fullData || graph.data || []).filter(trace => trace.type === 'mesh3d').length
+            )"""
         )
-        self.assertEqual(mesh_count, 40, "Section Solid must render one mesh for every tapered-jacket member.")
+        self.assertIn(
+            40, mesh_counts,
+            f"Section Solid must render one mesh for every tapered-jacket member; graph mesh counts: {mesh_counts}",
+        )
 
         publish = self.page.get_by_role("button", name="Publish assigned model to shared geometry register")
         expect(publish).to_be_enabled(timeout=30000)
@@ -513,12 +515,17 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         # Suggested assembly IDs have a stable AUTO- prefix. Use the
         # searchable Streamlit combobox input instead of relying on popup
         # role=option nodes, which are not exposed consistently in Chromium.
+        assembly_selector.click()
         assembly_selector.fill("AUTO-")
+        # Filling a BaseWeb combobox sets its search query; it does not by
+        # itself commit a selectbox value. Move onto the first filtered option
+        # and commit it, then reject the uncommitted query string.
+        assembly_selector.press("ArrowDown")
         assembly_selector.press("Enter")
         selected_assembly = assembly_selector.input_value()
         self.assertTrue(
-            selected_assembly.startswith("AUTO-"),
-            f"Expected a concrete suggested assembly, got {selected_assembly!r}",
+            selected_assembly.startswith("AUTO-") and selected_assembly != "AUTO-",
+            f"Expected a committed concrete suggested assembly, got {selected_assembly!r}",
         )
         expect(assembly_selector).to_have_value(selected_assembly)
         svg_button = self.page.get_by_role(
