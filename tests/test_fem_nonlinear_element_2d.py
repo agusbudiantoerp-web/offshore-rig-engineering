@@ -95,6 +95,14 @@ class CorotationalFrameElement2DTests(unittest.TestCase):
         self.assertEqual(np.count_nonzero(np.abs(eigenvalues) < 1e-3), 3)
         self.assertGreater(eigenvalues[-1], 0.0)
 
+    def test_zero_state_rigid_modes_are_stable_across_tangent_steps(self):
+        for step in (1.0e-7, 3.0e-7, 1.0e-6):
+            with self.subTest(relative_step=step):
+                tangent = self.tangent(np.zeros(6), step=step)["tangent_global_N_per_m"]
+                eigenvalues = np.linalg.eigvalsh(tangent)
+                self.assertEqual(np.count_nonzero(np.abs(eigenvalues) < 1e-3), 3)
+                self.assertGreater(eigenvalues[-1], 0.0)
+
     def test_invalid_and_collapsed_geometry_is_rejected(self):
         with self.assertRaises(ValueError):
             self.force(np.zeros(5))
