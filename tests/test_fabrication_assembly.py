@@ -196,5 +196,60 @@ class FabricationAssemblyTests(unittest.TestCase):
         self.assertIn("NOT fabrication cut length", basis["Length basis"])
         self.assertIn("bevel", basis["Excluded quantities"])
         self.assertEqual(basis["Status"], "REVIEW REQUIRED")
+
+    def test_assignment_edit_invalidates_cached_boq_and_source_signature(self):
+        from engineering_validation.geometry.fabrication_boq_state import invalidate_fabrication_boq
+
+        state = {
+            "fabrication_boq_result": {"totals": {"member_count": 2}},
+            "fabrication_boq_source_signature": "a" * 64,
+        }
+        invalidate_fabrication_boq(state)
+        self.assertIsNone(state["fabrication_boq_result"])
+        self.assertIsNone(state["fabrication_boq_source_signature"])
+
+    def test_canonical_model_change_invalidates_boq_and_old_signature(self):
+        from engineering_validation.geometry.fabrication_boq_state import (
+            canonical_fabrication_model_signature,
+            invalidate_stale_fabrication_boq,
+        )
+
+        joints, members, _, _ = _sample()
+        profiles = []
+        original_signature = canonical_fabrication_model_signature(joints, members, profiles)
+        state = {
+            "fabrication_boq_result": {
+                "totals": {"member_count": 2},
+                "source_model_signature": original_signature,
+            },
+            "fabrication_boq_source_signature": original_signature,
+        }
+        changed_joints = [dict(row) for row in joints]
+        changed_joints[1]["z_m"] = float(changed_joints[1]["z_m"]) + 0.25
+        changed_signature = canonical_fabrication_model_signature(changed_joints, members, profiles)
+
+        self.assertNotEqual(original_signature, changed_signature)
+        self.assertTrue(invalidate_stale_fabrication_boq(state, changed_signature))
+        self.assertIsNone(state["fabrication_boq_result"])
+        self.assertIsNone(state["fabrication_boq_source_signature"])
+        self.assertTrue(state["fabrication_stale_model_notice"])
+
+    def test_unchanged_canonical_model_keeps_cached_boq(self):
+        from engineering_validation.geometry.fabrication_boq_state import (
+            canonical_fabrication_model_signature,
+            invalidate_stale_fabrication_boq,
+        )
+
+        joints, members, _, _ = _sample()
+        signature = canonical_fabrication_model_signature(joints, members, [])
+        cached = {"totals": {"member_count": 2}}
+        state = {
+            "fabrication_boq_result": cached,
+            "fabrication_boq_source_signature": signature,
+        }
+        self.assertFalse(invalidate_stale_fabrication_boq(state, signature))
+        self.assertIs(state["fabrication_boq_result"], cached)
+        self.assertEqual(state["fabrication_boq_source_signature"], signature)
+
 if __name__ == "__main__":
     unittest.main()
