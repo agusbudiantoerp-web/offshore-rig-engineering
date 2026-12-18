@@ -21,6 +21,7 @@ from engineering_validation.geometry.fabrication_assembly import (
     suggest_assemblies_by_elevation_and_type,
 )
 from engineering_validation.geometry.fabrication_boq_xlsx import build_preliminary_boq_xlsx
+from engineering_validation.geometry.tubular_joint_geometry import build_tubular_joint_geometry
 from engineering_validation.geometry.member_connection_detail_drawings import (
     build_connection_detail_readiness,
     generate_connection_review_svg,
@@ -412,6 +413,93 @@ if assemblies:
                 mime="image/svg+xml",
                 key="fab_download_connection_review_svg",
             )
+            st.markdown("**Tubular physical geometry · saddle-only validation**")
+            st.caption(
+                "Menghitung orientasi lokal, permukaan PIPE ID/OD, kurva intersection, dan "
+                "solid trim terhadap chord. Bevel/root gap/weld/cut length tidak diterapkan."
+            )
+            if st.button(
+                "Build tubular physical geometry (saddle only)",
+                key="fab_build_tubular_physical_geometry",
+            ):
+                try:
+                    geometry_result = build_tubular_joint_geometry(
+                        joints, drawing_members, profiles, selected_connection,
+                        samples=720, build_solids=True, circumferential_sections=128,
+                    )
+                    st.session_state["tubular_joint_geometry_result"] = {
+                        "source_signature": source_model_signature,
+                        "joint_id": selected_connection,
+                        "result": geometry_result,
+                    }
+                    st.session_state["tubular_joint_geometry_error"] = ""
+                except (ImportError, KeyError, TypeError, ValueError, RuntimeError, OverflowError) as exc:
+                    st.session_state["tubular_joint_geometry_error"] = str(exc)
+                    st.session_state.pop("tubular_joint_geometry_result", None)
+            if st.session_state.get("tubular_joint_geometry_error"):
+                st.warning("Tubular geometry build blocked: " + st.session_state["tubular_joint_geometry_error"])
+            cached_geometry = st.session_state.get("tubular_joint_geometry_result")
+            if (
+                cached_geometry
+                and cached_geometry.get("source_signature") == source_model_signature
+                and cached_geometry.get("joint_id") == selected_connection
+            ):
+                geo = cached_geometry["result"]
+                st.metric("Outer/outer intersection point pairs", sum(
+                    row["outer_outer_point_count"] for row in geo["member_pairs"]
+                ))
+                st.caption(
+                    "Chord: " + str(geo["chord_member_id"])
+                    + " · " + str(geo.get("geometry_validation_status", "ANALYTICAL CURVES ONLY"))
+                )
+                st.dataframe(pd.DataFrame([
+                    {"Member": f["member_id"], "Length (m)": f["length_m"],
+                     "Axis X": f["axis"][0], "Axis Y": f["axis"][1], "Axis Z": f["axis"][2],
+                     "Local Y": str(tuple(round(v, 5) for v in f["local_y"])),
+                     "Local Z": str(tuple(round(v, 5) for v in f["local_z"])),
+                     "OD (m)": 2*f["outer_radius_m"], "ID (m)": 2*f["inner_radius_m"]}
+                    for f in geo["frames"]
+                ]), use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame([
+                    {"Member A": row["member_a"], "Member B": row["member_b"],
+                     "Axis angle (deg)": row["axis_angle_deg"],
+                     "Outer/outer points": row["outer_outer_point_count"],
+                     "Max surface residual (m)": row["max_outer_outer_residual_m"]}
+                    for row in geo["member_pairs"]
+                ]), use_container_width=True, hide_index=True)
+                fig = go.Figure()
+                solid_result = geo.get("solid_geometry", {})
+                for solid_member in solid_result.get("member_solids", []):
+                    vertices = solid_member["vertices_xyz_m"]
+                    faces = solid_member["faces"]
+                    fig.add_trace(go.Mesh3d(
+                        x=[p[0] for p in vertices], y=[p[1] for p in vertices], z=[p[2] for p in vertices],
+                        i=[f[0] for f in faces], j=[f[1] for f in faces], k=[f[2] for f in faces],
+                        name=solid_member["member_id"], opacity=0.55,
+                    ))
+                for pair in geo["member_pairs"]:
+                    curve = pair["curves"]["OUTER_A__OUTER_B"]
+                    if curve:
+                        fig.add_trace(go.Scatter3d(
+                            x=[p["xyz_m"][0] for p in curve],
+                            y=[p["xyz_m"][1] for p in curve],
+                            z=[p["xyz_m"][2] for p in curve],
+                            mode="lines", name=f'{pair["member_a"]}/{pair["member_b"]} saddle curve',
+                        ))
+                fig.update_layout(
+                    scene_aspectmode="data", height=620,
+                    title="Tubular joint · ideal-cylinder saddle geometry",
+                    margin={"l": 0, "r": 0, "t": 45, "b": 0},
+                )
+                st.plotly_chart(fig, use_container_width=True)
+                if solid_result.get("independent_saddle_checks"):
+                    st.dataframe(pd.DataFrame(solid_result["independent_saddle_checks"]),
+                                 use_container_width=True, hide_index=True)
+                st.warning(
+                    "SADDLE-ONLY GEOMETRY REVIEW. No bevel preparation, cope allowance, "
+                    "root gap, cut length, weld size or weld quantity has been generated. "
+                    "OpenSCAD CSG agreement is checked separately in CI."
+                )
         else:
             st.caption("No multi-member shared joint is associated with the selected assembly.")
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
