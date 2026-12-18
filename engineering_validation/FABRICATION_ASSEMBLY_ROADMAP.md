@@ -27,3 +27,23 @@
 6. Add drawing register, revision comparison, superseded-document control, and browser regression using a manually built jacket.
 
 No fabrication drawing or BOQ should be released as IFC until geometry, detailing rules, and independent engineering/fabrication review are complete.
+
+
+## Current implementation status — 2026-12-18
+
+- Rule-assisted grouping currently available: member type plus midpoint elevation bands; every source member is assigned once by the suggestion and remains manually editable.
+- User-defined assembly register, member assignment editor, unassigned-member reporting, and cross-assembly interface-joint reporting are available in the Streamlit workspace.
+- Assembly isolation preview is available as a 3D centreline view.
+- A preliminary three-view SVG arrangement sheet can be generated for a selected assembly, with drawing number and revision fields. It is explicitly marked NOT FOR FABRICATION and REVIEW REQUIRED; it is not a dimensioned fabrication detail.
+- CSV exports are available for member schedule and grouped preliminary BOQ.
+- Source-model signature invalidates cached BOQ when the canonical model changes.
+- The test module `tests/test_fabrication_assembly.py` uses the repository's `unittest` framework. CI run #1144 was executed against an earlier snapshot where that module imported `pytest`, which was not installed in the unit-test job; the currently fetched branch version no longer imports `pytest`. A fresh CI run is required to verify the corrected snapshot.
+
+## Immediate next engineering work
+
+1. Add a deterministic breakdown mode by jacket face and bay/elevation using member endpoint coordinates and topology, while preserving manual overrides and reporting ambiguous diagonal members.
+2. Replace centreline-only assembly preview with section-solid isolation using the existing PIPE/BOX mesh builder.
+3. Improve the SVG drawing with explicit dimension chains and member schedule table; continue to label it arrangement-only until connection geometry and fabrication rules are validated.
+4. Add XLSX export with separate assembly register, member schedule, grouped BOQ, and quantity-basis/limitations sheets.
+
+All current outputs remain preliminary and `REVIEW REQUIRED`.
