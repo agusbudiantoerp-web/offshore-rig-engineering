@@ -305,7 +305,7 @@ def _build_openscad_reference(parsed: list, chord: dict, chord_start: np.ndarray
     for member in parsed:
         if member["member_id"] == chord["member_id"]:
             continue
-        wedge = bevel_cutters[member["member_id"]]
+        wedge = bevel_cutters.get(member["member_id"])
         length = float(np.linalg.norm(member["end"] - member["start"]))
         branch_matrix = _openscad_transform(member["start"], member["end"])
         module_name = member["member_id"].replace("-", "_") + "_reference"
@@ -321,7 +321,7 @@ def _build_openscad_reference(parsed: list, chord: dict, chord_start: np.ndarray
             f"    multmatrix(m={chord_matrix}) {{ cylinder(h={chord_length:.12g}, r={chord['diameter']/2:.12g}, center=false); }}",
             *(
                 ["    " + _openscad_polyhedron(wedge.vertices.tolist(), wedge.faces.tolist())]
-                if member["member_id"] in bevel_cutters else []
+                if wedge is not None else []
             ),
             "  }",
             "}",
