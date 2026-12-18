@@ -211,3 +211,14 @@ All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PRO
 - Next geometry investigation: establish whether a multi-member joint requires explicit branch-to-branch trimming and an independent multi-cutter reference. Keep this separate from FEM/design qualification.
 
 All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PROCUREMENT / IFC.
+
+
+## Campaign F1 — geometric stiffness kernel foundation (2026-12-18)
+
+- Audited the current FEM foundation: it is a first-order linear elastic 3D Euler–Bernoulli frame solver. Its module-level documentation explicitly excludes geometric nonlinearity, P-Delta, buckling, shear deformation, plasticity, fatigue and joint flexibility.
+- Added an isolated 2D beam-column geometric stiffness kernel for local bending DOFs [v_i, rz_i, v_j, rz_j]. The axial-force sign convention is explicit: tension positive and compression negative; the kernel returns the signed 4x4 cubic-Hermite geometric stiffness contribution.
+- Added tests for the closed-form coefficient matrix, symmetry, linear axial-force scaling, tension/compression sign reversal, zero axial force, and invalid/nonfinite inputs.
+- This is an element-kernel foundation only. It is NOT yet assembled into the 3D frame solver and does not provide a second-order equilibrium iteration, load stepping, imperfection modelling, residual stress, eigenvalue buckling, or member design checks.
+- Next gate: add an independent pinned-column stability benchmark and verify the geometric stiffness contribution against an analytical beam-column formulation; then design a separate iterative second-order solver API while preserving the existing linear solver and its regression baselines.
+
+All FEM outputs remain PRELIMINARY — REVIEW REQUIRED. No design certification or engineering release is implied.
