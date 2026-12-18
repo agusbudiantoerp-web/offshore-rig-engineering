@@ -174,10 +174,6 @@ def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples
         else:
             frame["joint_end_offset_m"] = offset
     has_offsets = any(_norm(value) > 0.0 for value in offset_map.values())
-    if build_solids and has_offsets:
-        raise ValueError(
-            "Boolean saddle solids are disabled for eccentric/offset joints until an offset-aware CSG reference is validated."
-        )
     if chord_member_id is not None:
         chosen_chord = str(chord_member_id)
         if chosen_chord not in {f["member_id"] for f in frames}:
@@ -211,7 +207,8 @@ def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples
         "method":"FINITE RIGHT-CIRCULAR CYLINDER IMPLICIT INTERSECTION; ANGULAR SAMPLING",
         "joint_end_offsets_m": {key: value for key, value in offset_map.items()},
         "eccentric_or_offset_joint": has_offsets,
-        "geometry_validation_status": "OFFSET CURVE REVIEW ONLY — NO OFFSET CSG SOLID",
+        "geometry_validation_status": ("OFFSET SADDLE SOLID REVIEW" if has_offsets
+            else "COMMON-NODE SADDLE SOLID REVIEW"),
         "frames":frames,"member_pairs":pairs,"chord_member_id":chosen_chord,
         "surface_intersection_computed":True,"boolean_trimmed_solids_generated":False,
         "fabrication_cut_geometry_verified":False,
@@ -239,7 +236,8 @@ def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples
         from engineering_validation.benchmarks.tubular_joint_solid import build_watertight_tubular_joint
         solid = build_watertight_tubular_joint(
             jm[jid], solid_members, circumferential_sections=circumferential_sections,
-            root_face_m=0.0, root_gap_m=0.0, apply_bevel_preparation=False)
+            root_face_m=0.0, root_gap_m=0.0, apply_bevel_preparation=False,
+            joint_end_offsets_m=offset_map)
         result["solid_geometry"] = solid
         result["chord_member_id"] = chosen_chord
         result["boolean_trimmed_solids_generated"] = True
@@ -248,6 +246,12 @@ def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples
         result["bevel_preparation_applied"] = False
         result["independent_saddle_checks"] = solid["independent_saddle_checks"]
         result["geometry_validation_status"] = solid["geometry_validation_status"]
+        if has_offsets:
+            result["geometry_validation_status"] = (
+                "OFFSET SADDLE SOLID — INDEPENDENT REFERENCE REQUIRED"
+                if solid["geometry_validation_status"].startswith("SADDLE_GEOMETRY_CHECKS_PASS")
+                else "REVIEW REQUIRED"
+            )
         result["limitations"].append("Boolean solids are nominal ideal-cylinder geometry; verify tolerances and convergence independently.")
     else:
         result["penetration_and_saddle_geometry_computed"] = False
