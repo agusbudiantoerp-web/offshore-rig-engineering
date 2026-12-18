@@ -133,6 +133,90 @@ def pinned_pinned_euler_buckling_benchmark(
     }
 
 
+
+def cantilever_beam_column_tip_load_benchmark(
+    elastic_modulus_pa: float = 200.0e9,
+    second_moment_m4: float = 8.0e-5,
+    length_m: float = 3.0,
+    axial_force_N: float = -1.0e6,
+    lateral_tip_load_N: float = 1.0e3,
+) -> dict:
+    """Verify one Hermite beam-column element against an exact cantilever solution.
+
+    Axial force follows the module convention (compression is negative).
+    A positive lateral tip load acts in the local positive-v direction.
+    The exact reference is the linear-elastic beam-column ODE solution for
+    a prismatic cantilever under constant compression and a tip force:
+        delta = Q/P * (tan(k L)/k - L), k = sqrt(P/(E I)),
+    where P = -axial_force_N > 0. The case must remain below the first
+    cantilever elastic critical load (k L < pi/2).
+
+    This is a one-element verification benchmark, not a general P-Delta
+    equilibrium solver or a design resistance check.
+    """
+    try:
+        E = float(elastic_modulus_pa)
+        I = float(second_moment_m4)
+        length = float(length_m)
+        axial = float(axial_force_N)
+        lateral = float(lateral_tip_load_N)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Benchmark inputs must be finite numeric values.") from exc
+    if not all(math.isfinite(value) and value > 0.0 for value in (E, I, length)):
+        raise ValueError("E, I and length must be finite and positive.")
+    if not math.isfinite(axial) or axial >= 0.0:
+        raise ValueError("axial_force_N must be finite and negative (compression).")
+    if not math.isfinite(lateral) or lateral == 0.0:
+        raise ValueError("lateral_tip_load_N must be finite and nonzero.")
+
+    compression = -axial
+    wave_number = math.sqrt(compression / (E * I))
+    stability_parameter = wave_number * length
+    if stability_parameter >= math.pi / 2.0:
+        raise ValueError(
+            "Compression must remain below the first cantilever Euler critical load."
+        )
+
+    elastic = (E * I / length**3) * np.array([
+        [12.0, 6.0*length, -12.0, 6.0*length],
+        [6.0*length, 4.0*length**2, -6.0*length, 2.0*length**2],
+        [-12.0, -6.0*length, 12.0, -6.0*length],
+        [6.0*length, 2.0*length**2, -6.0*length, 4.0*length**2],
+    ], dtype=float)
+    geometric = beam_column_geometric_stiffness_2d(length, axial)
+    tangent = elastic + geometric
+    # Cantilever root fixed: v_i = theta_i = 0; tip v_j and theta_j free.
+    free = np.array([2, 3], dtype=int)
+    load = np.array([lateral, 0.0], dtype=float)
+    try:
+        tip_dofs = np.linalg.solve(tangent[np.ix_(free, free)], load)
+    except np.linalg.LinAlgError as exc:
+        raise ValueError("One-element beam-column tangent is singular.") from exc
+
+    exact = (lateral / compression) * (
+        math.tan(stability_parameter) / wave_number - length
+    )
+    numerical = float(tip_dofs[0])
+    relative_error = abs(numerical - exact) / abs(exact)
+    return {
+        "benchmark": "ONE_ELEMENT_CANTILEVER_BEAM_COLUMN_TIP_LOAD",
+        "element_count": 1,
+        "axial_force_N": axial,
+        "lateral_tip_load_N": lateral,
+        "stability_parameter_kL": stability_parameter,
+        "numerical_tip_deflection_m": numerical,
+        "analytical_tip_deflection_m": exact,
+        "relative_error": relative_error,
+        "engineering_status": "REVIEW REQUIRED",
+        "reference": "delta = Q/P * (tan(kL)/k - L), k = sqrt(P/(E I))",
+        "note": (
+            "Single-element linearized beam-column tangent benchmark against "
+            "the exact prismatic cantilever beam-column solution. It does not "
+            "perform load stepping, nonlinear equilibrium iteration, "
+            "imperfection analysis, or code-based member design."
+        ),
+    }
+
 def column_end_restraint_buckling_benchmark(
     boundary_condition: str,
     elastic_modulus_pa: float = 200.0e9,
