@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -143,6 +144,53 @@ if assemblies:
         st.success(f"Saved assignments for {len(st.session_state['fabrication_assignments'])} members.")
 else:
     st.info("Buat minimal satu assembly sebelum mengalokasikan member.")
+
+st.subheader("4 · Sub-assembly 3D preview")
+if assemblies:
+    preview_options = ["ALL MEMBERS", "UNASSIGNED"] + [str(row["assembly_id"]) for row in assemblies]
+    selected_preview = st.selectbox("Assembly to isolate", preview_options, key="fab_preview_assembly")
+    preview_ids = set(member_ids) if selected_preview == "ALL MEMBERS" else (
+        {mid for mid in member_ids if mid not in st.session_state["fabrication_assignments"]}
+        if selected_preview == "UNASSIGNED" else
+        {mid for mid, aid in st.session_state["fabrication_assignments"].items() if aid == selected_preview}
+    )
+    joint_map = {str(row["joint_id"]): row for row in joints}
+    fig = go.Figure()
+    shown = 0
+    for member in members:
+        mid = str(member["member_id"])
+        if mid not in preview_ids:
+            continue
+        start = joint_map.get(str(member.get("start_joint")))
+        end = joint_map.get(str(member.get("end_joint")))
+        if start is None or end is None:
+            continue
+        fig.add_trace(go.Scatter3d(
+            x=[float(start["x_m"]), float(end["x_m"])],
+            y=[float(start["y_m"]), float(end["y_m"])],
+            z=[float(start["z_m"]), float(end["z_m"])],
+            mode="lines+markers",
+            name=mid,
+            line={"width": 7},
+            marker={"size": 3},
+            hovertemplate=(
+                f'{mid}<br>{member.get("member_type", "MEMBER")}<br>'
+                f'{member.get("start_joint")} → {member.get("end_joint")}<extra></extra>'
+            ),
+        ))
+        shown += 1
+    fig.update_layout(
+        height=520,
+        margin={"l": 0, "r": 0, "t": 30, "b": 0},
+        scene={
+            "xaxis_title": "X (m)", "yaxis_title": "Y (m)", "zaxis_title": "Z (m)",
+            "aspectmode": "data",
+        },
+        legend={"orientation": "h"},
+        title=f"Assembly geometry · {selected_preview} · {shown} members",
+    )
+    st.plotly_chart(fig, use_container_width=True)
+    st.caption("Centreline-only assembly preview. Section solids, weld details, cutting geometry, and dimensioned fabrication sheets are not yet generated.")
 
 st.subheader("4 · Generate preliminary BOQ")
 st.caption("BOQ dibuat dari node, member, section profile, dan assignment pada canonical model aktif.")
