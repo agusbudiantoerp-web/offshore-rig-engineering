@@ -60,6 +60,48 @@ class TubularJointConvergenceTests(unittest.TestCase):
         for call in builder.call_args_list:
             self.assertEqual(call.kwargs["joint_end_offsets_m"], offsets)
 
+    def test_real_eccentric_joint_mesh_convergence_preserves_solid_topology(self):
+        import numpy as np
+
+        joints = [
+            {"joint_id": "J0", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "JLEG", "x_m": 0.0, "y_m": 0.0, "z_m": 5.0},
+            {"joint_id": "JBRACE", "x_m": 5.0 / 2.0**0.5, "y_m": 0.0,
+             "z_m": 5.0 / 2.0**0.5},
+        ]
+        members = [
+            {"member_id": "LEG-01", "member_type": "LEG",
+             "start_joint": "J0", "end_joint": "JLEG", "profile_id": "LEG-PIPE"},
+            {"member_id": "BRACE-01", "member_type": "BRACE",
+             "start_joint": "J0", "end_joint": "JBRACE", "profile_id": "BRACE-PIPE"},
+        ]
+        profiles = [
+            {"profile_id": "LEG-PIPE", "section_shape": "PIPE",
+             "outer_diameter_m": 2.0, "wall_thickness_m": 0.08},
+            {"profile_id": "BRACE-PIPE", "section_shape": "PIPE",
+             "outer_diameter_m": 0.8, "wall_thickness_m": 0.04},
+        ]
+        offsets = {"BRACE-01": (0.0, 0.06, 0.0)}
+        result = build_tubular_joint_mesh_convergence(
+            joints, members, profiles, "J0",
+            resolutions=(48, 64), samples=360,
+            joint_end_offsets_m=offsets,
+        )
+
+        self.assertTrue(result["eccentric_or_offset_joint"])
+        self.assertEqual(result["joint_end_offsets_m"], offsets)
+        self.assertEqual([row["circumferential_sections"] for row in result["runs"]],
+                         [48, 64])
+        self.assertTrue(result["topology_valid_all_resolutions"])
+        self.assertTrue(result["independent_saddle_checks_pass_all_resolutions"])
+        self.assertFalse(result["fabrication_release_eligible"])
+        for run in result["runs"]:
+            self.assertEqual(set(run["members"]), {"LEG-01", "BRACE-01"})
+            self.assertTrue(all(row["topology_valid"] for row in run["members"].values()))
+            self.assertTrue(run["independent_saddle_checks_pass"])
+        self.assertIn(result["mesh_convergence_status"],
+                      ("PASS — NUMERICAL GEOMETRY GATE ONLY", "REVIEW REQUIRED"))
+
     @patch("engineering_validation.geometry.tubular_joint_convergence.build_tubular_joint_geometry",
            side_effect=fake_geometry)
     def test_zero_offsets_are_reported_as_common_node(self, _builder):
