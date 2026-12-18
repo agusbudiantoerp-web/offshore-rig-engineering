@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
 
 from engineering_validation.geometry.assembly_drawing_svg import generate_subassembly_arrangement_svg
 from engineering_validation.geometry.fabrication_jacket_rules import suggest_jacket_assemblies
+from engineering_validation.geometry.member_section_display import member_section_mesh
 from engineering_validation.geometry.fabrication_assembly import (
     generate_preliminary_boq,
     suggest_assemblies_by_elevation_and_type,
@@ -236,8 +237,10 @@ if assemblies:
         {mid for mid, aid in st.session_state["fabrication_assignments"].items() if aid == selected_preview}
     )
     joint_map = {str(row["joint_id"]): row for row in joints}
+    profile_map = {str(row.get("profile_id")): row for row in profiles if row.get("profile_id") is not None}
     fig = go.Figure()
     shown = 0
+    solid_count = 0
     for member in members:
         mid = str(member["member_id"])
         if mid not in preview_ids:
@@ -246,19 +249,37 @@ if assemblies:
         end = joint_map.get(str(member.get("end_joint")))
         if start is None or end is None:
             continue
-        fig.add_trace(go.Scatter3d(
-            x=[float(start["x_m"]), float(end["x_m"])],
-            y=[float(start["y_m"]), float(end["y_m"])],
-            z=[float(start["z_m"]), float(end["z_m"])],
-            mode="lines+markers",
-            name=mid,
-            line={"width": 7},
-            marker={"size": 3},
-            hovertemplate=(
-                f'{mid}<br>{member.get("member_type", "MEMBER")}<br>'
-                f'{member.get("start_joint")} → {member.get("end_joint")}<extra></extra>'
-            ),
-        ))
+        display_member = dict(member)
+        profile = profile_map.get(str(member.get("profile_id")))
+        if profile:
+            for field in ("section_shape", "outer_diameter_m", "section_width_m", "section_depth_m",
+                          "wall_thickness_m", "section_roll_deg", "local_y_reference"):
+                if display_member.get(field) is None and profile.get(field) is not None:
+                    display_member[field] = profile[field]
+        start_xyz = [float(start["x_m"]), float(start["y_m"]), float(start["z_m"])]
+        end_xyz = [float(end["x_m"]), float(end["y_m"]), float(end["z_m"])]
+        try:
+            mesh = member_section_mesh(display_member, start_xyz, end_xyz)
+            fig.add_trace(go.Mesh3d(
+                x=mesh["x"], y=mesh["y"], z=mesh["z"],
+                i=mesh["i"], j=mesh["j"], k=mesh["k"],
+                name=mid, opacity=0.82, flatshading=True,
+                hovertemplate=(
+                    f'{mid}<br>{display_member.get("section_shape", "SECTION")} · '
+                    f'{display_member.get("profile_id", "NO PROFILE")}<br>'
+                    f'{display_member.get("member_type", "MEMBER")}<extra></extra>'
+                ),
+            ))
+            solid_count += 1
+        except (KeyError, TypeError, ValueError, OverflowError):
+            fig.add_trace(go.Scatter3d(
+                x=[start_xyz[0], end_xyz[0]],
+                y=[start_xyz[1], end_xyz[1]],
+                z=[start_xyz[2], end_xyz[2]],
+                mode="lines+markers", name=f"{mid} · centreline fallback",
+                line={"width": 5}, marker={"size": 3},
+                hovertemplate=f'{mid}<br>Section dimensions unavailable<extra></extra>',
+            ))
         shown += 1
     fig.update_layout(
         height=520,
@@ -271,7 +292,7 @@ if assemblies:
         title=f"Assembly geometry · {selected_preview} · {shown} members",
     )
     st.plotly_chart(fig, use_container_width=True)
-    st.caption("Centreline-only assembly preview. Section solids, weld details, cutting geometry, and dimensioned fabrication sheets are not yet generated.")
+    st.caption(f"Section-solid preview: {solid_count}/{shown} members rendered from PIPE/BOX profile dimensions. Missing or invalid section data falls back to centreline. This is a visualization mesh, not a fabrication solid; welds, intersections, cut geometry and tolerances are not represented.")
 
     if selected_preview not in ("ALL MEMBERS", "UNASSIGNED"):
         d1, d2 = st.columns(2)
