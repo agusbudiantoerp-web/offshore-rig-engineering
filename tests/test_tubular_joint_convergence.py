@@ -46,6 +46,29 @@ class TubularJointConvergenceTests(unittest.TestCase):
         self.assertFalse(result["final_resolution_pair_converged"])
         self.assertEqual(result["mesh_convergence_status"], "REVIEW REQUIRED")
 
+    @patch("engineering_validation.geometry.tubular_joint_convergence.build_tubular_joint_geometry",
+           side_effect=fake_geometry)
+    def test_eccentric_offsets_are_forwarded_to_every_mesh_resolution(self, builder):
+        offsets = {"BRACE-1": (0.12, -0.04, 0.08)}
+        result = build_tubular_joint_mesh_convergence(
+            [], [], [], "J0", resolutions=(48, 96),
+            joint_end_offsets_m=offsets,
+        )
+        self.assertTrue(result["eccentric_or_offset_joint"])
+        self.assertEqual(result["joint_end_offsets_m"], offsets)
+        self.assertEqual(builder.call_count, 2)
+        for call in builder.call_args_list:
+            self.assertEqual(call.kwargs["joint_end_offsets_m"], offsets)
+
+    @patch("engineering_validation.geometry.tubular_joint_convergence.build_tubular_joint_geometry",
+           side_effect=fake_geometry)
+    def test_zero_offsets_are_reported_as_common_node(self, _builder):
+        result = build_tubular_joint_mesh_convergence(
+            [], [], [], "J0", resolutions=(48, 96),
+            joint_end_offsets_m={"BRACE-1": (0.0, 0.0, 0.0)},
+        )
+        self.assertFalse(result["eccentric_or_offset_joint"])
+
     def test_invalid_resolution_sequences_are_rejected(self):
         for resolutions in ((96,), (96, 48), (48, 48), (16, 32)):
             with self.subTest(resolutions=resolutions):
