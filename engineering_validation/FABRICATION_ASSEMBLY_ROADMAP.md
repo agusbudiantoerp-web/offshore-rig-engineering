@@ -193,3 +193,11 @@ All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PRO
 - D6.3's implemented analytical and regression scope above is CI-green. The broader eccentric solid qualification remains open.
 - Next: extend the independent OpenSCAD/Manifold reference matrix to multiple eccentric directions and brace inclinations; add offset-aware mesh-convergence regression for at least one eccentric geometry; then assess whether multi-member solid trimming needs a distinct multi-chord/cutter definition rather than assuming one chord cutter is sufficient.
 - Do not enable fabrication cut-detail, bevel/cope or weld-quantity calculations from these results. Maintain PRELIMINARY / REVIEW REQUIRED / NOT FOR FABRICATION / PROCUREMENT / IFC status.
+
+### D6.3 follow-up — independent CSG and eccentric convergence regression
+
+- The expanded eccentric saddle OpenSCAD matrix covers brace inclinations 30°, 60° and 120° with offsets along X, Y and Z respectively. It checks independent saddle-reference status, watertightness/winding, positive branch volume and OpenSCAD-vs-Manifold volume agreement within 3%.
+- CI run [#50284536877](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50284536877) completed SUCCESS (4/4 jobs) for roadmap and D6.3 matrix snapshot `834c651948d708010caad00fd81f50a2466acc27`.
+- CI run [#50284574796](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50284574796) completed SUCCESS (4/4 jobs) for expanded OpenSCAD eccentric matrix snapshot `9c31eaa1c19bbd204b15afb44c4af2227b8478d9`.
+- Added an integration regression using an actual eccentric LEG–BRACE geometry at 48 and 64 circumferential sections. It checks offset provenance, per-resolution member identity, topology validity and independent saddle checks. This regression is queued for CI verification; it does not assume mesh convergence passes merely because the topology checks pass.
+- The convergence result remains a numerical geometry gate only. A failed final resolution-pair tolerance remains REVIEW REQUIRED, and fabrication release eligibility remains false.
