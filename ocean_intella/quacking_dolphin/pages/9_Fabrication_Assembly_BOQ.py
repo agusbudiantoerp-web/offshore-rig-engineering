@@ -106,7 +106,7 @@ def _add_assembly():
             {"assembly_id": assembly_id, "name": name, "sequence": sequence}
         )
         st.session_state["fab_form_error"] = ""
-        st.session_state["fabrication_boq_result"] = None
+        invalidate_fabrication_boq(st.session_state)
 
 
 def _invalidate_boq_on_assignment_edit():
@@ -197,8 +197,7 @@ if assemblies:
     if st.button("Clear assembly definitions", key="fab_clear_assemblies"):
         st.session_state["fabrication_assemblies"] = []
         st.session_state["fabrication_assignments"] = {}
-        st.session_state["fabrication_boq_result"] = None
-        st.session_state["fabrication_boq_source_signature"] = None
+        invalidate_fabrication_boq(st.session_state)
         st.session_state["fabrication_assignment_revision"] += 1
         st.rerun()
 else:
@@ -240,8 +239,7 @@ if assemblies:
             str(row["member_id"]): str(row["assembly_id"])
             for row in edited.to_dict("records") if str(row.get("assembly_id", "")).strip()
         }
-        st.session_state["fabrication_boq_result"] = None
-        st.session_state["fabrication_boq_source_signature"] = None
+        invalidate_fabrication_boq(st.session_state)
         st.session_state["fabrication_assignment_revision"] += 1
         st.success(f"Saved assignments for {len(st.session_state['fabrication_assignments'])} members.")
 else:
@@ -361,7 +359,7 @@ if st.button("Generate assembly schedule & BOQ", disabled=not assemblies, key="f
         st.session_state["fabrication_boq_error"] = ""
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
         st.session_state["fabrication_boq_error"] = str(exc)
-        st.session_state["fabrication_boq_result"] = None
+        invalidate_fabrication_boq(st.session_state)
 
 if st.session_state.get("fabrication_boq_error"):
     st.error(st.session_state["fabrication_boq_error"])
