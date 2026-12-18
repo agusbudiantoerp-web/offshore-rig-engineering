@@ -383,3 +383,27 @@ def frame_element_geometric_stiffness_3d(
     sign = np.diag([1.0, -1.0, 1.0, -1.0])
     result[np.ix_(w_dofs, w_dofs)] += sign @ plane @ sign
     return result
+
+def transform_frame_geometric_stiffness_3d(
+    local_stiffness: np.ndarray,
+    rotation_local_from_global: np.ndarray,
+) -> np.ndarray:
+    """Transform a local 12x12 geometric matrix to global coordinates.
+
+    The rotation convention matches fem_frame.element_transformation:
+    rows of R are local unit axes expressed in global coordinates, hence
+    d_local = T d_global and K_global = T.T K_local T.
+    """
+    matrix = np.asarray(local_stiffness, dtype=float)
+    rotation = np.asarray(rotation_local_from_global, dtype=float)
+    if matrix.shape != (12, 12) or not np.all(np.isfinite(matrix)):
+        raise ValueError("local_stiffness must be a finite 12x12 matrix.")
+    if rotation.shape != (3, 3) or not np.all(np.isfinite(rotation)):
+        raise ValueError("rotation_local_from_global must be a finite 3x3 matrix.")
+    if (not np.allclose(rotation @ rotation.T, np.eye(3), atol=1e-9)
+            or np.linalg.det(rotation) < 0.999999):
+        raise ValueError("Rotation must be right-handed and orthonormal.")
+    transform = np.zeros((12, 12), dtype=float)
+    for offset in (0, 3, 6, 9):
+        transform[offset:offset+3, offset:offset+3] = rotation
+    return transform.T @ matrix @ transform
