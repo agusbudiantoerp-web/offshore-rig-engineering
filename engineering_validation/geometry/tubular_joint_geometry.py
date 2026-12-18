@@ -39,16 +39,22 @@ def _section(member, profiles):
 
 def _basis(axis, reference=None, roll_deg=0.0):
     u=_unit(axis,"Member axis")
-    if reference is not None:
-        ref=_vec(reference,"Local-Y reference")
+    if isinstance(reference, str):
+        name = reference.strip().upper()
+        named_refs = {"GLOBAL_X": (1.0,0.0,0.0), "GLOBAL_Y": (0.0,1.0,0.0),
+                      "GLOBAL_Z": (0.0,0.0,1.0)}
+        if name and name not in named_refs:
+            raise ValueError(f"Unsupported local-Y reference {reference!r}.")
+        reference = named_refs.get(name, (0.0,0.0,1.0))
+    if reference is None:
+        reference = (0.0,0.0,1.0)
+    ref=_vec(reference,"Local-Y reference")
+    projected=_sub(ref,_mul(u,_dot(ref,u)))
+    if _norm(projected) <= 1e-10:
+        # Match member_section_display's established fallback convention.
+        ref=(0.0,1.0,0.0) if abs(u[1]) < 0.9 else (1.0,0.0,0.0)
         projected=_sub(ref,_mul(u,_dot(ref,u)))
-        if _norm(projected) <= 1e-10: raise ValueError("Local-Y reference must not be parallel to member axis.")
-        v=_unit(projected,"Local-Y reference")
-    else:
-        # Choose the global axis least parallel to the member axis.
-        candidates=((1.,0.,0.),(0.,1.,0.),(0.,0.,1.))
-        ref=min(candidates,key=lambda c:abs(_dot(c,u)))
-        v=_unit(_sub(ref,_mul(u,_dot(ref,u))),"Fallback local-Y")
+    v=_unit(projected,"Local-Y reference")
     w=_unit(_cross(u,v),"Local-Z basis")
     try: roll=math.radians(float(roll_deg))
     except (TypeError,ValueError,OverflowError) as exc: raise ValueError("Section roll must be finite.") from exc
