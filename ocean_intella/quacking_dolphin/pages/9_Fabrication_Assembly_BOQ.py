@@ -22,6 +22,7 @@ from engineering_validation.geometry.fabrication_assembly import (
     generate_preliminary_boq,
     suggest_assemblies_by_elevation_and_type,
 )
+from engineering_validation.geometry.fabrication_boq_xlsx import build_preliminary_boq_xlsx
 
 st.title("Sub-Assembly & Fabrication BOQ")
 st.caption("CANONICAL MODEL LINK · ASSEMBLY BREAKDOWN · PRELIMINARY MATERIAL TAKE-OFF")
@@ -374,6 +375,22 @@ if result:
         "Download BOQ CSV", boq.to_csv(index=False).encode("utf-8"),
         file_name="fabrication_boq_preliminary.csv", mime="text/csv"
     )
+    metadata = st.session_state.get("main_structure_model_metadata") or {}
+    xlsx_bytes = build_preliminary_boq_xlsx(
+        result,
+        source_model_signature=str(result.get("source_model_signature", source_model_signature)),
+        project_name=str(metadata.get("project_name", "OFFSHORE STRUCTURE")),
+        drawing_number=str(st.session_state.get("fab_drawing_number", "FAB-BOQ-001")),
+        revision=str(st.session_state.get("fab_drawing_revision", "A")),
+    )
+    st.download_button(
+        "Download four-sheet preliminary BOQ (Excel)",
+        data=xlsx_bytes,
+        file_name="fabrication_assembly_boq_preliminary.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        key="fab_download_xlsx",
+    )
+    st.caption("Workbook sheets: Assembly Register · Member Schedule · Material BOQ · Calculation Basis. Lengths are centreline-only; fabrication cut/weld quantities are excluded.")
     with st.expander("Scope limitations and calculation basis"):
         for note in result["limitations"]:
             st.write("- " + note)
