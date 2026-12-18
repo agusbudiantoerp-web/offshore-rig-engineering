@@ -704,6 +704,7 @@ if joints_df is not None and members_df is not None:
     node_map = {str(r["joint_id"]): r for r in legacy_joints}
     fig = go.Figure()
     display_errors = []
+    solid_mesh_count = 0
     for member in legacy_members:
         a, b = node_map.get(str(member.get("start_joint"))), node_map.get(str(member.get("end_joint")))
         if a is None or b is None:
@@ -717,6 +718,7 @@ if joints_df is not None and members_df is not None:
                     color="#1687b8" if mesh["section_shape"] == "PIPE" else "#d58a38",
                     opacity=0.92, flatshading=True, name=hover, showlegend=False,
                     hovertemplate=hover + "<extra></extra>"))
+                solid_mesh_count += 1
             except (TypeError, ValueError, KeyError) as exc:
                 display_errors.append(f'{member.get("member_id")}: {exc}')
                 fig.add_trace(go.Scatter3d(x=[a["x_m"], b["x_m"]], y=[a["y_m"], b["y_m"]],
@@ -734,6 +736,8 @@ if joints_df is not None and members_df is not None:
     fig.update_layout(height=650, scene={"xaxis_title":"X (m)", "yaxis_title":"Y (m)",
         "zaxis_title":"Z (m)", "aspectmode":"data"}, margin={"l":0,"r":0,"t":10,"b":0})
     st.plotly_chart(fig, use_container_width=True)
+    if display_mode == "Section Solid · PIPE / BOX dimensions":
+        st.caption(f"Section-solid preview: {solid_mesh_count}/{len(legacy_members)} members rendered as meshes.")
     if display_errors:
         st.warning("Some members could not be rendered as solids; centerline fallback was used: " + " | ".join(display_errors))
     st.caption(f'Model source: {st.session_state.get("main_structure_model_source", "USER MODEL")}')
