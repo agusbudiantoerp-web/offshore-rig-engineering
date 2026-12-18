@@ -1,8 +1,6 @@
 """Fabrication assembly breakdown and preliminary BOQ workspace."""
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 import sys
 from pathlib import Path
@@ -23,6 +21,11 @@ from engineering_validation.geometry.fabrication_assembly import (
     suggest_assemblies_by_elevation_and_type,
 )
 from engineering_validation.geometry.fabrication_boq_xlsx import build_preliminary_boq_xlsx
+from engineering_validation.geometry.fabrication_boq_state import (
+    canonical_fabrication_model_signature,
+    invalidate_fabrication_boq,
+    invalidate_stale_fabrication_boq,
+)
 
 st.title("Sub-Assembly & Fabrication BOQ")
 st.caption("CANONICAL MODEL LINK · ASSEMBLY BREAKDOWN · PRELIMINARY MATERIAL TAKE-OFF")
@@ -68,17 +71,8 @@ members = members_df.to_dict("records")
 profiles = profiles_df.to_dict("records") if profiles_df is not None else []
 member_ids = [str(row["member_id"]) for row in members]
 
-source_model_signature = hashlib.sha256(
-    json.dumps(
-        {"joints": joints, "members": members, "profiles": profiles},
-        sort_keys=True, separators=(",", ":"), default=str,
-    ).encode("utf-8")
-).hexdigest()
-cached_signature = st.session_state.get("fabrication_boq_source_signature")
-if st.session_state.get("fabrication_boq_result") and cached_signature != source_model_signature:
-    st.session_state["fabrication_boq_result"] = None
-    st.session_state["fabrication_boq_source_signature"] = None
-    st.session_state["fabrication_stale_model_notice"] = True
+source_model_signature = canonical_fabrication_model_signature(joints, members, profiles)
+invalidate_stale_fabrication_boq(st.session_state, source_model_signature)
 
 
 st.subheader("1 · Source structure")
@@ -116,8 +110,7 @@ def _add_assembly():
 
 
 def _invalidate_boq_on_assignment_edit():
-    st.session_state["fabrication_boq_result"] = None
-    st.session_state["fabrication_boq_source_signature"] = None
+    invalidate_fabrication_boq(st.session_state)
 
 
 st.subheader("2 · Automatic assembly suggestion")
@@ -145,8 +138,7 @@ if suggestion:
     if st.button("Apply suggested breakdown (replace current assignments)", key="fab_apply_suggestion"):
         st.session_state["fabrication_assemblies"] = suggestion["assemblies"]
         st.session_state["fabrication_assignments"] = suggestion["assignments"]
-        st.session_state["fabrication_boq_result"] = None
-        st.session_state["fabrication_boq_source_signature"] = None
+        invalidate_fabrication_boq(st.session_state)
         st.session_state["fabrication_assignment_revision"] += 1
         st.success("Suggested breakdown applied. Review and edit every assignment below.")
         st.rerun()
@@ -182,8 +174,7 @@ if jacket_suggestion:
     if st.button("Apply jacket leg / face suggestion (replace current assignments)", key="fab_apply_jacket_suggestion"):
         st.session_state["fabrication_assemblies"] = jacket_suggestion["assemblies"]
         st.session_state["fabrication_assignments"] = jacket_suggestion["assignments"]
-        st.session_state["fabrication_boq_result"] = None
-        st.session_state["fabrication_boq_source_signature"] = None
+        invalidate_fabrication_boq(st.session_state)
         st.session_state["fabrication_assignment_revision"] += 1
         st.rerun()
 
@@ -222,7 +213,7 @@ if assemblies:
         if st.button("Clear assignments for removed members", key="fab_clear_orphaned_assignments"):
             for orphaned_id in orphaned_assignments:
                 st.session_state["fabrication_assignments"].pop(orphaned_id, None)
-            st.session_state["fabrication_boq_result"] = None
+            invalidate_fabrication_boq(st.session_state)
             st.session_state["fabrication_assignment_revision"] += 1
             st.rerun()
     assignment_rows = [
