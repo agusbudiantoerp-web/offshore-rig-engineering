@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -202,14 +203,14 @@ if assemblies:
             svg_drawing = generate_subassembly_arrangement_svg(
                 joints, members, selected_preview,
                 st.session_state["fabrication_assignments"],
-                project_name=str(st.session_state.get("main_structure_model_metadata", {}).get("project_name", "OFFSHORE STRUCTURE")),
+                project_name=str((st.session_state.get("main_structure_model_metadata") or {}).get("project_name", "OFFSHORE STRUCTURE")),
                 drawing_number=drawing_number,
                 revision=drawing_revision,
             )
             st.download_button(
                 "Download 3-view sub-assembly arrangement (SVG)",
                 data=svg_drawing.encode("utf-8"),
-                file_name=f"{drawing_number or 'subassembly'}.svg",
+                file_name=f"{re.sub(r'[^A-Za-z0-9_.-]+', '_', drawing_number).strip('._') or 'subassembly'}.svg",
                 mime="image/svg+xml",
                 key="fab_download_svg_drawing",
             )
