@@ -426,14 +426,11 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self.page.get_by_text("Geometry and member assignment input checks passed. This is not design acceptance.", exact=True).wait_for(timeout=30000)
         # Exercise the actual solid-display selector on the generated tapered jacket.
         display = self.page.get_by_role("combobox", name="Display mode")
-        display.click()
-        # Select the explicit rendered option. Arrow-key navigation can leave
-        # the React-Aria combobox on its current value when the popup rerenders.
-        solid_option = self.page.get_by_role(
-            "option", name="Section Solid · PIPE / BOX dimensions", exact=True
-        )
-        solid_option.wait_for(state="visible", timeout=10000)
-        solid_option.click()
+        # Streamlit's BaseWeb selectbox is a searchable combobox; filling the
+        # visible input selects the exact label reliably without depending on
+        # popup-only ARIA option nodes that are not exposed in headless Chromium.
+        display.fill("Section Solid · PIPE / BOX dimensions")
+        display.press("Enter")
         expect(display).to_have_value("Section Solid · PIPE / BOX dimensions")
         plot = self.page.locator(".js-plotly-plot").first
         plot.wait_for(timeout=30000)
@@ -513,17 +510,16 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         # Select a concrete suggested assembly so the dimensioned SVG drawing
         # action is exercised rather than only the all-members preview.
         assembly_selector = self.page.get_by_role("combobox", name="Assembly to isolate")
-        assembly_selector.click()
-        assembly_options = self.page.get_by_role("option")
-        assembly_options.first.wait_for(state="visible", timeout=10000)
-        option_labels = assembly_options.all_inner_texts()
-        concrete_assemblies = [
-            label.strip() for label in option_labels
-            if label.strip() not in ("ALL MEMBERS", "UNASSIGNED", "")
-        ]
-        self.assertTrue(concrete_assemblies, f"No concrete assembly option rendered: {option_labels}")
-        selected_assembly = concrete_assemblies[0]
-        self.page.get_by_role("option", name=selected_assembly, exact=True).click()
+        # Suggested assembly IDs have a stable AUTO- prefix. Use the
+        # searchable Streamlit combobox input instead of relying on popup
+        # role=option nodes, which are not exposed consistently in Chromium.
+        assembly_selector.fill("AUTO-")
+        assembly_selector.press("Enter")
+        selected_assembly = assembly_selector.input_value()
+        self.assertTrue(
+            selected_assembly.startswith("AUTO-"),
+            f"Expected a concrete suggested assembly, got {selected_assembly!r}",
+        )
         expect(assembly_selector).to_have_value(selected_assembly)
         svg_button = self.page.get_by_role(
             "button", name="Download 3-view sub-assembly arrangement (SVG)"
