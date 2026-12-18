@@ -153,6 +153,10 @@ class OpenSCADReferenceTests(unittest.TestCase):
         self.assertLess(pair["max_outer_outer_residual_m"], 1e-8)
 
         solid_result = result["solid_geometry"]
+        self.assertFalse(solid_result["bevel_preparation_applied"])
+        self.assertEqual(solid_result["independent_bevel_checks"], [])
+        self.assertNotIn("polyhedron(", solid_result["openscad_reference_scad"])
+        self.assertIn("SADDLE_GEOMETRY_CHECKS_PASS", solid_result["geometry_validation_status"])
         branch = next(x for x in solid_result["member_solids"]
                       if x["member_id"] == "BRACE-01")
         self.assertTrue(branch["is_watertight"])
