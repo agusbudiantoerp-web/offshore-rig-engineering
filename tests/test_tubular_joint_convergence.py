@@ -61,8 +61,6 @@ class TubularJointConvergenceTests(unittest.TestCase):
             self.assertEqual(call.kwargs["joint_end_offsets_m"], offsets)
 
     def test_real_eccentric_joint_mesh_convergence_preserves_solid_topology(self):
-        import numpy as np
-
         joints = [
             {"joint_id": "J0", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
             {"joint_id": "JLEG", "x_m": 0.0, "y_m": 0.0, "z_m": 5.0},
