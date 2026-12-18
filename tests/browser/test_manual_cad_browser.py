@@ -508,10 +508,57 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
             "button", name="Apply suggested breakdown (replace current assignments)"
         ).click()
 
+        # Select a concrete suggested assembly so the dimensioned SVG drawing
+        # action is exercised rather than only the all-members preview.
+        assembly_selector = self.page.get_by_role("combobox", name="Assembly to isolate")
+        assembly_selector.click()
+        assembly_selector.press("ArrowDown")
+        assembly_selector.press("ArrowDown")
+        assembly_selector.press("Enter")
+        selected_assembly = assembly_selector.input_value()
+        self.assertNotIn(selected_assembly, ("ALL MEMBERS", "UNASSIGNED", ""))
+        svg_button = self.page.get_by_role(
+            "button", name="Download 3-view sub-assembly arrangement (SVG)"
+        )
+        svg_button.wait_for(state="visible", timeout=30000)
+        with self.page.expect_download(timeout=30000) as svg_download_info:
+            svg_button.click()
+        svg_path = svg_download_info.value.path()
+        self.assertIsNotNone(svg_path)
+        with open(svg_path, "r", encoding="utf-8") as stream:
+            svg_text = stream.read()
+        self.assertIn("<svg", svg_text)
+        self.assertIn("FRONT ELEVATION", svg_text)
+        self.assertIn("SIDE ELEVATION", svg_text)
+        self.assertIn("MEMBER / MATERIAL SCHEDULE", svg_text)
+        self.assertIn("NOT FOR FABRICATION", svg_text)
+        self.assertIn("REVIEW REQUIRED", svg_text)
+
         self.page.get_by_role("button", name="Generate assembly schedule & BOQ").click()
         self.page.get_by_text("PRELIMINARY · REVIEW REQUIRED", exact=False).wait_for(timeout=30000)
         self.page.get_by_role("button", name="Download BOQ CSV").wait_for(state="visible", timeout=30000)
         self.page.get_by_role("button", name="Download member schedule CSV").wait_for(state="visible", timeout=30000)
+
+        # Verify the actual XLSX payload, not merely that a download button exists.
+        xlsx_button = self.page.get_by_role(
+            "button", name="Download four-sheet preliminary BOQ (Excel)"
+        )
+        xlsx_button.wait_for(state="visible", timeout=30000)
+        with self.page.expect_download(timeout=30000) as xlsx_download_info:
+            xlsx_button.click()
+        xlsx_path = xlsx_download_info.value.path()
+        self.assertIsNotNone(xlsx_path)
+        from openpyxl import load_workbook
+        workbook = load_workbook(xlsx_path, read_only=True, data_only=True)
+        self.assertEqual(workbook.sheetnames, [
+            "Assembly Register", "Member Schedule", "Material BOQ", "Calculation Basis"
+        ])
+        basis_rows = list(workbook["Calculation Basis"].iter_rows(values_only=True))
+        basis = {row[0]: row[1] for row in basis_rows[1:] if row and row[0] is not None}
+        self.assertEqual(basis.get("Status"), "REVIEW REQUIRED")
+        self.assertIn("SHA-256", basis.get("Source model SHA-256", ""))
+        self.assertIn("bevel", basis.get("Excluded quantities", ""))
+        workbook.close()
 
 
 if __name__ == "__main__":
