@@ -10,6 +10,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from engineering_validation.benchmarks.tubular_joint_solid import build_watertight_tubular_joint
+from engineering_validation.geometry.tubular_joint_geometry import build_tubular_joint_geometry
 
 
 class OpenSCADReferenceTests(unittest.TestCase):
@@ -116,6 +117,65 @@ class OpenSCADReferenceTests(unittest.TestCase):
                         f"{vertex_cloud_tolerance_m:.6g} m"
                     ),
                 )
+
+
+    @unittest.skipUnless(shutil.which("openscad"), "OpenSCAD CLI is not installed")
+    def test_model_adapter_builds_saddle_only_solid_and_matches_independent_openscad(self):
+        joints = [
+            {"joint_id": "J0", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "JLEG", "x_m": 0.0, "y_m": 0.0, "z_m": 5.0},
+            {"joint_id": "JBRACE", "x_m": 5.0 * np.sin(np.radians(45.0)),
+             "y_m": 0.0, "z_m": 5.0 * np.cos(np.radians(45.0))},
+        ]
+        profiles = [
+            {"profile_id": "LEG-PIPE", "section_shape": "PIPE",
+             "outer_diameter_m": 2.0, "wall_thickness_m": 0.08},
+            {"profile_id": "BRACE-PIPE", "section_shape": "PIPE",
+             "outer_diameter_m": 0.8, "wall_thickness_m": 0.04},
+        ]
+        members = [
+            {"member_id": "LEG-01", "member_type": "LEG",
+             "start_joint": "J0", "end_joint": "JLEG", "profile_id": "LEG-PIPE"},
+            {"member_id": "BRACE-01", "member_type": "BRACE",
+             "start_joint": "J0", "end_joint": "JBRACE", "profile_id": "BRACE-PIPE"},
+        ]
+        result = build_tubular_joint_geometry(
+            joints, members, profiles, "J0", samples=720,
+            build_solids=True, circumferential_sections=128,
+        )
+        self.assertTrue(result["surface_intersection_computed"])
+        self.assertTrue(result["boolean_trimmed_solids_generated"])
+        self.assertTrue(result["penetration_and_saddle_geometry_computed"])
+        self.assertFalse(result["bevel_preparation_applied"])
+        self.assertEqual(result["chord_member_id"], "LEG-01")
+        pair = result["member_pairs"][0]
+        self.assertGreater(pair["outer_outer_point_count"], 100)
+        self.assertLess(pair["max_outer_outer_residual_m"], 1e-8)
+
+        solid_result = result["solid_geometry"]
+        branch = next(x for x in solid_result["member_solids"]
+                      if x["member_id"] == "BRACE-01")
+        self.assertTrue(branch["is_watertight"])
+        self.assertTrue(branch["is_winding_consistent"])
+        self.assertGreater(branch["volume_m3"], 0.0)
+        self.assertEqual(solid_result["independent_saddle_checks"][0]["validation_status"], "PASS")
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp = Path(temp_dir)
+            scad_path, stl_path = temp / "model_adapter.scad", temp / "model_adapter.stl"
+            scad_path.write_text(solid_result["openscad_reference_scad"], encoding="utf-8")
+            env = os.environ.copy()
+            env["QT_QPA_PLATFORM"] = "offscreen"
+            completed = subprocess.run(
+                ["openscad", "-o", str(stl_path), str(scad_path)],
+                capture_output=True, text=True, timeout=180, env=env,
+            )
+            self.assertEqual(completed.returncode, 0, msg=completed.stderr)
+            self.assertTrue(stl_path.exists())
+            cad_mesh = trimesh.load(stl_path, force="mesh")
+            self.assertTrue(cad_mesh.is_watertight)
+            relative_volume_error = abs(float(cad_mesh.volume) - branch["volume_m3"]) / branch["volume_m3"]
+            self.assertLessEqual(relative_volume_error, 0.03)
 
 
 if __name__ == "__main__":
