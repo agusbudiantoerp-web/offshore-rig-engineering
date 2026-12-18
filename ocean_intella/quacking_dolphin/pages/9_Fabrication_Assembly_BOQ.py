@@ -302,8 +302,18 @@ if assemblies:
         with d2:
             drawing_revision = st.text_input("Drawing revision", value="A", max_chars=5, key="fab_drawing_revision")
         try:
+            drawing_members = []
+            for source_member in members:
+                drawing_member = dict(source_member)
+                source_profile = profile_map.get(str(source_member.get("profile_id")))
+                if source_profile:
+                    for field in ("section_shape", "outer_diameter_m", "section_width_m",
+                                  "section_depth_m", "wall_thickness_m", "material_grade", "material"):
+                        if drawing_member.get(field) is None and source_profile.get(field) is not None:
+                            drawing_member[field] = source_profile[field]
+                drawing_members.append(drawing_member)
             svg_drawing = generate_subassembly_arrangement_svg(
-                joints, members, selected_preview,
+                joints, drawing_members, selected_preview,
                 st.session_state["fabrication_assignments"],
                 project_name=str((st.session_state.get("main_structure_model_metadata") or {}).get("project_name", "OFFSHORE STRUCTURE")),
                 drawing_number=drawing_number,
