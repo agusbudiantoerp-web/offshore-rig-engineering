@@ -222,3 +222,17 @@ All outputs remain PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PRO
 - Next gate: add an independent pinned-column stability benchmark and verify the geometric stiffness contribution against an analytical beam-column formulation; then design a separate iterative second-order solver API while preserving the existing linear solver and its regression baselines.
 
 All FEM outputs remain PRELIMINARY — REVIEW REQUIRED. No design certification or engineering release is implied.
+
+
+### F1 follow-up — pinned–pinned Euler eigen-benchmark CI close-out (2026-12-18)
+
+- Added a mesh-based pinned–pinned Euler column benchmark using the isolated 2D cubic-Hermite elastic and unit-compression geometric stiffness matrices. The smallest positive generalized eigenvalue is compared with the analytical reference P_cr = pi^2 E I / L^2.
+- The benchmark records mesh-wise numerical and analytical critical loads, relative error trend, and a REVIEW REQUIRED status. It is a narrowly scoped analytical verification case, not a general buckling solver.
+- Regression checks cover mesh-refinement trend, analytical/numerical load reporting, and rejection of invalid inputs.
+- GitHub Actions run [#50290854240](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50290854240) completed SUCCESS with all four jobs passing.
+- GitHub Actions run [#50290876880](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50290876880) completed SUCCESS with all four jobs passing. The unit-test job ran 596 tests successfully; 4 were skipped in the generic unit environment because OpenSCAD CLI is not installed there.
+- OpenSCAD-specific checks remain covered by the dedicated OpenSCAD CI job. The benchmark does not validate frame-level stability, imperfections, residual stresses, material nonlinearity, post-buckling response, or code-based member capacity.
+- Next validation gate: add independently derived column cases with other idealized end restraints and multiple slenderness ratios, retaining the existing pinned–pinned case as a regression anchor. Only after those cases are stable should the work proceed to a separate 3D frame P-Delta equilibrium-iteration design.
+- Preserve the first-order linear FEM solver and its existing regression baselines unchanged.
+
+All FEM outputs remain PRELIMINARY — REVIEW REQUIRED. No design certification or engineering release is implied.
