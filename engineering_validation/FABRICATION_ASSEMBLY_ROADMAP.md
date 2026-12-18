@@ -98,3 +98,17 @@ All outputs remain preliminary and REVIEW REQUIRED.
   - `openscad-cad-reference`: PASS — independent OpenSCAD boolean reference test passed.
 - This CI result validates the code snapshot above. The roadmap-only follow-up commit does not alter the tested engineering code.
 - All drawings and BOQ remain PRELIMINARY / REVIEW REQUIRED / NOT FOR FABRICATION, PROCUREMENT OR IFC. No fabrication cut lengths, bevels, copes, saddles, root gaps, weld quantities or tolerances are inferred.
+
+
+## Campaign D3 — member detail and connection review foundation (2026-12-18)
+
+- Added `member_connection_detail_drawings.py` with a model-derived member detail SVG: member ID, start/end joints and coordinates, centreline length, section profile dimensions, material, local-Y reference, roll input and assigned end-connection types.
+- The member sheet labels centreline length explicitly as NOT CUT LENGTH. It does not infer end-preparation, bevel, cope, weld size or weld quantity.
+- Added a connection-detail readiness gate that enumerates shared-node incidence and assigned profile/connection inputs. It explicitly reports `surface_intersection_verified = false` and `fabrication_detail_eligible = false`.
+- Added a connection review SVG listing incident members and connection assignments. This is a topology review schematic, NOT a fabricated joint geometry drawing.
+- The connection gate identifies current blockers: no physical surface intersection / penetration geometry, no validated cope/saddle/bevel/root-gap/end-preparation geometry, and no approved detailing rule plus independent review record.
+- Added unit tests for member centreline length and profile data, invalid section rejection, connection incidence, blocked fabrication eligibility, SVG validity and review warnings.
+- This is a geometry/data-contract foundation only. It does not claim that a physical connection has been geometrically solved or validated. A later stage must implement and independently validate true member surface intersection and end-preparation geometry before any fabrication-detail or quantity workflow can be enabled.
+- CI for this Campaign D3 commit is pending; no pass result is claimed until GitHub Actions completes.
+
+All outputs remain `PRELIMINARY — REVIEW REQUIRED — NOT FOR FABRICATION / PROCUREMENT / IFC`.
