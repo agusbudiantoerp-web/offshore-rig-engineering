@@ -119,7 +119,7 @@ def corotational_frame_internal_force_2d(
 
 def corotational_frame_tangent_2d(
     initial_coordinates, displacements, elastic_modulus_pa,
-    area_m2, second_moment_m4, relative_step=2.0e-6,
+    area_m2, second_moment_m4, relative_step=1.0e-7,
 ):
     """Numerically differentiate the same internal-force vector.
 
