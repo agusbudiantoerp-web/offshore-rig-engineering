@@ -492,8 +492,8 @@ The independent Morison wrench comparison exposed a sign inconsistency in the lo
 ## 16. Campaign C3 — shared-node member junction topology diagnostics
 
 **Validation branch:** `audit/engineering-hardening`  
-**Implementation commits:** `d82c93f61d17de54eb1f6d39c7535649a413083d` (diagnostic utility), `d8519ba61d5efba669069c6ff1c8953668771eb1` (unit tests), `4ad7a1417216b857fec087be30473c628d192715` (CAD Builder diagnostics panel).  
-**CI evidence:** run [50188021742](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50188021742) was queued/in progress when this entry was written; no PASS is claimed until the complete run succeeds.
+**Implementation commits:** `d82c93f61d17de54eb1f6d39c7535649a413083d` (diagnostic utility), `d8519ba61d5efba669069c6ff1c8953668771eb1` (unit tests), `4ad7a1417216b857fec087be30473c628d192715` (CAD Builder diagnostics panel), and `170a421535eeaed9779930a670db7230b5630082` (browser selector corrected to target the Streamlit expander summary).  
+**CI evidence:** [run 50188021742](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50188021742) passed the implementation/unit/startup/OpenSCAD checks. Browser run [50188098121](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50188098121) exposed a test-selector mismatch (the expander is a `details/summary` element, not a button); the test now targets the visible summary directly. Corrected full regression run [50188772513](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50188772513) is running; final browser status is pending.
 
 ### Scope and implementation
 
@@ -526,4 +526,4 @@ The independent Morison wrench comparison exposed a sign inconsistency in the lo
 3. Extend tests to near-parallel axes, acute/obtuse brace angles, multiple braces at a chord, and tolerance sensitivity.
 4. Keep B-05 PARTIAL until actual tubular-joint geometry and its independent geometric references are validated.
 
-**Disposition:** the utility and UI are implemented, but Campaign C3 remains **REVIEW REQUIRED** until CI completes. Even after software CI passes, the result will remain a topology diagnostic only, not physical joint-intersection validation or design acceptance. All engineering outputs remain **REVIEW REQUIRED**. No merge to `main` was performed.
+**Disposition:** the utility and UI are implemented, but Campaign C3 remains **REVIEW REQUIRED** until corrected full CI run 50188772513 completes. Unit tests already passed; browser and OpenSCAD jobs are still running. Even after software CI passes, the result will remain a topology diagnostic only, not physical joint-intersection validation or design acceptance. All engineering outputs remain **REVIEW REQUIRED**. No merge to `main` was performed.
