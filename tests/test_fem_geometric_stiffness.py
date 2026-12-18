@@ -4,6 +4,7 @@ import numpy as np
 from engineering_validation.geometry.fem_geometric_stiffness import (
     beam_column_geometric_stiffness_2d,
     pinned_pinned_euler_buckling_benchmark,
+    column_end_restraint_buckling_benchmark,
 )
 
 
@@ -89,6 +90,51 @@ class PinnedPinnedEulerBucklingBenchmarkTests(unittest.TestCase):
             with self.subTest(kwargs=kwargs):
                 with self.assertRaises(ValueError):
                     pinned_pinned_euler_buckling_benchmark(**kwargs)
+
+
+class ColumnEndRestraintBucklingBenchmarkTests(unittest.TestCase):
+    def test_classical_end_restraint_cases_match_analytical_roots(self):
+        expected_roots = {
+            "fixed-free": np.pi / 2.0,
+            "fixed-pinned": 4.493409457909064,
+            "fixed-fixed": 2.0 * np.pi,
+        }
+        for restraint, root in expected_roots.items():
+            with self.subTest(restraint=restraint):
+                result = column_end_restraint_buckling_benchmark(
+                    restraint, element_counts=(2, 4, 8, 16)
+                )
+                expected_load = root**2 * 200e9 * 8e-5 / 3.0**2
+                self.assertAlmostEqual(result["analytical_critical_load_N"], expected_load)
+                self.assertTrue(result["error_reduces_with_refinement"])
+                self.assertLess(result["finest_mesh_relative_error"], 1e-4)
+                self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
+    def test_multiple_slenderness_lengths_preserve_analytical_scaling(self):
+        short = column_end_restraint_buckling_benchmark(
+            "fixed-free", length_m=2.0, element_counts=(4, 8, 16)
+        )
+        long = column_end_restraint_buckling_benchmark(
+            "fixed-free", length_m=4.0, element_counts=(4, 8, 16)
+        )
+        self.assertAlmostEqual(
+            short["analytical_critical_load_N"] / long["analytical_critical_load_N"],
+            4.0,
+        )
+        for result in (short, long):
+            self.assertTrue(result["error_reduces_with_refinement"])
+            self.assertLess(result["finest_mesh_relative_error"], 1e-4)
+
+    def test_invalid_restraints_and_meshes_are_rejected(self):
+        for kwargs in (
+            {"boundary_condition": "free-free"},
+            {"boundary_condition": "fixed-fixed", "element_counts": (1, 2)},
+            {"boundary_condition": "fixed-free", "element_counts": (2, 2)},
+            {"boundary_condition": "fixed-free", "element_counts": (0, 4)},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    column_end_restraint_buckling_benchmark(**kwargs)
 
 
 if __name__ == "__main__":
