@@ -79,3 +79,5 @@ All outputs remain preliminary and REVIEW REQUIRED.
 - Cut length, bevel, cope, saddle, root gap, weld quantities, coating, wastage and fabrication tolerances remain intentionally uncalculated pending validated connection geometry and approved fabrication rules.
 - Added workbook tests for worksheet names, traceability and explicit calculation limitations.
 - All drawing and workbook outputs remain PRELIMINARY / REVIEW REQUIRED / NOT FOR FABRICATION, PROCUREMENT OR IFC.
+
+- Follow-up: drawing generation now merges section and material attributes from the canonical profile catalog before rendering the SVG schedule. Unit assertions cover the overall dimension label and schedule headings.
