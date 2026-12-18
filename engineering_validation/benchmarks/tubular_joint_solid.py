@@ -337,8 +337,14 @@ def build_watertight_tubular_joint(
     root_face_m: float = 0.002,
     root_gap_m: float = 0.003,
     apply_bevel_preparation: bool = True,
+    joint_end_offsets_m: dict | None = None,
 ) -> dict:
-    """Create closed hollow tube solids and trim branch solids against chord OD."""
+    """Create closed hollow tube solids and trim branch solids against chord OD.
+
+    Optional per-member offsets translate the member endpoint at the nominal
+    joint. Saddle-only trimming supports these eccentric axes; bevel preparation
+    remains blocked for offset joints until its independent reference is qualified.
+    """
     joint = _finite_vector(joint_xyz_m, "joint_xyz_m")
     if not isinstance(members, list) or len(members) < 2:
         raise ValueError("At least two connected members are required.")
@@ -346,7 +352,17 @@ def build_watertight_tubular_joint(
             or not isinstance(circumferential_sections, int)
             or circumferential_sections < 32):
         raise ValueError("circumferential_sections must be an integer >= 32.")
+    offsets = joint_end_offsets_m or {}
+    if not isinstance(offsets, dict):
+        raise ValueError("joint_end_offsets_m must map member IDs to finite 3D offsets in metres.")
     parsed = []
+    member_ids = {str(m.get("member_id", "")) for m in members}
+    if "" in member_ids or len(member_ids) != len(members):
+        raise ValueError("Member IDs must be non-empty and unique.")
+    unknown = set(str(k) for k in offsets) - member_ids
+    if unknown:
+        raise ValueError("Offsets reference unknown members: " + ", ".join(sorted(unknown)))
+    offset_map = {}
     for member in members:
         start = _finite_vector(member["start_xyz_m"], "member start")
         end = _finite_vector(member["end_xyz_m"], "member end")
@@ -358,12 +374,27 @@ def build_watertight_tubular_joint(
         at_end = np.linalg.norm(end-joint) <= 1e-7
         if at_start == at_end:
             raise ValueError(f"{member['member_id']} must have exactly one endpoint at the selected joint.")
-        far = end if at_start else start
+        raw_offset = _finite_vector(offsets.get(str(member["member_id"]), (0, 0, 0)),
+                                    f"offset for {member['member_id']}")
+        offset_map[str(member["member_id"])] = raw_offset
+        far = end.copy() if at_start else start.copy()
+        shifted = joint + raw_offset
+        if at_start:
+            start = shifted
+        else:
+            end = shifted
+        if np.linalg.norm(far-shifted) <= 1e-10:
+            raise ValueError(f"Offset collapses member {member['member_id']} to zero length.")
         parsed.append({**member, "start": start, "end": end, "far": far,
+                       "joint_origin": shifted, "joint_end_offset_m": raw_offset,
                        "diameter": d, "wall": t})
+    has_offsets = any(float(np.linalg.norm(v)) > 0.0 for v in offset_map.values())
+    if has_offsets and apply_bevel_preparation:
+        raise ValueError("Bevel preparation is disabled for offset joints until an offset-aware bevel reference is validated.")
     chord = next((m for m in parsed if str(m["kind"]).upper() == "LEG"),
                  max(parsed, key=lambda m: m["diameter"]))
-    chord_axis = chord["far"] - joint
+    chord_origin = chord["joint_origin"]
+    chord_axis = chord["far"] - chord_origin
     chord_axis /= np.linalg.norm(chord_axis)
     # Jacket legs are continuous through a brace node. Extend the cutter behind
     # the selected node so a finite segment endpoint does not create a false
@@ -372,7 +403,7 @@ def build_watertight_tubular_joint(
     branch_members = [m for m in parsed if m["member_id"] != chord["member_id"]]
     extension_candidates = []
     for branch_member in branch_members:
-        branch_axis = branch_member["far"] - joint
+        branch_axis = branch_member["far"] - branch_member["joint_origin"]
         branch_axis /= np.linalg.norm(branch_axis)
         cosine = float(np.dot(branch_axis, chord_axis))
         sine = math.sqrt(max(0.0, 1.0 - cosine * cosine))
@@ -386,7 +417,7 @@ def build_watertight_tubular_joint(
         extension_candidates.append(max(2.0 * branch_member["diameter"],
                                         projected_intersection_extent))
     chord_extension = max(extension_candidates)
-    chord_cut_start = joint - chord_extension * chord_axis
+    chord_cut_start = chord_origin - chord_extension * chord_axis
     chord_cut_end = chord["far"]
     solids = []
     saddle_checks = []
@@ -407,7 +438,7 @@ def build_watertight_tubular_joint(
             solid = _boolean_difference(solid, cutter)
             if apply_bevel_preparation:
                 bevel_cutter, bevel_geometry = _bevel_wedge_mesh(
-                    joint, member["far"], chord_cut_start, chord_cut_end,
+                    member["joint_origin"], member["far"], chord_cut_start, chord_cut_end,
                     outer_radius, chord["diameter"] / 2.0, member["wall"],
                     bevel_angle_deg, root_face_m, root_gap_m,
                     circumferential_sections,
@@ -420,7 +451,7 @@ def build_watertight_tubular_joint(
                     "bevel_surface_point_count": 0,
                 }
             reference = _independent_saddle_reference(
-                {"joint_xyz_m": joint, "far_xyz_m": member["far"],
+                {"joint_xyz_m": member["joint_origin"], "far_xyz_m": member["far"],
                  "diameter_m": member["diameter"]},
                 {"near_xyz_m": chord_cut_start, "far_xyz_m": chord_cut_end,
                  "diameter_m": chord["diameter"]},
@@ -476,6 +507,8 @@ def build_watertight_tubular_joint(
     )
     return {
         "joint_xyz_m": joint.tolist(),
+        "joint_end_offsets_m": {key: value.tolist() for key, value in offset_map.items()},
+        "eccentric_or_offset_joint": bool(has_offsets),
         "chord_member_id": chord["member_id"],
         "member_solids": solids,
         "independent_saddle_checks": saddle_checks,
@@ -493,7 +526,8 @@ def build_watertight_tubular_joint(
         "design_status": "REVIEW REQUIRED",
         "bevel_preparation_applied": bool(apply_bevel_preparation),
         "limitations": [
-            "Ideal straight circular cylinders only; no eccentricity, ovality, taper or measured section tolerances.",
+            "Ideal straight circular cylinders only; no ovality, taper or measured section tolerances.",
+            ("Per-member translated joint-end offsets are applied to member axes and the chord cutter." if has_offsets else "All members use the nominal common joint origin."),
             "Boolean trim removes the branch from the finite chord OD; chord is intentionally left uncut.",
             (
                 "Saddle-following bevel wedge, root face and root gap are cut into branch solids; independently render the OpenSCAD CSG reference before fabrication."
