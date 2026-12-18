@@ -15,7 +15,10 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from engineering_validation.geometry.assembly_drawing_svg import generate_subassembly_arrangement_svg
-from engineering_validation.geometry.fabrication_assembly import (\n    generate_preliminary_boq,\n    suggest_assemblies_by_elevation_and_type,\n)
+from engineering_validation.geometry.fabrication_assembly import (
+    generate_preliminary_boq,
+    suggest_assemblies_by_elevation_and_type,
+)
 
 st.title("Sub-Assembly & Fabrication BOQ")
 st.caption("CANONICAL MODEL LINK · ASSEMBLY BREAKDOWN · PRELIMINARY MATERIAL TAKE-OFF")
