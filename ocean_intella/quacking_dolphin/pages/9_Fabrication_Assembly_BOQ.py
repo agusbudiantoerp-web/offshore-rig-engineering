@@ -1,0 +1,166 @@
+"""Fabrication assembly breakdown and preliminary BOQ workspace."""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from engineering_validation.geometry.fabrication_assembly import generate_preliminary_boq
+
+st.title("Sub-Assembly & Fabrication BOQ")
+st.caption("CANONICAL MODEL LINK · ASSEMBLY BREAKDOWN · PRELIMINARY MATERIAL TAKE-OFF")
+
+joints_df = st.session_state.get("main_structure_joints")
+members_df = st.session_state.get("main_structure_members")
+profiles_df = st.session_state.get("main_structure_profiles")
+
+if joints_df is None or members_df is None or joints_df.empty or members_df.empty:
+    st.warning("Belum ada canonical structure model pada session ini. Buat atau import model di Main Structure Model Builder terlebih dahulu.")
+    st.stop()
+
+joints = joints_df.to_dict("records")
+members = members_df.to_dict("records")
+profiles = profiles_df.to_dict("records") if profiles_df is not None else []
+member_ids = [str(row["member_id"]) for row in members]
+
+st.subheader("1 · Source structure")
+c1, c2, c3 = st.columns(3)
+c1.metric("Nodes", len(joints))
+c2.metric("Members", len(members))
+c3.metric("Profiles", len(profiles))
+st.info("Assembly breakdown bekerja pada canonical model aktif. Member ID dan konektivitas sumber tidak diubah.")
+
+if "fabrication_assemblies" not in st.session_state:
+    st.session_state["fabrication_assemblies"] = []
+if "fabrication_assignments" not in st.session_state:
+    st.session_state["fabrication_assignments"] = {}
+
+
+def _add_assembly():
+    assembly_id = st.session_state.get("fab_new_assembly_id", "").strip()
+    name = st.session_state.get("fab_new_assembly_name", "").strip()
+    sequence = int(st.session_state.get("fab_new_assembly_sequence", 0))
+    existing = {str(row["assembly_id"]) for row in st.session_state["fabrication_assemblies"]}
+    if not assembly_id or not name:
+        st.session_state["fab_form_error"] = "Assembly ID dan nama wajib diisi."
+    elif assembly_id in existing:
+        st.session_state["fab_form_error"] = f"Assembly ID {assembly_id} sudah digunakan."
+    else:
+        st.session_state["fabrication_assemblies"].append(
+            {"assembly_id": assembly_id, "name": name, "sequence": sequence}
+        )
+        st.session_state["fab_form_error"] = ""
+        st.session_state["fabrication_boq_result"] = None
+
+
+st.subheader("2 · Define sub-assemblies")
+with st.form("fabrication_add_assembly", clear_on_submit=True):
+    a1, a2, a3 = st.columns([1, 2, 1])
+    with a1:
+        st.text_input("Assembly ID", key="fab_new_assembly_id", placeholder="JKT-A01")
+    with a2:
+        st.text_input("Assembly name", key="fab_new_assembly_name", placeholder="Lower bay east panel")
+    with a3:
+        st.number_input("Sequence", min_value=0, max_value=9999, value=10, step=10, key="fab_new_assembly_sequence")
+    st.form_submit_button("Add assembly", on_click=_add_assembly)
+
+if st.session_state.get("fab_form_error"):
+    st.error(st.session_state["fab_form_error"])
+assemblies = st.session_state["fabrication_assemblies"]
+if assemblies:
+    st.dataframe(pd.DataFrame(assemblies), use_container_width=True, hide_index=True)
+    if st.button("Clear assembly definitions", key="fab_clear_assemblies"):
+        st.session_state["fabrication_assemblies"] = []
+        st.session_state["fabrication_assignments"] = {}
+        st.session_state["fabrication_boq_result"] = None
+        st.rerun()
+else:
+    st.caption("Belum ada assembly. Tambahkan assembly ID dan nama untuk mulai membagi struktur.")
+
+st.subheader("3 · Assign source members")
+if assemblies:
+    options = [str(row["assembly_id"]) for row in assemblies]
+    assignment_rows = [
+        {"member_id": mid, "member_type": str(next(m for m in members if str(m["member_id"]) == mid).get("member_type", "")),
+         "assembly_id": st.session_state["fabrication_assignments"].get(mid, "")}
+        for mid in member_ids
+    ]
+    edited = st.data_editor(
+        pd.DataFrame(assignment_rows),
+        use_container_width=True,
+        hide_index=True,
+        key="fabrication_member_assignment_editor",
+        disabled=["member_id", "member_type"],
+        column_config={
+            "assembly_id": st.column_config.SelectboxColumn(
+                "Assembly ID", options=[""] + options, required=False,
+                help="Leave blank when this member is not yet assigned."
+            )
+        },
+    )
+    if st.button("Save member assignments", type="primary", key="fab_save_assignments"):
+        st.session_state["fabrication_assignments"] = {
+            str(row["member_id"]): str(row["assembly_id"])
+            for row in edited.to_dict("records") if str(row.get("assembly_id", "")).strip()
+        }
+        st.session_state["fabrication_boq_result"] = None
+        st.success(f"Saved assignments for {len(st.session_state['fabrication_assignments'])} members.")
+else:
+    st.info("Buat minimal satu assembly sebelum mengalokasikan member.")
+
+st.subheader("4 · Generate preliminary BOQ")
+st.caption("BOQ dibuat dari node, member, section profile, dan assignment pada canonical model aktif.")
+if st.button("Generate assembly schedule & BOQ", disabled=not assemblies, key="fab_generate_boq"):
+    try:
+        st.session_state["fabrication_boq_result"] = generate_preliminary_boq(
+            joints, members, assemblies, st.session_state["fabrication_assignments"], profiles
+        )
+        st.session_state["fabrication_boq_error"] = ""
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        st.session_state["fabrication_boq_error"] = str(exc)
+        st.session_state["fabrication_boq_result"] = None
+
+if st.session_state.get("fabrication_boq_error"):
+    st.error(st.session_state["fabrication_boq_error"])
+
+result = st.session_state.get("fabrication_boq_result")
+if result:
+    st.warning("PRELIMINARY · REVIEW REQUIRED — bukan IFC fabrication release atau procurement BOQ.")
+    totals = result["totals"]
+    t1, t2, t3, t4 = st.columns(4)
+    t1.metric("Member quantity", totals["member_count"])
+    t2.metric("Assigned", totals["assigned_member_count"])
+    t3.metric("Centreline length", f'{totals["total_centreline_length_m"]:.3f} m')
+    t4.metric("Estimated mass", f'{totals["estimated_total_mass_kg"] / 1000:.3f} t')
+
+    st.markdown("**Assembly register**")
+    st.dataframe(pd.DataFrame(result["assembly_breakdown"]["assemblies"]), use_container_width=True, hide_index=True)
+    if result["assembly_breakdown"]["unassigned_member_ids"]:
+        st.warning("Unassigned members: " + ", ".join(result["assembly_breakdown"]["unassigned_member_ids"]))
+
+    st.markdown("**Member / preliminary cut schedule**")
+    schedule = pd.DataFrame(result["member_schedule"])
+    st.dataframe(schedule, use_container_width=True, hide_index=True)
+    st.download_button(
+        "Download member schedule CSV", schedule.to_csv(index=False).encode("utf-8"),
+        file_name="member_schedule_preliminary.csv", mime="text/csv"
+    )
+
+    st.markdown("**Grouped BOQ**")
+    boq = pd.DataFrame(result["boq"])
+    st.dataframe(boq, use_container_width=True, hide_index=True)
+    st.download_button(
+        "Download BOQ CSV", boq.to_csv(index=False).encode("utf-8"),
+        file_name="fabrication_boq_preliminary.csv", mime="text/csv"
+    )
+    with st.expander("Scope limitations and calculation basis"):
+        for note in result["limitations"]:
+            st.write("- " + note)
+        st.json({"status": result["status"], "totals": totals})
