@@ -107,7 +107,9 @@ def _cylinder_intersection(frame_a, radius_a, frame_b, radius_b, samples, tolera
     points.sort(key=lambda p:(p["theta_rad"],p["station_a_m"]))
     return points
 
-def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples=720, tolerance_m=1e-8):
+def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples=720, tolerance_m=1e-8,
+                                 build_solids=False, chord_member_id=None,
+                                 circumferential_sections=96):
     """Compute outer/inner finite-cylinder intersection curves for each member pair.
 
     All member axes are directed outward from the shared node. Results describe
@@ -138,11 +140,59 @@ def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples
                 "curves":curves,"outer_outer_point_count":len(oo),
                 "max_outer_outer_residual_m":residual,
                 "intersection_found":bool(oo)})
-    return {"joint_id":jid,"status":"PRELIMINARY — GEOMETRY REVIEW REQUIRED",
+    result = {"joint_id":jid,"status":"PRELIMINARY — GEOMETRY REVIEW REQUIRED",
         "method":"FINITE RIGHT-CIRCULAR CYLINDER IMPLICIT INTERSECTION; ANGULAR SAMPLING",
         "frames":frames,"member_pairs":pairs,
         "surface_intersection_computed":True,"boolean_trimmed_solids_generated":False,
         "fabrication_cut_geometry_verified":False,
-        "limitations":["Sampled intersection curves are not a watertight boolean-trimmed solid.",
+        "limitations":["Analytical intersection curves are angularly sampled.",
           "No cut-length, bevel, cope, saddle allowance, root gap or weld quantity is calculated.",
           "Independent CSG benchmark and mesh-convergence evidence are required before fabrication use."]}
+    if build_solids:
+        if isinstance(circumferential_sections, bool) or not isinstance(circumferential_sections, int) or circumferential_sections < 32:
+            raise ValueError("circumferential_sections must be an integer >= 32.")
+        if chord_member_id is not None and str(chord_member_id) not in {f["member_id"] for f in frames}:
+            raise ValueError("Selected chord member is not incident to the joint.")
+        leg_candidates = []
+        solid_members = []
+        jm = {str(j.get("joint_id","")): _vec((j.get("x_m"),j.get("y_m"),j.get("z_m")), "Joint coordinates") for j in joints}
+        for member in incident:
+            mid = str(member.get("member_id",""))
+            a_id, b_id = str(member.get("start_joint","")), str(member.get("end_joint",""))
+            far_id = b_id if a_id == jid else a_id
+            far = jm[far_id]
+            outer, inner = _section(member, profiles)
+            kind_text = str(member.get("member_type", member.get("kind", ""))).upper()
+            if "LEG" in kind_text:
+                leg_candidates.append(mid)
+            solid_members.append({"member_id":mid,"kind":"BRACE",
+                "start_xyz_m":jm[jid],"end_xyz_m":far,
+                "diameter_m":2.0*outer,"wall_thickness_m":outer-inner})
+        if chord_member_id is not None:
+            chosen_chord = str(chord_member_id)
+        elif len(leg_candidates) == 1:
+            chosen_chord = leg_candidates[0]
+        elif len(leg_candidates) > 1:
+            raise ValueError("Multiple LEG members meet this joint; select chord_member_id explicitly.")
+        else:
+            chosen_chord = max(solid_members, key=lambda m:m["diameter_m"])["member_id"]
+        for row in solid_members:
+            if row["member_id"] == chosen_chord:
+                row["kind"] = "LEG"
+        from engineering_validation.benchmarks.tubular_joint_solid import build_watertight_tubular_joint
+        solid = build_watertight_tubular_joint(
+            jm[jid], solid_members, circumferential_sections=circumferential_sections,
+            root_face_m=0.0, root_gap_m=0.0, apply_bevel_preparation=False)
+        result["solid_geometry"] = solid
+        result["chord_member_id"] = chosen_chord
+        result["boolean_trimmed_solids_generated"] = True
+        result["penetration_and_saddle_geometry_computed"] = bool(solid["independent_saddle_checks"])
+        result["cut_boundary_basis"] = "OUTER/OUTER CYLINDER INTERSECTION CURVE; NOT A FABRICATION CUT-LENGTH"
+        result["bevel_preparation_applied"] = False
+        result["independent_saddle_checks"] = solid["independent_saddle_checks"]
+        result["geometry_validation_status"] = solid["geometry_validation_status"]
+        result["limitations"].append("Boolean solids are nominal ideal-cylinder geometry; verify tolerances and convergence independently.")
+    else:
+        result["penetration_and_saddle_geometry_computed"] = False
+        result["bevel_preparation_applied"] = False
+    return result
