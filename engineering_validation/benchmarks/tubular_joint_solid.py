@@ -458,6 +458,7 @@ def build_watertight_tubular_joint(
             "is_watertight": bool(solid.is_watertight),
             "is_winding_consistent": bool(solid.is_winding_consistent),
             "volume_m3": float(solid.volume),
+            "surface_area_m2": float(solid.area),
             "euler_number": int(solid.euler_number),
             "trimmed_against_chord": not is_chord,
             "saddle_validation_status": saddle_status,
