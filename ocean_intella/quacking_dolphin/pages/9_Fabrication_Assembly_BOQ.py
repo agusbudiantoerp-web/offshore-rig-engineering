@@ -84,6 +84,11 @@ def _add_assembly():
         st.session_state["fabrication_boq_result"] = None
 
 
+def _invalidate_boq_on_assignment_edit():
+    st.session_state["fabrication_boq_result"] = None
+    st.session_state["fabrication_boq_source_signature"] = None
+
+
 st.subheader("2 · Automatic assembly suggestion")
 st.caption("Suggestion uses member type and midpoint elevation. It does not optimize transport weight, lifting capacity, weld access, or fabrication sequence.")
 band_count = st.number_input(
@@ -163,6 +168,7 @@ if assemblies:
         use_container_width=True,
         hide_index=True,
         key=f"fabrication_member_assignment_editor_{st.session_state['fabrication_assignment_revision']}",
+        on_change=_invalidate_boq_on_assignment_edit,
         disabled=["member_id", "member_type"],
         column_config={
             "assembly_id": st.column_config.SelectboxColumn(
