@@ -176,8 +176,6 @@ def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples
             far = jm[far_id]
             outer, inner = _section(member, profiles)
             kind_text = str(member.get("member_type", member.get("kind", ""))).upper()
-            if "LEG" in kind_text:
-                leg_candidates.append(mid)
             solid_members.append({"member_id":mid,"kind":"BRACE",
                 "start_xyz_m":jm[jid],"end_xyz_m":far,
                 "diameter_m":2.0*outer,"wall_thickness_m":outer-inner})
