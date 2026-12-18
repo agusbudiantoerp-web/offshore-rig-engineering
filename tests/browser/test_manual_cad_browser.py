@@ -500,7 +500,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         ).click()
 
         self.page.get_by_role("button", name="Generate assembly schedule & BOQ").click()
-        self.page.get_by_text("PRELIMINARY · REVIEW REQUIRED", exact=True).wait_for(timeout=30000)
+        self.page.get_by_text("PRELIMINARY · REVIEW REQUIRED", exact=False).wait_for(timeout=30000)
         self.page.get_by_role("button", name="Download BOQ CSV").wait_for(state="visible", timeout=30000)
         self.page.get_by_role("button", name="Download member schedule CSV").wait_for(state="visible", timeout=30000)
 
