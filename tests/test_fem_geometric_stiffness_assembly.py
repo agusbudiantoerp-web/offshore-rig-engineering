@@ -143,14 +143,12 @@ class GlobalBeamColumnResponseBenchmarkTests(unittest.TestCase):
         from engineering_validation.geometry.fem_geometric_stiffness_assembly import (
             assemble_global_geometric_stiffness,
         )
-        from engineering_validation.geometry.fem_geometric_stiffness import (
-            cantilever_beam_column_sensitivity_sweep,
-        )
+        from engineering_validation.geometry.fem_frame import section_properties
         model = cls._cantilever_model(element_count)
         elastic = assemble_global_stiffness(model)
-        pcr = cantilever_beam_column_sensitivity_sweep(
-            compression_ratios=(compression_ratio,), element_counts=(1,)
-        )["cantilever_euler_critical_load_N"]
+        props = section_properties(model["profile_catalog"][0])
+        E, L = 200.0e9, 3.0
+        pcr = np.pi**2 * E * props["Iz_m4"] / (4.0 * L**2)
         force = -compression_ratio * pcr
         geometric = assemble_global_geometric_stiffness(
             elastic, {f"M{i}": force for i in range(element_count)}
