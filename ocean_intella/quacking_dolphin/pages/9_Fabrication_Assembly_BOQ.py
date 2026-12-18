@@ -419,6 +419,24 @@ if assemblies:
                 "Menghitung orientasi lokal, permukaan PIPE ID/OD, kurva intersection, dan "
                 "solid trim terhadap chord. Bevel/root gap/weld/cut length tidak diterapkan."
             )
+            incident_member_ids = {
+                entry["member_id"] for entry in selected_connection_row["incident_members"]
+            }
+            leg_chord_candidates = [
+                str(member.get("member_id"))
+                for member in drawing_members
+                if str(member.get("member_id")) in incident_member_ids
+                and "LEG" in str(member.get("member_type", member.get("kind", ""))).upper()
+            ]
+            selected_chord_member = None
+            if len(leg_chord_candidates) > 1:
+                selected_chord_member = st.selectbox(
+                    "Select continuous chord member",
+                    leg_chord_candidates,
+                    key="fab_tubular_chord_selection",
+                )
+            elif len(leg_chord_candidates) == 1:
+                selected_chord_member = leg_chord_candidates[0]
             if st.button(
                 "Build tubular physical geometry (saddle only)",
                 key="fab_build_tubular_physical_geometry",
@@ -426,7 +444,8 @@ if assemblies:
                 try:
                     geometry_result = build_tubular_joint_geometry(
                         joints, drawing_members, profiles, selected_connection,
-                        samples=720, build_solids=True, circumferential_sections=128,
+                        samples=720, build_solids=True, chord_member_id=selected_chord_member,
+                        circumferential_sections=128,
                     )
                     st.session_state["tubular_joint_geometry_result"] = {
                         "source_signature": source_model_signature,
