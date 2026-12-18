@@ -37,10 +37,6 @@ def suggest_jacket_assemblies(
     joint_map = {str(row.get("joint_id", "")): row for row in joints}
     if len(joint_map) != len(joints) or "" in joint_map:
         raise ValueError("Joint IDs must be non-empty and unique.")
-    if not members:
-        return {"assemblies": [], "assignments": {}, "member_classification": [],
-                "crosses_elevation_band": [], "ambiguous_face_member_ids": [],
-                "status": "REVIEW REQUIRED"}
     coordinates = {}
     for jid, row in joint_map.items():
         try:
@@ -57,6 +53,10 @@ def suggest_jacket_assemblies(
     zmin, zmax = min(zs), max(zs)
     if xmax - xmin <= tolerance or ymax - ymin <= tolerance:
         raise ValueError("Jacket plan extents must be greater than coordinate tolerance.")
+    if not members:
+        return {"assemblies": [], "assignments": {}, "member_classification": [],
+                "crosses_elevation_band": [], "ambiguous_face_member_ids": [],
+                "status": "REVIEW REQUIRED"}
 
     def band(z):
         if zmax - zmin <= tolerance:
