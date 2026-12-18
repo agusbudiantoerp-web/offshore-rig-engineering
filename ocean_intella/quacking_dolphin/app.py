@@ -344,6 +344,7 @@ pages = {
         st.Page("pages/7_FEM_Structural_Analysis_Foundation.py", title="FEM Analysis", icon="🧮"),
         st.Page("pages/8_FEM_Load_Cases_And_Structural_Response.py", title="Load Cases & Response", icon="🌊"),
         st.Page("pages/9_FEM_Validation_And_Design_Checks.py", title="Validation & Design Checks", icon="🧪"),
+        st.Page("pages/9_Fabrication_Assembly_BOQ.py", title="Sub-Assembly & Fabrication BOQ", icon="🧩"),
         st.Page("pages/1_Offshore_Structural_Benchmarks.py", title="Structural Benchmarks", icon="📊"),
     ],
     "OFFSHORE INSTALLATION": [
