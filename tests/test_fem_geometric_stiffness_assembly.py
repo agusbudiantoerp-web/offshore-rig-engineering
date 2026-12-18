@@ -115,5 +115,106 @@ class GlobalGeometricStiffnessAssemblyTests(unittest.TestCase):
             assemble_global_geometric_stiffness(invalid, {"AB": 0.0})
 
 
+
+class GlobalBeamColumnResponseBenchmarkTests(unittest.TestCase):
+    @staticmethod
+    def _cantilever_model(element_count):
+        joints = [
+            {"joint_id": f"N{i}", "x_m": 3.0*i/element_count, "y_m": 0.0, "z_m": 0.0}
+            for i in range(element_count + 1)
+        ]
+        members = [
+            {"member_id": f"M{i}", "start_joint": f"N{i}", "end_joint": f"N{i+1}",
+             "profile_id": "P", "local_y_reference": "GLOBAL_Z"}
+            for i in range(element_count)
+        ]
+        return {
+            "joints": joints, "members": members,
+            "profile_catalog": [{
+                "profile_id": "P", "section_shape": "PIPE",
+                "outer_diameter_m": 0.5, "wall_thickness_m": 0.02,
+                "elastic_modulus_mpa": 200000.0,
+            }],
+        }
+
+    @classmethod
+    def _solve_cantilever(cls, element_count, compression_ratio):
+        from engineering_validation.geometry.fem_frame import solve_displacements
+        from engineering_validation.geometry.fem_geometric_stiffness_assembly import (
+            assemble_global_geometric_stiffness,
+        )
+        from engineering_validation.geometry.fem_geometric_stiffness import (
+            cantilever_beam_column_sensitivity_sweep,
+        )
+        model = cls._cantilever_model(element_count)
+        elastic = assemble_global_stiffness(model)
+        pcr = cantilever_beam_column_sensitivity_sweep(
+            compression_ratios=(compression_ratio,), element_counts=(1,)
+        )["cantilever_euler_critical_load_N"]
+        force = -compression_ratio * pcr
+        geometric = assemble_global_geometric_stiffness(
+            elastic, {f"M{i}": force for i in range(element_count)}
+        )
+        tangent = dict(elastic)
+        tangent["K_global_N_per_m"] = geometric["K_tangent_global_N_per_m"]
+        result = solve_displacements(
+            tangent, {f"N{element_count}": [0.0, 1000.0, 0.0, 0.0, 0.0, 0.0]},
+            {"N0": [True]*6},
+        )
+        tip = result["joint_displacements"][f"N{element_count}"]
+        return abs(tip[1]), result["free_equilibrium_residual_ratio"], geometric
+
+    def test_global_3d_cantilever_tangent_response_refines_toward_exact_solution(self):
+        from engineering_validation.geometry.fem_frame import section_properties
+        props = section_properties({
+            "section_shape": "PIPE", "outer_diameter_m": 0.5,
+            "wall_thickness_m": 0.02,
+        })
+        E, L, Q = 200.0e9, 3.0, 1000.0
+        pcr = np.pi**2 * E * props["Iz_m4"] / (4.0 * L**2)
+        ratio, P = 0.5, 0.5 * pcr
+        k = np.sqrt(P/(E*props["Iz_m4"]))
+        exact = Q/P * (np.tan(k*L)/k - L)
+        rows = []
+        for count in (1, 2, 4, 8):
+            value, residual, result = self._solve_cantilever(count, ratio)
+            rows.append(value)
+            self.assertLess(residual, 1e-8)
+            self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+        errors = [abs(value-exact)/exact for value in rows]
+        self.assertTrue(all(b < a for a, b in zip(errors, errors[1:])))
+        self.assertLess(errors[-1], 2e-3)
+
+    def test_global_geometric_matrix_is_covariant_under_global_z_rotation(self):
+        angle = np.deg2rad(37.0)
+        Q = np.array([[np.cos(angle), -np.sin(angle), 0.0],
+                      [np.sin(angle), np.cos(angle), 0.0],
+                      [0.0, 0.0, 1.0]])
+        original = self._cantilever_model(1)
+        rotated = {
+            "joints": [
+                dict(j, **dict(zip(("x_m", "y_m", "z_m"),
+                    (Q @ np.array([j["x_m"], j["y_m"], j["z_m"]])).tolist())))
+                for j in original["joints"]
+            ],
+            "members": original["members"],
+            "profile_catalog": original["profile_catalog"],
+        }
+        a, b = assemble_global_stiffness(original), assemble_global_stiffness(rotated)
+        from engineering_validation.geometry.fem_geometric_stiffness_assembly import (
+            assemble_global_geometric_stiffness,
+        )
+        ka = assemble_global_geometric_stiffness(a, {"M0": -2.0e5})[
+            "K_geometric_global_N_per_m"
+        ]
+        kb = assemble_global_geometric_stiffness(b, {"M0": -2.0e5})[
+            "K_geometric_global_N_per_m"
+        ]
+        G = np.zeros((12, 12))
+        for offset in (0, 3, 6, 9):
+            G[offset:offset+3, offset:offset+3] = Q
+        np.testing.assert_allclose(kb, G @ ka @ G.T, rtol=1e-12, atol=1e-8)
+
+
 if __name__ == "__main__":
     unittest.main()
