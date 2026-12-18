@@ -125,7 +125,7 @@ def _cylinder_intersection(frame_a, radius_a, frame_b, radius_b, samples, tolera
 
 def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples=720, tolerance_m=1e-8,
                                  build_solids=False, chord_member_id=None,
-                                 circumferential_sections=96):
+                                 circumferential_sections=96, joint_end_offsets_m=None):
     """Compute outer/inner finite-cylinder intersection curves for each member pair.
 
     All member axes are directed outward from the shared node. Results describe
@@ -143,6 +143,41 @@ def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples
     if any(not mid for mid in incident_ids) or len(incident_ids)!=len(set(incident_ids)):
         raise ValueError("Incident member IDs must be non-empty and unique.")
     frames=[member_local_frame(joints,m,at_joint=jid,profiles=profiles) for m in incident]
+    offsets = joint_end_offsets_m or {}
+    if not isinstance(offsets, dict):
+        raise ValueError("joint_end_offsets_m must map incident member IDs to 3D offsets in metres.")
+    incident_set = set(incident_ids)
+    unknown_offsets = set(str(key) for key in offsets) - incident_set
+    if unknown_offsets:
+        raise ValueError("Joint-end offsets reference non-incident members: " + ", ".join(sorted(unknown_offsets)))
+    jm = {str(row.get("joint_id","")): _vec((row.get("x_m"),row.get("y_m"),row.get("z_m")), "Joint coordinates") for row in joints}
+    offset_map = {}
+    for frame, member in zip(frames, incident):
+        raw_offset = offsets.get(frame["member_id"], (0.0, 0.0, 0.0))
+        offset = _vec(raw_offset, f"Joint-end offset for {frame['member_id']}")
+        offset_map[frame["member_id"]] = offset
+        if _norm(offset) > 0.0:
+            origin = _add(jm[jid], offset)
+            start_id, end_id = str(member.get("start_joint","")), str(member.get("end_joint",""))
+            far_id = end_id if start_id == jid else start_id
+            delta = _sub(jm[far_id], origin)
+            length = _norm(delta)
+            if length <= 1e-12:
+                raise ValueError(f"Joint-end offset collapses member {frame['member_id']} to zero length.")
+            ref = member.get("local_y_reference")
+            if isinstance(ref, dict):
+                ref = (ref.get("x"), ref.get("y"), ref.get("z"))
+            axis, local_y, local_z = _basis(delta, ref, member.get("section_roll_deg", 0.0))
+            frame.update({"origin_m": origin, "axis": axis, "local_y": local_y,
+                          "local_z": local_z, "length_m": length,
+                          "joint_end_offset_m": offset})
+        else:
+            frame["joint_end_offset_m"] = offset
+    has_offsets = any(_norm(value) > 0.0 for value in offset_map.values())
+    if build_solids and has_offsets:
+        raise ValueError(
+            "Boolean saddle solids are disabled for eccentric/offset joints until an offset-aware CSG reference is validated."
+        )
     if chord_member_id is not None:
         chosen_chord = str(chord_member_id)
         if chosen_chord not in {f["member_id"] for f in frames}:
@@ -174,6 +209,9 @@ def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples
                 "intersection_found":bool(oo)})
     result = {"joint_id":jid,"status":"PRELIMINARY — GEOMETRY REVIEW REQUIRED",
         "method":"FINITE RIGHT-CIRCULAR CYLINDER IMPLICIT INTERSECTION; ANGULAR SAMPLING",
+        "joint_end_offsets_m": {key: value for key, value in offset_map.items()},
+        "eccentric_or_offset_joint": has_offsets,
+        "geometry_validation_status": "OFFSET CURVE REVIEW ONLY — NO OFFSET CSG SOLID",
         "frames":frames,"member_pairs":pairs,"chord_member_id":chosen_chord,
         "surface_intersection_computed":True,"boolean_trimmed_solids_generated":False,
         "fabrication_cut_geometry_verified":False,
