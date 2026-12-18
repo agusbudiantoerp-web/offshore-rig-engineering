@@ -250,3 +250,14 @@ All FEM outputs remain PRELIMINARY — REVIEW REQUIRED. No design certification 
 - Next gate: add an independently derived slenderness sweep across more than one section/material set and verify nondimensional scaling. After that, design a separate 3D frame P-Delta iteration implementation with load stepping, tangent stiffness, convergence criteria, and force/moment equilibrium residual checks. Keep it isolated from the first-order linear solver until independently validated.
 
 All FEM outputs remain PRELIMINARY — REVIEW REQUIRED. No design certification or engineering release is implied.
+
+### F1 follow-up — ideal-column slenderness sweep CI close-out (2026-12-18)
+
+- Added `column_slenderness_sweep` for multiple material/section/length cases. It reports radius of gyration, effective-length factor, KL/r, analytical Euler critical load/stress, and normalized stress.
+- The sweep cross-checks the nondimensional Euler relation `(F_cr / A) / E = pi^2 / (KL/r)^2` for fixed-free, pinned-pinned, fixed-pinned, and fixed-fixed ideal end restraints.
+- Regression cases cover two steel-like section/material sets and an aluminium-like section, verify the normalized relation to 1e-12 relative tolerance, and retain mesh-refinement error checks. Invalid, duplicate and non-finite cases are rejected.
+- CI run [#50293101599](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50293101599) completed SUCCESS, all four jobs passed. The unit-test job ran 601 tests successfully, with 4 skipped in the generic unit environment.
+- This sweep is an analytical Euler scaling verification only. It is not an AISC/API/ISO column curve, resistance factor, local-buckling check, imperfection-sensitive member resistance, or design-code check.
+- Next gate: independent 3D frame P-Delta formulation design and verification plan. Keep the new second-order implementation isolated from the existing first-order linear FEM solver. Before implementation, define load stepping, tangent stiffness assembly, displacement/force convergence, global equilibrium residuals, and comparison cases against an independent solver/reference.
+
+All FEM outputs remain PRELIMINARY — REVIEW REQUIRED. No design certification or engineering release is implied.
