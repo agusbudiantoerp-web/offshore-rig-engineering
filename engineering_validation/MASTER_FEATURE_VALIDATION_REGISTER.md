@@ -533,15 +533,15 @@ The independent Morison wrench comparison exposed a sign inconsistency in the lo
 
 **Validation branch:** `audit/engineering-hardening`  
 **Implementation commits:** `384a072` (initial assembly/BOQ engine and tests), `24c25b6` (Streamlit page and roadmap), `1bfcd26` (align tests with repository unittest runner), `782a612` (automatic elevation/type suggestions), `d695be8` and `10378fa` (suggestion regression tests), `144be92` (UI suggestion/apply workflow), `812fea0` (isolated 3D preview), and `beb3c23` (embedded profile fallback when no catalog is supplied).  
-**CI evidence:** run [50189382062](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50189382062) exposed a test-runner mismatch; corrected tests now use `unittest`. Run [50189710628](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50189710628) exposed a profile-catalog fixture assumption; the engine now permits member-embedded dimensions only when no catalog is supplied. Corrected full regression run [50189815511](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50189815511) is pending.
+**CI evidence:** run [50189382062](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50189382062) exposed a test-runner mismatch; corrected tests now use `unittest`. Run [50189710628](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50189710628) exposed a profile-catalog fixture assumption; the engine now permits member-embedded dimensions only when no catalog is supplied. Run [50190253554](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50190253554) passed unit tests, Streamlit startup and OpenSCAD reference; browser regression is still running. Run [50190286887](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50190286887) also passed unit tests and startup, with browser and OpenSCAD pending. Latest full run including assembly-interface reporting is [50190643949](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50190643949), queued.
 
 ### Scope and implementation
 
 - Added a canonical-model assembly breakdown engine. Each member retains its source `member_id`; assignments cannot refer to unknown members or assembly IDs, and unassigned members are explicitly reported.
 - Added automatic assembly suggestions by member type and midpoint elevation bands. The suggestion is reviewable and manually overridable; applying it explicitly replaces the current assembly assignments.
-- Added an assembly 3D centreline preview with selection of one assembly, unassigned members, or the complete model.
+- Added an assembly 3D centreline preview with selection of one assembly, unassigned members, or the complete model.\n- Added shared assembly-interface joint reporting wherever members assigned to different sub-assemblies meet at the same canonical joint ID.
 - Added preliminary member schedule and grouped BOQ using PIPE annulus area or sharp-corner BOX hollow area, centreline length and section density.
-- Added CSV export for member schedule and grouped BOQ.
+- Added CSV export for member schedule and grouped BOQ.\n- Added a three-view vector SVG arrangement sheet (front elevation, side elevation, plan) with member labels, projected dimensions, drawing number, revision and explicit NOT FOR FABRICATION notice.
 
 ### Explicit scope boundary
 
