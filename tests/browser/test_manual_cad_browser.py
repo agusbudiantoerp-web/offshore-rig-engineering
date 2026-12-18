@@ -488,7 +488,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
 
 
     def test_zz_fabrication_page_suggests_breakdown_and_generates_preliminary_boq(self):
-        fabrication_link = self.page.get_by_role("link", name="Fabrication Assembly BOQ")
+        fabrication_link = self.page.get_by_role("link", name="Sub-Assembly & Fabrication BOQ")
         fabrication_link.wait_for(state="visible", timeout=30000)
         fabrication_link.click()
         self.page.get_by_text("Sub-Assembly & Fabrication BOQ", exact=True).wait_for(timeout=30000)
