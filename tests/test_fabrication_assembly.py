@@ -40,6 +40,7 @@ class FabricationAssemblyTests(unittest.TestCase):
         self.assertEqual(result["unassigned_member_ids"], ["M2"])
         self.assertEqual(result["assigned_member_count"], 1)
         self.assertEqual(result["status"], "REVIEW REQUIRED")
+        self.assertEqual(result["interface_joints"], [{"joint_id": "N2", "assembly_ids": ["A-BAY", "A-LEG"], "member_ids": ["M1", "M2"]}])
 
     def test_breakdown_rejects_unknown_member_or_assembly(self):
         joints, members, assemblies, _ = _sample()
