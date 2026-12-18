@@ -25,6 +25,9 @@ def _finite_positive(value: Any, label: str) -> float:
 
 def _profile_for(member: dict, profile_catalog: list[dict]) -> dict:
     profile_id = member.get("profile_id")
+    if profile_id and not profile_catalog:
+        # Unit/legacy models may carry complete section dimensions on each member.
+        return dict(member)
     if profile_id:
         matches = [p for p in profile_catalog if str(p.get("profile_id")) == str(profile_id)]
         if len(matches) != 1:
