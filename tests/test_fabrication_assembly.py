@@ -1,5 +1,5 @@
 import math
-import pytest
+import unittest
 
 from engineering_validation.geometry.fabrication_assembly import (
     build_assembly_breakdown,
@@ -16,64 +16,67 @@ def _sample():
     ]
     members = [
         {"member_id": "M1", "member_type": "LEG", "start_joint": "N1", "end_joint": "N2",
-         "profile_id": "P1", "section_shape": "PIPE", "outer_diameter_m": 1.0, "wall_thickness_m": 0.02,
-         "material_grade": "S355"},
-        {"member_id": "M2", "member_type": "HORIZONTAL", "start_joint": "N2", "end_joint": "N3",
-         "profile_id": "P2", "section_shape": "BOX", "section_width_m": 0.4, "section_depth_m": 0.3,
+         "profile_id": "P1", "section_shape": "PIPE", "outer_diameter_m": 1.0,
          "wall_thickness_m": 0.02, "material_grade": "S355"},
+        {"member_id": "M2", "member_type": "HORIZONTAL", "start_joint": "N2", "end_joint": "N3",
+         "profile_id": "P2", "section_shape": "BOX", "section_width_m": 0.4,
+         "section_depth_m": 0.3, "wall_thickness_m": 0.02, "material_grade": "S355"},
     ]
-    assemblies = [{"assembly_id": "A-LEG", "name": "Leg module", "sequence": 10},
-                  {"assembly_id": "A-BAY", "name": "Bay frame", "sequence": 20}]
+    assemblies = [
+        {"assembly_id": "A-LEG", "name": "Leg module", "sequence": 10},
+        {"assembly_id": "A-BAY", "name": "Bay frame", "sequence": 20},
+    ]
     return joints, members, assemblies, {"M1": "A-LEG", "M2": "A-BAY"}
 
 
-def test_breakdown_preserves_source_member_ids_and_reports_unassigned():
-    joints, members, assemblies, assignments = _sample()
-    result = build_assembly_breakdown(joints, members, assemblies, {"M1": "A-LEG"})
-    assert result["assemblies"][0]["member_ids"] == ["M1"]
-    assert result["unassigned_member_ids"] == ["M2"]
-    assert result["assigned_member_count"] == 1
-    assert result["status"] == "REVIEW REQUIRED"
+class FabricationAssemblyTests(unittest.TestCase):
+    def test_breakdown_preserves_source_member_ids_and_reports_unassigned(self):
+        joints, members, assemblies, _ = _sample()
+        result = build_assembly_breakdown(joints, members, assemblies, {"M1": "A-LEG"})
+        self.assertEqual(result["assemblies"][0]["member_ids"], ["M1"])
+        self.assertEqual(result["unassigned_member_ids"], ["M2"])
+        self.assertEqual(result["assigned_member_count"], 1)
+        self.assertEqual(result["status"], "REVIEW REQUIRED")
+
+    def test_breakdown_rejects_unknown_member_or_assembly(self):
+        joints, members, assemblies, _ = _sample()
+        with self.assertRaisesRegex(ValueError, "unknown members"):
+            build_assembly_breakdown(joints, members, assemblies, {"M9": "A-LEG"})
+        with self.assertRaisesRegex(ValueError, "unknown assemblies"):
+            build_assembly_breakdown(joints, members, assemblies, {"M1": "A9"})
+
+    def test_boq_calculates_lengths_area_and_mass_from_canonical_geometry(self):
+        joints, members, assemblies, assignments = _sample()
+        result = generate_preliminary_boq(joints, members, assemblies, assignments)
+        self.assertEqual(result["totals"]["member_count"], 2)
+        self.assertAlmostEqual(result["totals"]["total_centreline_length_m"], 7.0, places=12)
+        pipe_area = math.pi / 4 * (1.0**2 - 0.96**2)
+        box_area = 0.4 * 0.3 - 0.36 * 0.26
+        expected_mass = (pipe_area * 3.0 + box_area * 4.0) * 7850.0
+        self.assertAlmostEqual(result["totals"]["estimated_total_mass_kg"], expected_mass, places=8)
+        self.assertEqual(len(result["boq"]), 2)
+        self.assertTrue(all(row["quantity_basis"] == "MODEL GEOMETRY · PRELIMINARY" for row in result["boq"]))
+        self.assertEqual(result["status"], "REVIEW REQUIRED")
+
+    def test_section_area_rejects_invalid_dimensions(self):
+        with self.assertRaises(ValueError):
+            section_area_m2({"section_shape": "PIPE", "outer_diameter_m": 0.04, "wall_thickness_m": 0.02})
+        with self.assertRaises(ValueError):
+            section_area_m2({"section_shape": "BOX", "section_width_m": 0.1,
+                             "section_depth_m": 0.1, "wall_thickness_m": 0.05})
+
+    def test_boq_uses_profile_catalog_and_explicit_density(self):
+        joints, members, assemblies, assignments = _sample()
+        profiles = [
+            {"profile_id": "P1", "section_shape": "PIPE", "outer_diameter_m": 1.0,
+             "wall_thickness_m": 0.02, "material_grade": "S355", "density_kg_m3": 8000},
+            {"profile_id": "P2", "section_shape": "BOX", "section_width_m": 0.4,
+             "section_depth_m": 0.3, "wall_thickness_m": 0.02, "material_grade": "S355"},
+        ]
+        result = generate_preliminary_boq(joints, members, assemblies, assignments, profiles)
+        expected = math.pi / 4 * (1.0**2 - 0.96**2) * 3 * 8000
+        self.assertAlmostEqual(result["member_schedule"][0]["estimated_mass_kg"], expected, places=8)
 
 
-def test_breakdown_rejects_unknown_member_or_assembly():
-    joints, members, assemblies, _ = _sample()
-    with pytest.raises(ValueError, match="unknown members"):
-        build_assembly_breakdown(joints, members, assemblies, {"M9": "A-LEG"})
-    with pytest.raises(ValueError, match="unknown assemblies"):
-        build_assembly_breakdown(joints, members, assemblies, {"M1": "A9"})
-
-
-def test_boq_calculates_lengths_area_and_mass_from_canonical_geometry():
-    joints, members, assemblies, assignments = _sample()
-    result = generate_preliminary_boq(joints, members, assemblies, assignments)
-    assert result["totals"]["member_count"] == 2
-    assert result["totals"]["total_centreline_length_m"] == pytest.approx(7.0)
-    pipe_area = math.pi / 4 * (1.0**2 - 0.96**2)
-    box_area = 0.4 * 0.3 - 0.36 * 0.26
-    expected_mass = (pipe_area * 3.0 + box_area * 4.0) * 7850.0
-    assert result["totals"]["estimated_total_mass_kg"] == pytest.approx(expected_mass)
-    assert len(result["boq"]) == 2
-    assert all(row["quantity_basis"] == "MODEL GEOMETRY · PRELIMINARY" for row in result["boq"])
-    assert result["status"] == "REVIEW REQUIRED"
-
-
-def test_section_area_rejects_invalid_dimensions():
-    with pytest.raises(ValueError):
-        section_area_m2({"section_shape": "PIPE", "outer_diameter_m": 0.04, "wall_thickness_m": 0.02})
-    with pytest.raises(ValueError):
-        section_area_m2({"section_shape": "BOX", "section_width_m": 0.1, "section_depth_m": 0.1, "wall_thickness_m": 0.05})
-
-
-def test_boq_uses_profile_catalog_and_explicit_density():
-    joints, members, assemblies, assignments = _sample()
-    profiles = [
-        {"profile_id": "P1", "section_shape": "PIPE", "outer_diameter_m": 1.0,
-         "wall_thickness_m": 0.02, "material_grade": "S355", "density_kg_m3": 8000},
-        {"profile_id": "P2", "section_shape": "BOX", "section_width_m": 0.4,
-         "section_depth_m": 0.3, "wall_thickness_m": 0.02, "material_grade": "S355"},
-    ]
-    result = generate_preliminary_boq(joints, members, assemblies, assignments, profiles)
-    assert result["member_schedule"][0]["estimated_mass_kg"] == pytest.approx(
-        math.pi / 4 * (1.0**2 - 0.96**2) * 3 * 8000
-    )
+if __name__ == "__main__":
+    unittest.main()
