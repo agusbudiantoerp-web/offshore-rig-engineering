@@ -6,6 +6,7 @@ from engineering_validation.geometry.fem_geometric_stiffness import (
     pinned_pinned_euler_buckling_benchmark,
     column_end_restraint_buckling_benchmark,
     column_slenderness_sweep,
+    cantilever_beam_column_tip_load_benchmark,
 )
 
 
@@ -91,6 +92,52 @@ class PinnedPinnedEulerBucklingBenchmarkTests(unittest.TestCase):
             with self.subTest(kwargs=kwargs):
                 with self.assertRaises(ValueError):
                     pinned_pinned_euler_buckling_benchmark(**kwargs)
+
+
+
+class CantileverBeamColumnTipLoadBenchmarkTests(unittest.TestCase):
+    def test_one_element_matches_independent_exact_beam_column_solution(self):
+        result = cantilever_beam_column_tip_load_benchmark()
+        self.assertEqual(
+            result["benchmark"], "ONE_ELEMENT_CANTILEVER_BEAM_COLUMN_TIP_LOAD"
+        )
+        self.assertEqual(result["element_count"], 1)
+        self.assertLess(result["stability_parameter_kL"], np.pi / 2.0)
+        self.assertGreater(result["numerical_tip_deflection_m"], 0.0)
+        self.assertGreater(result["analytical_tip_deflection_m"], 0.0)
+        self.assertLess(result["relative_error"], 5e-4)
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
+    def test_lateral_load_scales_linearly_and_reverses_deflection(self):
+        base = cantilever_beam_column_tip_load_benchmark(lateral_tip_load_N=1000.0)
+        doubled = cantilever_beam_column_tip_load_benchmark(lateral_tip_load_N=2000.0)
+        reversed_load = cantilever_beam_column_tip_load_benchmark(
+            lateral_tip_load_N=-1000.0
+        )
+        self.assertAlmostEqual(
+            doubled["numerical_tip_deflection_m"],
+            2.0 * base["numerical_tip_deflection_m"],
+            places=14,
+        )
+        self.assertAlmostEqual(
+            reversed_load["numerical_tip_deflection_m"],
+            -base["numerical_tip_deflection_m"],
+            places=14,
+        )
+
+    def test_invalid_and_above_critical_compression_are_rejected(self):
+        for kwargs in (
+            {"elastic_modulus_pa": 0.0},
+            {"second_moment_m4": -1.0},
+            {"length_m": float("nan")},
+            {"axial_force_N": 1000.0},
+            {"axial_force_N": 0.0},
+            {"lateral_tip_load_N": 0.0},
+            {"axial_force_N": -((np.pi / 2.0)**2 * 200e9 * 8e-5 / 3.0**2)},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    cantilever_beam_column_tip_load_benchmark(**kwargs)
 
 
 class ColumnEndRestraintBucklingBenchmarkTests(unittest.TestCase):
