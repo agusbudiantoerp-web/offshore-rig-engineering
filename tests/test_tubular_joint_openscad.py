@@ -119,6 +119,25 @@ class OpenSCADReferenceTests(unittest.TestCase):
                 )
 
 
+    def test_offset_solid_builder_rejects_bevel_and_unknown_member_offsets(self):
+        members = [
+            {"member_id": "LEG-01", "kind": "LEG",
+             "start_xyz_m": (0, 0, -5), "end_xyz_m": (0, 0, 0),
+             "diameter_m": 2.0, "wall_thickness_m": 0.08},
+            {"member_id": "BRACE-01", "kind": "BRACE",
+             "start_xyz_m": (0, 0, 0), "end_xyz_m": (3, 0, 4),
+             "diameter_m": 0.8, "wall_thickness_m": 0.04},
+        ]
+        with self.assertRaisesRegex(ValueError, "Bevel preparation is disabled"):
+            build_watertight_tubular_joint(
+                (0, 0, 0), members, joint_end_offsets_m={"BRACE-01": (0, 0.1, 0)}
+            )
+        with self.assertRaisesRegex(ValueError, "unknown members"):
+            build_watertight_tubular_joint(
+                (0, 0, 0), members, apply_bevel_preparation=False,
+                joint_end_offsets_m={"NOT-A-MEMBER": (0, 0.1, 0)},
+            )
+
     @unittest.skipUnless(shutil.which("openscad"), "OpenSCAD CLI is not installed")
     def test_offset_model_adapter_builds_eccentric_saddle_and_matches_openscad(self):
         joints = [
