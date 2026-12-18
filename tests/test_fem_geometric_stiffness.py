@@ -200,5 +200,49 @@ class ColumnSlendernessSweepTests(unittest.TestCase):
                     column_slenderness_sweep(cases)
 
 
+
+class FrameElementGeometricStiffness3DTests(unittest.TestCase):
+    def test_local_12_by_12_matrix_has_two_consistent_bending_planes(self):
+        from engineering_validation.geometry.fem_geometric_stiffness import (
+            frame_element_geometric_stiffness_3d,
+        )
+        length, axial = 4.0, -120000.0
+        plane = beam_column_geometric_stiffness_2d(length, axial)
+        actual = frame_element_geometric_stiffness_3d(length, axial)
+        self.assertEqual(actual.shape, (12, 12))
+        np.testing.assert_allclose(actual, actual.T, rtol=0.0, atol=1e-12)
+        np.testing.assert_allclose(
+            actual[np.ix_([1, 5, 7, 11], [1, 5, 7, 11])],
+            plane, rtol=0.0, atol=1e-12,
+        )
+        sign = np.diag([1.0, -1.0, 1.0, -1.0])
+        np.testing.assert_allclose(
+            actual[np.ix_([2, 4, 8, 10], [2, 4, 8, 10])],
+            sign @ plane @ sign, rtol=0.0, atol=1e-12,
+        )
+        self.assertEqual(np.count_nonzero(actual[[0, 3, 6, 9], :]), 0)
+
+    def test_matrix_zero_force_scaling_and_sign_reversal(self):
+        from engineering_validation.geometry.fem_geometric_stiffness import (
+            frame_element_geometric_stiffness_3d,
+        )
+        zero = frame_element_geometric_stiffness_3d(3.0, 0.0)
+        tension = frame_element_geometric_stiffness_3d(3.0, 50000.0)
+        compression = frame_element_geometric_stiffness_3d(3.0, -50000.0)
+        doubled = frame_element_geometric_stiffness_3d(3.0, 100000.0)
+        np.testing.assert_array_equal(zero, np.zeros((12, 12)))
+        np.testing.assert_allclose(compression, -tension, atol=1e-12)
+        np.testing.assert_allclose(doubled, 2.0*tension, rtol=1e-13, atol=1e-12)
+
+    def test_invalid_3d_geometric_stiffness_inputs_are_rejected(self):
+        from engineering_validation.geometry.fem_geometric_stiffness import (
+            frame_element_geometric_stiffness_3d,
+        )
+        for length, axial in ((0.0, 1.0), (-1.0, 1.0), (float("nan"), 1.0),
+                              (1.0, float("inf"))):
+            with self.subTest(length=length, axial=axial):
+                with self.assertRaises(ValueError):
+                    frame_element_geometric_stiffness_3d(length, axial)
+
 if __name__ == "__main__":
     unittest.main()
