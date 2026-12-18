@@ -532,7 +532,7 @@ The independent Morison wrench comparison exposed a sign inconsistency in the lo
 ## 17. Campaign D1 — sub-assembly breakdown and preliminary geometric BOQ
 
 **Validation branch:** `audit/engineering-hardening`  
-**Implementation commits:** `384a072` (initial assembly/BOQ engine and tests), `24c25b6` (Streamlit page and roadmap), `1bfcd26` (align tests with repository unittest runner), `782a612` (automatic elevation/type suggestions), `d695be8` and `10378fa` (suggestion regression tests), `144be92` (UI suggestion/apply workflow), `812fea0` (isolated 3D preview), and `beb3c23` (embedded profile fallback when no catalog is supplied).  
+**Implementation commits:** `384a072` (initial assembly/BOQ engine and tests), `24c25b6` (Streamlit page and roadmap), `1bfcd26` (align tests with repository unittest runner), `782a612` (automatic elevation/type suggestions), `d695be8` and `10378fa` (suggestion regression tests), `144be92` (UI suggestion/apply workflow), `812fea0` (isolated 3D preview), `beb3c23` (embedded profile fallback), `2b771b3`/`dba4592`/`961bab3` (three-view SVG generator, tests and UI export), `51332ea`/`8baf9e0` (model-signature invalidation and assignment-editor invalidation), `c287bb8`/`93fdf90`/`6204a2e` (assembly-interface joint reporting), and `57d9013`/`14e3f33` (browser workflow for assembly breakdown and BOQ).  
 **CI evidence:** run [50189382062](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50189382062) exposed a test-runner mismatch; corrected tests now use `unittest`. Run [50189710628](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50189710628) exposed a profile-catalog fixture assumption; the engine now permits member-embedded dimensions only when no catalog is supplied. Run [50190253554](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50190253554) passed unit tests, Streamlit startup and OpenSCAD reference; browser regression is still running. Run [50190286887](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50190286887) also passed unit tests and startup, with browser and OpenSCAD pending. Latest full run including assembly-interface reporting is [50190643949](https://github.com/agusbudiantoerp-web/offshore-rig-engineering/actions/runs/50190643949), queued.
 
 ### Scope and implementation
@@ -561,13 +561,13 @@ The independent Morison wrench comparison exposed a sign inconsistency in the lo
 | Preserve source member IDs and report unassigned members | `test_breakdown_preserves_source_member_ids_and_reports_unassigned` | REVIEW REQUIRED — CI pending |
 | Reject unknown members/assemblies and invalid section geometry | Unit tests in `tests/test_fabrication_assembly.py` | REVIEW REQUIRED — CI pending |
 | PIPE/BOX length, area and mass arithmetic | Independent closed-form test fixture | REVIEW REQUIRED — CI pending |
-| Profile catalog and explicit density handling | Profile-catalog unit test | REVIEW REQUIRED — CI pending |
-| Automatic elevation/type grouping | Unit tests for two bands, full assignment, invalid band count and missing node | REVIEW REQUIRED — CI pending |
-| Streamlit page and isolated 3D preview | Startup smoke; browser coverage not yet added | REVIEW REQUIRED — CI pending |
+| Profile catalog and explicit density handling | Profile-catalog unit test | PASS — unit tests passed in run 50190253554; repeat pending on latest head |
+| Automatic elevation/type grouping and cross-assembly interface joints | Unit tests for two bands, full assignment, invalid band count, missing node, and shared interface joint N2 | REVIEW REQUIRED — latest full CI pending |
+| Streamlit page, automatic suggestion, 3D preview and BOQ generation | Browser test added in `tests/browser/test_manual_cad_browser.py`; run 50190286887 pending | REVIEW REQUIRED — CI pending |
 
 ### Next acceptance work
 
-1. Add browser regression using a manually drawn jacket, create/apply a suggested breakdown, change one member assignment, and verify the preview isolates the selected assembly.
+1. Complete browser regression using a manually drawn jacket: create/apply a suggested breakdown and generate the BOQ; then extend it to change one member assignment and verify the isolated preview and SVG export.
 2. Add plan/front/side dimensioned assembly drawing sheets with stable drawing numbers, units, scales and revision metadata.
 3. Add geometry-aware cut-length and connection-detail calculations only after fabrication geometry is independently validated.
 4. Add XLSX/PDF drawing register, material take-off and BOQ exports with source-model signature and revision traceability.
