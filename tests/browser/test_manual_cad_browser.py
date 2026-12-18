@@ -494,7 +494,7 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self.page.get_by_text("Sub-Assembly & Fabrication BOQ", exact=True).wait_for(timeout=30000)
 
         self.page.get_by_role("button", name="Generate automatic breakdown suggestion").click()
-        self.page.get_by_text("Elevation band", exact=False).first.wait_for(timeout=30000)
+        self.page.get_by_text("source members assigned by suggestion", exact=False).wait_for(timeout=30000)
         self.page.get_by_role(
             "button", name="Apply suggested breakdown (replace current assignments)"
         ).click()
