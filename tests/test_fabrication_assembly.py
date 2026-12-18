@@ -5,6 +5,7 @@ from engineering_validation.geometry.fabrication_assembly import (
     build_assembly_breakdown,
     generate_preliminary_boq,
     section_area_m2,
+    suggest_assemblies_by_elevation_and_type,
 )
 
 
@@ -76,6 +77,25 @@ class FabricationAssemblyTests(unittest.TestCase):
         result = generate_preliminary_boq(joints, members, assemblies, assignments, profiles)
         expected = math.pi / 4 * (1.0**2 - 0.96**2) * 3 * 8000
         self.assertAlmostEqual(result["member_schedule"][0]["estimated_mass_kg"], expected, places=8)
+
+
+    def test_automatic_suggestions_group_by_member_type_and_midpoint_elevation(self):
+        joints, members, _, _ = _sample()
+        members[1]["member_type"] = "LEG"
+        result = suggest_assemblies_by_elevation_and_type(joints, members, elevation_bands=2)
+        self.assertEqual(set(result["assignments"]), {"M1", "M2"})
+        self.assertEqual(result["assignments"]["M1"], result["assignments"]["M2"])
+        self.assertEqual(len(result["assemblies"]), 1)
+        self.assertTrue(result["assemblies"][0]["suggested"])
+        self.assertEqual(result["status"], "REVIEW REQUIRED")
+
+    def test_automatic_suggestions_reject_invalid_band_count_and_missing_node(self):
+        joints, members, _, _ = _sample()
+        with self.assertRaises(ValueError):
+            suggest_assemblies_by_elevation_and_type(joints, members, elevation_bands=0)
+        members[0]["start_joint"] = "MISSING"
+        with self.assertRaisesRegex(ValueError, "unknown endpoint"):
+            suggest_assemblies_by_elevation_and_type(joints, members)
 
 
 if __name__ == "__main__":
