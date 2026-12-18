@@ -261,3 +261,13 @@ All FEM outputs remain PRELIMINARY — REVIEW REQUIRED. No design certification 
 - Next gate: independent 3D frame P-Delta formulation design and verification plan. Keep the new second-order implementation isolated from the existing first-order linear FEM solver. Before implementation, define load stepping, tangent stiffness assembly, displacement/force convergence, global equilibrium residuals, and comparison cases against an independent solver/reference.
 
 All FEM outputs remain PRELIMINARY — REVIEW REQUIRED. No design certification or engineering release is implied.
+
+### F1 next phase — 3D frame P-Delta formulation plan
+
+- Added `engineering_validation/geometry/FEM_PDELTA_IMPLEMENTATION_PLAN.md` as a design gate for an isolated second-order solver module.
+- The plan defines the proposed API, 3D 12x12 geometric-tangent derivation requirements, axial-force sign convention, local/global transformation, load stepping, Newton convergence and force/moment residual reporting.
+- Verification is staged: element-level matrix checks, single-member beam-column references, portal/space-frame benchmarks, load-step sensitivity and preservation of all first-order FEM baselines.
+- Immediate implementation is restricted to the independently derived 3D element geometric-stiffness matrix and unit/reference tests. Global P-Delta equilibrium iteration is explicitly blocked until those tests and single-member benchmarks are CI-green.
+- No P-Delta solver or design-check capability is claimed by this planning document.
+
+All FEM outputs remain PRELIMINARY — REVIEW REQUIRED. No design certification or engineering release is implied.
