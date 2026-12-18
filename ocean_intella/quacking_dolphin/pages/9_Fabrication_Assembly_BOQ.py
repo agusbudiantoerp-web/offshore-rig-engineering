@@ -1,6 +1,7 @@
 """Fabrication assembly breakdown and preliminary BOQ workspace."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
@@ -36,17 +37,34 @@ members = members_df.to_dict("records")
 profiles = profiles_df.to_dict("records") if profiles_df is not None else []
 member_ids = [str(row["member_id"]) for row in members]
 
+source_model_signature = hashlib.sha256(
+    json.dumps(
+        {"joints": joints, "members": members, "profiles": profiles},
+        sort_keys=True, separators=(",", ":"), default=str,
+    ).encode("utf-8")
+).hexdigest()
+cached_signature = st.session_state.get("fabrication_boq_source_signature")
+if st.session_state.get("fabrication_boq_result") and cached_signature != source_model_signature:
+    st.session_state["fabrication_boq_result"] = None
+    st.session_state["fabrication_boq_source_signature"] = None
+    st.session_state["fabrication_stale_model_notice"] = True
+
+
 st.subheader("1 · Source structure")
 c1, c2, c3 = st.columns(3)
 c1.metric("Nodes", len(joints))
 c2.metric("Members", len(members))
 c3.metric("Profiles", len(profiles))
 st.info("Assembly breakdown bekerja pada canonical model aktif. Member ID dan konektivitas sumber tidak diubah.")
+if st.session_state.pop("fabrication_stale_model_notice", False):
+    st.warning("Model sumber berubah sejak BOQ terakhir dibuat. Hasil BOQ lama telah diinvalisasi; periksa kembali pembagian assembly sebelum menghitung ulang.")
 
 if "fabrication_assemblies" not in st.session_state:
     st.session_state["fabrication_assemblies"] = []
 if "fabrication_assignments" not in st.session_state:
     st.session_state["fabrication_assignments"] = {}
+if "fabrication_assignment_revision" not in st.session_state:
+    st.session_state["fabrication_assignment_revision"] = 0
 
 
 def _add_assembly():
@@ -92,6 +110,8 @@ if suggestion:
         st.session_state["fabrication_assemblies"] = suggestion["assemblies"]
         st.session_state["fabrication_assignments"] = suggestion["assignments"]
         st.session_state["fabrication_boq_result"] = None
+        st.session_state["fabrication_boq_source_signature"] = None
+        st.session_state["fabrication_assignment_revision"] += 1
         st.success("Suggested breakdown applied. Review and edit every assignment below.")
         st.rerun()
 
@@ -115,6 +135,8 @@ if assemblies:
         st.session_state["fabrication_assemblies"] = []
         st.session_state["fabrication_assignments"] = {}
         st.session_state["fabrication_boq_result"] = None
+        st.session_state["fabrication_boq_source_signature"] = None
+        st.session_state["fabrication_assignment_revision"] += 1
         st.rerun()
 else:
     st.caption("Belum ada assembly. Tambahkan assembly ID dan nama untuk mulai membagi struktur.")
@@ -122,6 +144,15 @@ else:
 st.subheader("3 · Assign source members")
 if assemblies:
     options = [str(row["assembly_id"]) for row in assemblies]
+    orphaned_assignments = sorted(set(st.session_state["fabrication_assignments"]) - set(member_ids))
+    if orphaned_assignments:
+        st.warning("Assignments refer to members no longer present in the current model: " + ", ".join(orphaned_assignments))
+        if st.button("Clear assignments for removed members", key="fab_clear_orphaned_assignments"):
+            for orphaned_id in orphaned_assignments:
+                st.session_state["fabrication_assignments"].pop(orphaned_id, None)
+            st.session_state["fabrication_boq_result"] = None
+            st.session_state["fabrication_assignment_revision"] += 1
+            st.rerun()
     assignment_rows = [
         {"member_id": mid, "member_type": str(next(m for m in members if str(m["member_id"]) == mid).get("member_type", "")),
          "assembly_id": st.session_state["fabrication_assignments"].get(mid, "")}
@@ -131,7 +162,7 @@ if assemblies:
         pd.DataFrame(assignment_rows),
         use_container_width=True,
         hide_index=True,
-        key="fabrication_member_assignment_editor",
+        key=f"fabrication_member_assignment_editor_{st.session_state['fabrication_assignment_revision']}",
         disabled=["member_id", "member_type"],
         column_config={
             "assembly_id": st.column_config.SelectboxColumn(
@@ -146,6 +177,8 @@ if assemblies:
             for row in edited.to_dict("records") if str(row.get("assembly_id", "")).strip()
         }
         st.session_state["fabrication_boq_result"] = None
+        st.session_state["fabrication_boq_source_signature"] = None
+        st.session_state["fabrication_assignment_revision"] += 1
         st.success(f"Saved assignments for {len(st.session_state['fabrication_assignments'])} members.")
 else:
     st.info("Buat minimal satu assembly sebelum mengalokasikan member.")
@@ -229,6 +262,8 @@ if st.button("Generate assembly schedule & BOQ", disabled=not assemblies, key="f
         st.session_state["fabrication_boq_result"] = generate_preliminary_boq(
             joints, members, assemblies, st.session_state["fabrication_assignments"], profiles
         )
+        st.session_state["fabrication_boq_result"]["source_model_signature"] = source_model_signature
+        st.session_state["fabrication_boq_source_signature"] = source_model_signature
         st.session_state["fabrication_boq_error"] = ""
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
         st.session_state["fabrication_boq_error"] = str(exc)
