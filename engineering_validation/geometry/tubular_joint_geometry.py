@@ -26,6 +26,9 @@ def _unit(a,label):
 def _cross(a,b): return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
 
 def _section(member, profiles):
+    profile_ids=[str(p.get("profile_id","")).strip() for p in profiles]
+    if any(not pid for pid in profile_ids) or len(profile_ids)!=len(set(profile_ids)):
+        raise ValueError("Profile IDs must be non-empty and unique.")
     catalog={str(p.get("profile_id","")):p for p in profiles}
     p=dict(catalog.get(str(member.get("profile_id","")),{}))
     p.update({k:v for k,v in member.items() if v is not None})
@@ -65,7 +68,11 @@ def _basis(axis, reference=None, roll_deg=0.0):
 
 def member_local_frame(joints, member, *, at_joint, profiles=()):
     """Return joint-outward axis and right-handed local frame for one member end."""
-    jm={str(j.get("joint_id","")):_vec((j.get("x_m"),j.get("y_m"),j.get("z_m")), "Joint coordinates") for j in joints}
+    jm={}
+    for row in joints:
+        key=str(row.get("joint_id","")).strip()
+        if not key or key in jm: raise ValueError("Joint IDs must be non-empty and unique.")
+        jm[key]=_vec((row.get("x_m"),row.get("y_m"),row.get("z_m")), "Joint coordinates")
     jid=str(at_joint)
     if jid not in jm: raise ValueError(f"Unknown joint {jid}.")
     start,end=str(member.get("start_joint","")),str(member.get("end_joint",""))
@@ -132,6 +139,9 @@ def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples
     jid=str(joint_id)
     incident=[m for m in members if jid in (str(m.get("start_joint","")),str(m.get("end_joint","")))]
     if len(incident)<2: raise ValueError("Joint must connect at least two members.")
+    incident_ids=[str(m.get("member_id","")).strip() for m in incident]
+    if any(not mid for mid in incident_ids) or len(incident_ids)!=len(set(incident_ids)):
+        raise ValueError("Incident member IDs must be non-empty and unique.")
     frames=[member_local_frame(joints,m,at_joint=jid,profiles=profiles) for m in incident]
     if chord_member_id is not None:
         chosen_chord = str(chord_member_id)
