@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from engineering_validation.geometry.fabrication_assembly import (\n    generate_preliminary_boq,\n    suggest_assemblies_by_elevation_and_type,\n)
+from engineering_validation.geometry.assembly_drawing_svg import generate_subassembly_arrangement_svg\nfrom engineering_validation.geometry.fabrication_assembly import (\n    generate_preliminary_boq,\n    suggest_assemblies_by_elevation_and_type,\n)
 
 st.title("Sub-Assembly & Fabrication BOQ")
 st.caption("CANONICAL MODEL LINK · ASSEMBLY BREAKDOWN · PRELIMINARY MATERIAL TAKE-OFF")
@@ -191,6 +191,31 @@ if assemblies:
     )
     st.plotly_chart(fig, use_container_width=True)
     st.caption("Centreline-only assembly preview. Section solids, weld details, cutting geometry, and dimensioned fabrication sheets are not yet generated.")
+
+    if selected_preview not in ("ALL MEMBERS", "UNASSIGNED"):
+        d1, d2 = st.columns(2)
+        with d1:
+            drawing_number = st.text_input("Drawing number", value=f"FAB-{selected_preview}-001", key="fab_drawing_number")
+        with d2:
+            drawing_revision = st.text_input("Drawing revision", value="A", max_chars=5, key="fab_drawing_revision")
+        try:
+            svg_drawing = generate_subassembly_arrangement_svg(
+                joints, members, selected_preview,
+                st.session_state["fabrication_assignments"],
+                project_name=str(st.session_state.get("main_structure_model_metadata", {}).get("project_name", "OFFSHORE STRUCTURE")),
+                drawing_number=drawing_number,
+                revision=drawing_revision,
+            )
+            st.download_button(
+                "Download 3-view sub-assembly arrangement (SVG)",
+                data=svg_drawing.encode("utf-8"),
+                file_name=f"{drawing_number or 'subassembly'}.svg",
+                mime="image/svg+xml",
+                key="fab_download_svg_drawing",
+            )
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            st.info("3-view drawing is not available yet: " + str(exc))
+
 
 st.subheader("4 · Generate preliminary BOQ")
 st.caption("BOQ dibuat dari node, member, section profile, dan assignment pada canonical model aktif.")
