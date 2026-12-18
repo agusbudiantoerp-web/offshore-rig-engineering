@@ -118,9 +118,28 @@ def build_assembly_breakdown(
             "member_count": len(grouped[aid]),
         })
     assigned = set(map(str, assignments))
+    joint_assembly_members = defaultdict(lambda: {"assembly_ids": set(), "member_ids": set()})
+    for member in members:
+        mid = str(member["member_id"])
+        aid = assignments.get(mid)
+        if not aid:
+            continue
+        for jid in (str(member["start_joint"]), str(member["end_joint"])):
+            joint_assembly_members[jid]["assembly_ids"].add(str(aid))
+            joint_assembly_members[jid]["member_ids"].add(mid)
+    interface_joints = [
+        {
+            "joint_id": jid,
+            "assembly_ids": sorted(data["assembly_ids"]),
+            "member_ids": sorted(data["member_ids"]),
+        }
+        for jid, data in sorted(joint_assembly_members.items())
+        if len(data["assembly_ids"]) > 1
+    ]
     return {
         "assemblies": rows,
         "unassigned_member_ids": sorted(member_set - assigned),
+        "interface_joints": interface_joints,
         "source_member_count": len(members),
         "assigned_member_count": len(assigned),
         "status": "REVIEW REQUIRED",
