@@ -53,11 +53,13 @@ class CorotationalGlobalAssembly2DTests(unittest.TestCase):
         f = result["internal_force_global_N_Nm"]
         self.assertAlmostEqual(f[0] + f[3] + f[6], 0.0, delta=1e-5)
         self.assertAlmostEqual(f[1] + f[4] + f[7], 0.0, delta=1e-5)
+        # Moment equilibrium must use the current (deformed) nodal
+        # positions because the internal nodal forces are evaluated there.
+        xB = np.array([self.joints[1]["x_m"], self.joints[1]["y_m"]]) + u[3:5]
+        xC = np.array([self.joints[2]["x_m"], self.joints[2]["y_m"]]) + u[6:8]
         moment = (f[2] + f[5] + f[8]
-                  - self.joints[1]["y_m"]*f[3]
-                  + self.joints[1]["x_m"]*f[4]
-                  - self.joints[2]["y_m"]*f[6]
-                  + self.joints[2]["x_m"]*f[7])
+                  + xB[0]*f[4] - xB[1]*f[3]
+                  + xC[0]*f[7] - xC[1]*f[6])
         self.assertAlmostEqual(moment, 0.0, delta=1e-4)
 
     def test_rigid_body_motion_has_zero_global_internal_force(self):
