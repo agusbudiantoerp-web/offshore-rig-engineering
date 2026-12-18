@@ -291,6 +291,13 @@ if result:
 
     st.markdown("**Assembly register**")
     st.dataframe(pd.DataFrame(result["assembly_breakdown"]["assemblies"]), use_container_width=True, hide_index=True)
+    interface_joints = result["assembly_breakdown"].get("interface_joints", [])
+    st.markdown("**Assembly interface joints**")
+    if interface_joints:
+        st.dataframe(pd.DataFrame(interface_joints), use_container_width=True, hide_index=True)
+        st.warning("These shared joints connect members assigned to different sub-assemblies. Their fit-up, field weld/bolting, erection sequence, and connection detailing require explicit review.")
+    else:
+        st.caption("No shared joint between different assigned assemblies was detected in the current assignment.")
     if result["assembly_breakdown"]["unassigned_member_ids"]:
         st.warning("Unassigned members: " + ", ".join(result["assembly_breakdown"]["unassigned_member_ids"]))
 
