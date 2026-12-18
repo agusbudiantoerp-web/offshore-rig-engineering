@@ -319,7 +319,10 @@ def _build_openscad_reference(parsed: list, chord: dict, chord_start: np.ndarray
             "      }",
             "    }",
             f"    multmatrix(m={chord_matrix}) {{ cylinder(h={chord_length:.12g}, r={chord['diameter']/2:.12g}, center=false); }}",
-            "    " + _openscad_polyhedron(wedge.vertices.tolist(), wedge.faces.tolist()),
+            *(
+                ["    " + _openscad_polyhedron(wedge.vertices.tolist(), wedge.faces.tolist())]
+                if member["member_id"] in bevel_cutters else []
+            ),
             "  }",
             "}",
             f"{module_name}();",
@@ -333,6 +336,7 @@ def build_watertight_tubular_joint(
     circumferential_sections: int = 96,
     root_face_m: float = 0.002,
     root_gap_m: float = 0.003,
+    apply_bevel_preparation: bool = True,
 ) -> dict:
     """Create closed hollow tube solids and trim branch solids against chord OD."""
     joint = _finite_vector(joint_xyz_m, "joint_xyz_m")
@@ -401,14 +405,20 @@ def build_watertight_tubular_joint(
                 circumferential_sections,
             )
             solid = _boolean_difference(solid, cutter)
-            bevel_cutter, bevel_geometry = _bevel_wedge_mesh(
-                joint, member["far"], chord_cut_start, chord_cut_end,
-                outer_radius, chord["diameter"] / 2.0, member["wall"],
-                bevel_angle_deg, root_face_m, root_gap_m,
-                circumferential_sections,
-            )
-            solid = _boolean_difference(solid, bevel_cutter)
-            bevel_cutters[member["member_id"]] = bevel_cutter
+            if apply_bevel_preparation:
+                bevel_cutter, bevel_geometry = _bevel_wedge_mesh(
+                    joint, member["far"], chord_cut_start, chord_cut_end,
+                    outer_radius, chord["diameter"] / 2.0, member["wall"],
+                    bevel_angle_deg, root_face_m, root_gap_m,
+                    circumferential_sections,
+                )
+                solid = _boolean_difference(solid, bevel_cutter)
+                bevel_cutters[member["member_id"]] = bevel_cutter
+            else:
+                bevel_geometry = {
+                    "bevel_preparation_applied": False,
+                    "bevel_surface_point_count": 0,
+                }
             reference = _independent_saddle_reference(
                 {"joint_xyz_m": joint, "far_xyz_m": member["far"],
                  "diameter_m": member["diameter"]},
@@ -430,7 +440,7 @@ def build_watertight_tubular_joint(
             })
         else:
             saddle_status = "NOT_APPLICABLE — chord"
-        if not is_chord:
+        if not is_chord and apply_bevel_preparation:
             bevel = evaluate_bevel_reference(member["wall"] - root_face_m, bevel_angle_deg)
             bevel.update(bevel_geometry)
             bevel["member_id"] = member["member_id"]
