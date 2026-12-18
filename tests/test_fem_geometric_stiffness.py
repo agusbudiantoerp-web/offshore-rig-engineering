@@ -5,6 +5,7 @@ from engineering_validation.geometry.fem_geometric_stiffness import (
     beam_column_geometric_stiffness_2d,
     pinned_pinned_euler_buckling_benchmark,
     column_end_restraint_buckling_benchmark,
+    column_slenderness_sweep,
 )
 
 
@@ -135,6 +136,68 @@ class ColumnEndRestraintBucklingBenchmarkTests(unittest.TestCase):
             with self.subTest(kwargs=kwargs):
                 with self.assertRaises(ValueError):
                     column_end_restraint_buckling_benchmark(**kwargs)
+
+
+class ColumnSlendernessSweepTests(unittest.TestCase):
+    def test_multiple_material_and_section_cases_follow_nondimensional_euler_scaling(self):
+        cases = [
+            {
+                "case_id": "steel-tube-short",
+                "material_label": "steel-E200",
+                "section_label": "tube-A",
+                "elastic_modulus_pa": 200e9,
+                "area_m2": 0.012,
+                "second_moment_m4": 8.0e-5,
+                "length_m": 3.0,
+            },
+            {
+                "case_id": "steel-tube-long",
+                "material_label": "steel-E210",
+                "section_label": "tube-B",
+                "elastic_modulus_pa": 210e9,
+                "area_m2": 0.018,
+                "second_moment_m4": 1.5e-4,
+                "length_m": 6.0,
+            },
+            {
+                "case_id": "aluminium-section",
+                "material_label": "aluminium-E70",
+                "section_label": "box-C",
+                "elastic_modulus_pa": 70e9,
+                "area_m2": 0.009,
+                "second_moment_m4": 4.5e-5,
+                "length_m": 4.0,
+            },
+        ]
+        result = column_slenderness_sweep(
+            cases, boundary_condition="fixed-pinned", element_counts=(4, 8, 16)
+        )
+        self.assertTrue(result["nondimensional_scaling_valid"])
+        self.assertEqual(len(result["cases"]), 3)
+        for row in result["cases"]:
+            self.assertGreater(row["slenderness_KL_over_r"], 0.0)
+            self.assertLess(row["normalized_stress_relative_error"], 1e-12)
+            self.assertLess(row["finest_mesh_relative_error"], 1e-4)
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
+    def test_slenderness_sweep_rejects_invalid_or_duplicate_cases(self):
+        valid = {
+            "case_id": "A",
+            "elastic_modulus_pa": 200e9,
+            "area_m2": 0.01,
+            "second_moment_m4": 1e-4,
+            "length_m": 3.0,
+        }
+        for cases in (
+            [],
+            [dict(valid, area_m2=0.0)],
+            [valid, dict(valid)],
+            ["not-a-case"],
+            [dict(valid, length_m=float("nan"))],
+        ):
+            with self.subTest(cases=cases):
+                with self.assertRaises(ValueError):
+                    column_slenderness_sweep(cases)
 
 
 if __name__ == "__main__":
