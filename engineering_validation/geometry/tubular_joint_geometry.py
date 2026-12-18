@@ -79,7 +79,8 @@ def member_local_frame(joints, member, *, at_joint, profiles=()):
             "length_m":length,"outer_radius_m":ro,"inner_radius_m":ri,
             "section_roll_deg":float(roll)}
 
-def _cylinder_intersection(frame_a, radius_a, frame_b, radius_b, samples, tolerance):
+def _cylinder_intersection(frame_a, radius_a, frame_b, radius_b, samples, tolerance,
+                           *, extend_a=False, extend_b=False):
     u,v,w=frame_a["axis"],frame_a["local_y"],frame_a["local_z"]
     ub=frame_b["axis"]; origin=frame_a["origin_m"]; other_origin=frame_b["origin_m"]
     offset=_sub(origin,other_origin)
@@ -97,7 +98,9 @@ def _cylinder_intersection(frame_a, radius_a, frame_b, radius_b, samples, tolera
         root=math.sqrt(max(0.0,disc))
         for s in sorted(((-bcoef-root)/(2.0*aa),(-bcoef+root)/(2.0*aa))):
             t=_dot(ub,_add(q0,_mul(u,s)))
-            if -tolerance <= s <= frame_a["length_m"]+tolerance and -tolerance <= t <= frame_b["length_m"]+tolerance:
+            s_min = -frame_a["length_m"] if extend_a else 0.0
+            t_min = -frame_b["length_m"] if extend_b else 0.0
+            if s_min-tolerance <= s <= frame_a["length_m"]+tolerance and t_min-tolerance <= t <= frame_b["length_m"]+tolerance:
                 xyz=_add(origin,_add(_mul(u,s),radial))
                 # Residuals are the actual signed radial-distance errors on both cylinders.
                 ra=_norm(_sub(_sub(xyz,origin),_mul(u,s)))
@@ -124,15 +127,28 @@ def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples
     incident=[m for m in members if jid in (str(m.get("start_joint","")),str(m.get("end_joint","")))]
     if len(incident)<2: raise ValueError("Joint must connect at least two members.")
     frames=[member_local_frame(joints,m,at_joint=jid,profiles=profiles) for m in incident]
+    if chord_member_id is not None:
+        chosen_chord = str(chord_member_id)
+        if chosen_chord not in {f["member_id"] for f in frames}:
+            raise ValueError("Selected chord member is not incident to the joint.")
+    else:
+        leg_candidates=[str(m.get("member_id","")) for m in incident
+                        if "LEG" in str(m.get("member_type",m.get("kind",""))).upper()]
+        if len(leg_candidates)>1:
+            raise ValueError("Multiple LEG members meet this joint; select chord_member_id explicitly.")
+        chosen_chord=leg_candidates[0] if leg_candidates else max(frames,key=lambda f:f["outer_radius_m"])["member_id"]
     pairs=[]
     for i in range(len(frames)):
         for j in range(i+1,len(frames)):
             fa,fb=frames[i],frames[j]
+            extend_a=fa["member_id"]==chosen_chord
+            extend_b=fb["member_id"]==chosen_chord
             curves={}
             for sa,ra in (("OUTER",fa["outer_radius_m"]),("INNER",fa["inner_radius_m"])):
                 for sb,rb in (("OUTER",fb["outer_radius_m"]),("INNER",fb["inner_radius_m"])):
                     key=f"{sa}_A__{sb}_B"
-                    curves[key]=_cylinder_intersection(fa,ra,fb,rb,samples,tol)
+                    curves[key]=_cylinder_intersection(fa,ra,fb,rb,samples,tol,
+                        extend_a=extend_a,extend_b=extend_b)
             oo=curves["OUTER_A__OUTER_B"]
             residual=max((max(abs(p["radius_a_residual_m"]),abs(p["radius_b_residual_m"])) for p in oo),default=None)
             pairs.append({"member_a":fa["member_id"],"member_b":fb["member_id"],
@@ -142,7 +158,7 @@ def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples
                 "intersection_found":bool(oo)})
     result = {"joint_id":jid,"status":"PRELIMINARY — GEOMETRY REVIEW REQUIRED",
         "method":"FINITE RIGHT-CIRCULAR CYLINDER IMPLICIT INTERSECTION; ANGULAR SAMPLING",
-        "frames":frames,"member_pairs":pairs,
+        "frames":frames,"member_pairs":pairs,"chord_member_id":chosen_chord,
         "surface_intersection_computed":True,"boolean_trimmed_solids_generated":False,
         "fabrication_cut_geometry_verified":False,
         "limitations":["Analytical intersection curves are angularly sampled.",
@@ -151,9 +167,6 @@ def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples
     if build_solids:
         if isinstance(circumferential_sections, bool) or not isinstance(circumferential_sections, int) or circumferential_sections < 32:
             raise ValueError("circumferential_sections must be an integer >= 32.")
-        if chord_member_id is not None and str(chord_member_id) not in {f["member_id"] for f in frames}:
-            raise ValueError("Selected chord member is not incident to the joint.")
-        leg_candidates = []
         solid_members = []
         jm = {str(j.get("joint_id","")): _vec((j.get("x_m"),j.get("y_m"),j.get("z_m")), "Joint coordinates") for j in joints}
         for member in incident:
@@ -168,14 +181,6 @@ def build_tubular_joint_geometry(joints, members, profiles, joint_id, *, samples
             solid_members.append({"member_id":mid,"kind":"BRACE",
                 "start_xyz_m":jm[jid],"end_xyz_m":far,
                 "diameter_m":2.0*outer,"wall_thickness_m":outer-inner})
-        if chord_member_id is not None:
-            chosen_chord = str(chord_member_id)
-        elif len(leg_candidates) == 1:
-            chosen_chord = leg_candidates[0]
-        elif len(leg_candidates) > 1:
-            raise ValueError("Multiple LEG members meet this joint; select chord_member_id explicitly.")
-        else:
-            chosen_chord = max(solid_members, key=lambda m:m["diameter_m"])["member_id"]
         for row in solid_members:
             if row["member_id"] == chosen_chord:
                 row["kind"] = "LEG"
