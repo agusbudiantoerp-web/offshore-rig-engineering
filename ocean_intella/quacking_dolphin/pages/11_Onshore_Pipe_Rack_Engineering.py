@@ -188,7 +188,7 @@ st.markdown(
     "- Cable trays, equipment, platforms, ladders and access loads."
 )
 st.warning(
-    "This generator creates structural centreline geometry only. It does not solve piping flexibility/stress, "
+    "This generator creates structural centreline geometry only. It does not implement piping flexibility/stress analysis, "
     "thermal expansion, pipe support reactions, pipe clearance, fire/blast, or jurisdiction-specific load combinations. "
     "Import and reconcile verified piping reactions before design use."
 )
