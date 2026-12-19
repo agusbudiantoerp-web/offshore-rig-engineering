@@ -1454,5 +1454,67 @@ class FEMLoadCaseTests(unittest.TestCase):
                 self.assertAlmostEqual(float(diagram["My_Nm"][-1]), 0.0, places=8)
 
 
+    def test_cantilever_response_is_invariant_under_global_axis_rotation(self):
+        # Same prismatic cantilever and local-y distributed load, represented
+        # once along global Z and once along global X. This checks that the
+        # transformation, load projection, restraints and response recovery
+        # remain consistent when the member axis is rotated.
+        q = 100.0
+        length = 10.0
+        horizontal_model = {
+            "schema_version": "2.1",
+            "joints": [
+                {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+                {"joint_id": "B", "x_m": length, "y_m": 0.0, "z_m": 0.0},
+            ],
+            "members": [{
+                "member_id": "M1", "start_joint": "A", "end_joint": "B",
+                "profile_id": "P1", "local_y_reference": "GLOBAL_Z",
+            }],
+            "profile_catalog": [self.profile],
+        }
+        horizontal_assembly = assemble_global_stiffness(horizontal_model)
+        vertical_case = build_load_case(self.model, self.assembly, {
+            "case_id": "VERTICAL_CANTILEVER", "type": "LIVE",
+            "member_load_global_N_per_m": [q, 0.0, 0.0],
+        })
+        horizontal_case = build_load_case(horizontal_model, horizontal_assembly, {
+            "case_id": "HORIZONTAL_CANTILEVER", "type": "LIVE",
+            "member_load_global_N_per_m": [0.0, 0.0, q],
+        })
+        vertical = solve_load_case(self.assembly, vertical_case, {"A": [True] * 6})
+        horizontal = solve_load_case(
+            horizontal_assembly, horizontal_case, {"A": [True] * 6}
+        )
+
+        inertia = self.assembly["element_data"][0]["section_properties"]["Iz_m4"]
+        modulus = self.assembly["element_data"][0]["E_pa"]
+        expected_tip = q * length**4 / (8.0 * modulus * inertia)
+        self.assertAlmostEqual(
+            vertical["joint_displacements"]["B"][0], expected_tip, places=10
+        )
+        self.assertAlmostEqual(
+            horizontal["joint_displacements"]["B"][2], expected_tip, places=10
+        )
+        self.assertAlmostEqual(
+            abs(vertical["support_reactions"]["A"][0]), q * length, places=7
+        )
+        self.assertAlmostEqual(
+            abs(horizontal["support_reactions"]["A"][2]), q * length, places=7
+        )
+        self.assertAlmostEqual(
+            abs(vertical["support_reactions"]["A"][4]), q * length**2 / 2.0,
+            places=6,
+        )
+        self.assertAlmostEqual(
+            abs(horizontal["support_reactions"]["A"][1]), q * length**2 / 2.0,
+            places=6,
+        )
+        self.assertLess(vertical["global_equilibrium"]["force_residual_N"], 1e-5)
+        self.assertLess(horizontal["global_equilibrium"]["force_residual_N"], 1e-5)
+        self.assertEqual(vertical["engineering_status"], "REVIEW REQUIRED")
+        self.assertEqual(horizontal["engineering_status"], "REVIEW REQUIRED")
+
+
 if __name__=="__main__":
     unittest.main()
