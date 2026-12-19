@@ -149,10 +149,6 @@ class CorotationalFrameElement2DTests(unittest.TestCase):
         self.assertEqual(tangent["engineering_status"], "REVIEW REQUIRED")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_rotated_element_force_and_tangent_are_covariant(self):
         angle = 0.61
         rotation = np.array([
@@ -199,3 +195,6 @@ if __name__ == "__main__":
             reference = (fp-fm)/(2.0*h)
             errors.append(np.linalg.norm(predicted-reference) / max(1.0, np.linalg.norm(reference)))
         self.assertLess(max(errors), 2.0e-5)
+
+if __name__ == "__main__":
+    unittest.main()
