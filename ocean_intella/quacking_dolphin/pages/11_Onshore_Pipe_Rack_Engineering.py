@@ -138,6 +138,14 @@ if generate:
         catalog.extend(profile_rows)
 
         st.session_state["main_structure_joints"] = pd.DataFrame(joints)
+        # A regenerated rack is a new engineering model: never silently reuse
+        # foundation restraints from the previous geometry.
+        st.session_state["main_structure_support_types"] = {}
+        for joint in joints:
+            if abs(float(joint.get("z_m", 0.0))) <= 1e-9:
+                support_widget_key = f"pipe_rack_support_{joint['joint_id']}"
+                if support_widget_key in st.session_state:
+                    del st.session_state[support_widget_key]
         st.session_state["main_structure_members"] = pd.DataFrame(members)
         st.session_state["main_structure_profiles"] = pd.DataFrame(catalog)
         st.session_state["main_structure_model_source"] = "CUSTOM PIPE RACK"
