@@ -1706,6 +1706,113 @@ class FEMLoadCaseTests(unittest.TestCase):
                 np.testing.assert_allclose(roof, reference[0], rtol=2e-8, atol=1e-10)
                 np.testing.assert_allclose(reactions, reference[1], rtol=2e-8, atol=1e-5)
 
+
+    def test_custom_pipe_rack_response_is_invariant_to_member_segmentation(self):
+        # Mesh-refinement benchmark on the generated custom pipe-rack geometry.
+        # Intermediate nodes are inserted on every physical member; section,
+        # material, end connectivity, supports and original nodal actions stay
+        # unchanged. Compare only original joints and support reactions.
+        profile = {
+            "profile_id": "PIPE_RACK_MESH", "section_shape": "PIPE",
+            "outer_diameter_m": 0.4064, "wall_thickness_m": 0.0127,
+            "elastic_modulus_mpa": 200000.0, "density_kg_m3": 7850.0,
+        }
+        base_joints, base_members = build_custom_pipe_rack(
+            [4.0], [3.0], [0.0, 4.0, 8.0], profile,
+            add_longitudinal_bracing=True,
+            add_transverse_bracing=True,
+        )
+        base_ids = {str(row["joint_id"]) for row in base_joints}
+        base_xyz = {
+            str(row["joint_id"]): np.array(
+                [row["x_m"], row["y_m"], row["z_m"]], dtype=float
+            )
+            for row in base_joints
+        }
+        top_ids = sorted(
+            jid for jid, xyz in base_xyz.items()
+            if np.isclose(xyz[2], 8.0)
+        )
+        base_support_ids = sorted(
+            jid for jid, xyz in base_xyz.items()
+            if np.isclose(xyz[2], 0.0)
+        )
+        nodal_loads = {
+            jid: [1000.0, 500.0, -2000.0, 100.0, 200.0, 50.0]
+            for jid in top_ids
+        }
+        reference = None
+
+        for segment_count in (1, 2, 4):
+            with self.subTest(segment_count=segment_count):
+                joints = [dict(row) for row in base_joints]
+                members = []
+                for member_index, member in enumerate(base_members):
+                    start = str(member["start_joint"])
+                    end = str(member["end_joint"])
+                    p0, p1 = base_xyz[start], base_xyz[end]
+                    previous = start
+                    for segment in range(1, segment_count + 1):
+                        if segment == segment_count:
+                            current = end
+                        else:
+                            current = f"MR{member_index}_S{segment}"
+                            xyz = p0 + (p1 - p0) * (segment / segment_count)
+                            joints.append({
+                                "joint_id": current,
+                                "x_m": float(xyz[0]),
+                                "y_m": float(xyz[1]),
+                                "z_m": float(xyz[2]),
+                            })
+                        refined = dict(member)
+                        refined["member_id"] = (
+                            f"{member['member_id']}_S{segment}"
+                        )
+                        refined["start_joint"] = previous
+                        refined["end_joint"] = current
+                        members.append(refined)
+                        previous = current
+
+                model = {
+                    "joints": joints,
+                    "members": members,
+                    "profile_catalog": [profile],
+                }
+                assembly = assemble_global_stiffness(model)
+                load = build_load_case(model, assembly, {
+                    "case_id": f"PIPE_RACK_MESH_{segment_count}",
+                    "type": "LIVE",
+                    "manual_nodal_loads": nodal_loads,
+                })
+                restraints = {jid: [True] * 6 for jid in base_support_ids}
+                result = solve_load_case(assembly, load, restraints)
+
+                original_displacements = np.concatenate([
+                    np.asarray(result["joint_displacements"][jid], dtype=float)
+                    for jid in sorted(base_ids)
+                ])
+                reactions = np.concatenate([
+                    np.asarray(result["support_reactions"][jid], dtype=float)
+                    for jid in base_support_ids
+                ])
+                self.assertTrue(np.all(np.isfinite(original_displacements)))
+                self.assertTrue(np.all(np.isfinite(reactions)))
+                self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
+                self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
+                self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
+                if reference is None:
+                    reference = (original_displacements, reactions)
+                else:
+                    np.testing.assert_allclose(
+                        original_displacements, reference[0],
+                        rtol=2e-8, atol=1e-10,
+                    )
+                    np.testing.assert_allclose(
+                        reactions, reference[1], rtol=2e-8, atol=1e-5
+                    )
+
+
 if __name__=="__main__":
     unittest.main()
 
