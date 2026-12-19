@@ -268,7 +268,7 @@ def solve_load_case(assembly: dict, load_case: dict, restraints: dict) -> dict:
     conditioning = stiffness_condition_diagnostic(K[np.ix_(free,free)])
     if conditioning["near_singular"]:
         raise ValueError(
-            "Free stiffness matrix is numerically singular or contains an internal mechanism "
+            "Singular or numerically singular free stiffness matrix; internal mechanism detected "
             f"(rank {conditioning['numerical_rank']} of {conditioning['matrix_size']}; "
             f"scaled minimum eigenvalue {conditioning['scaled_min_eigenvalue']:.3e})."
         )
