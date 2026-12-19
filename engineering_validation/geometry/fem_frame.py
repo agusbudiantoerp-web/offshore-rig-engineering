@@ -178,6 +178,74 @@ def model_connectivity_diagnostic(joints: list[dict], members: list[dict]) -> di
     }
 
 
+
+def model_geometry_quality_diagnostic(
+    joints: list[dict], members: list[dict],
+    coincident_tolerance_m: float = 1e-6,
+    short_member_ratio: float = 1e-4,
+) -> dict:
+    """Report coordinate validity, near-coincident joints and relative short members.
+
+    Short-member screening is relative to the model bounding-box diagonal; it is
+    a configurable screening threshold, not a universal engineering limit.
+    """
+    tol = _positive(coincident_tolerance_m, "coincident_tolerance_m")
+    ratio_limit = _positive(short_member_ratio, "short_member_ratio")
+    ids = [str(j.get("joint_id", "")) for j in joints]
+    if any(not jid for jid in ids) or len(ids) != len(set(ids)):
+        raise ValueError("Joint IDs must be nonblank and unique for geometry diagnostics.")
+    coords = {}
+    for joint in joints:
+        jid = str(joint["joint_id"])
+        try:
+            point = np.array([joint["x_m"], joint["y_m"], joint["z_m"]], dtype=float)
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"{jid}: coordinates must be three finite values in metres.") from exc
+        if point.shape != (3,) or not np.all(np.isfinite(point)):
+            raise ValueError(f"{jid}: coordinates must be three finite values in metres.")
+        coords[jid] = point
+    if coords:
+        points = np.vstack(list(coords.values()))
+        span = float(np.linalg.norm(np.max(points, axis=0) - np.min(points, axis=0)))
+    else:
+        span = 0.0
+    near_pairs = []
+    ordered_ids = sorted(ids)
+    for i, a in enumerate(ordered_ids):
+        for b in ordered_ids[i+1:]:
+            distance = float(np.linalg.norm(coords[a] - coords[b]))
+            if distance <= tol:
+                near_pairs.append({"joint_pair": [a, b], "distance_m": distance})
+    member_lengths = []
+    short_members = []
+    for member in members:
+        mid = str(member.get("member_id", ""))
+        a, b = str(member.get("start_joint", "")), str(member.get("end_joint", ""))
+        if not mid or a not in coords or b not in coords or a == b:
+            raise ValueError(f"{mid or '<unnamed member>'}: invalid geometry joint references.")
+        length = float(np.linalg.norm(coords[b] - coords[a]))
+        if not math.isfinite(length) or length <= tol:
+            raise ValueError(f"{mid}: zero-length or tolerance-level member ({length:.6g} m).")
+        row = {"member_id": mid, "length_m": length,
+               "length_to_model_span": length / span if span > 0 else None}
+        member_lengths.append(row)
+        if span > 0 and length / span <= ratio_limit:
+            short_members.append(row)
+    lengths = [row["length_m"] for row in member_lengths]
+    return {
+        "joint_count": len(ids), "member_count": len(members),
+        "model_bounding_box_diagonal_m": span,
+        "coincident_tolerance_m": tol,
+        "near_coincident_joint_pairs": near_pairs,
+        "short_member_ratio_threshold": ratio_limit,
+        "short_member_candidates": short_members,
+        "minimum_member_length_m": min(lengths) if lengths else None,
+        "maximum_member_length_m": max(lengths) if lengths else None,
+        "diagnostic": "GEOMETRY_SANITY_SCREEN_ONLY",
+        "engineering_status": "REVIEW REQUIRED",
+    }
+
+
 def assemble_global_stiffness(model: dict, poisson_ratio: float = 0.3) -> dict:
     """Assemble K for canonical joint/member/profile model. All members are rigid-ended."""
     joints = model.get("joints", [])
@@ -221,8 +289,10 @@ def assemble_global_stiffness(model: dict, poisson_ratio: float = 0.3) -> dict:
                              "section_properties":props,"E_pa":E,"local_stiffness":kl,"global_stiffness":kg,
                              "connection_metadata":{"start":m.get("start_connection_type"),"end":m.get("end_connection_type")}})
     connectivity = model_connectivity_diagnostic(joints, members)
+    geometry_quality = model_geometry_quality_diagnostic(joints, members)
     return {"K_global_N_per_m":K,"node_index":node_index,"joint_coordinates":{jid:xyz[jid].tolist() for jid in ids},"joints":joints,"element_data":element_data,
             "connectivity_diagnostic": connectivity,
+            "geometry_quality_diagnostic": geometry_quality,
             "dof_count":ndof,"assembly":"DIRECT_STIFFNESS_3D_FRAME","member_end_assumption":"RIGID"}
 
 
