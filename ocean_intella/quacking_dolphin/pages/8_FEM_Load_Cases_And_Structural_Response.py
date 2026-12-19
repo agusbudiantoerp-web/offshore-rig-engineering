@@ -27,7 +27,9 @@ a,b,c=st.columns(3); a.metric("Joints",len(joints)); b.metric("Members",len(memb
 signature=canonical_model_signature(model)
 if invalidate_stale_fem_results(st.session_state, signature):
     st.warning("Stored FEM results were invalidated because the canonical model changed. Rebuild and solve the load cases before reviewing results.")
+support_type_by_joint = st.session_state.get("main_structure_support_types", {})
 restraint_signature=canonical_model_signature({
+    "support_type_by_joint": support_type_by_joint,
     "joints": joints,
     "connectivity": [{"member_id":m.get("member_id"),"start_joint":m.get("start_joint"),
                       "end_joint":m.get("end_joint")} for m in members],
@@ -43,7 +45,15 @@ def _apply_support_preset(joint_id, widget_suffix):
         for dof, restrained in zip(cols[1:], SUPPORT_PRESETS[preset]):
             st.session_state[f"s5_restraint_{widget_suffix}_{joint_id}_{dof}"] = bool(restrained)
 if st.session_state.get("s5_signature")!=restraint_signature:
-    st.session_state["s5_restraints"]=pd.DataFrame([{"joint_id":j["joint_id"],**{k:False for k in cols[1:]}} for j in joints])
+    from engineering_validation.geometry.fem_support_restraints import build_support_restraints
+    valid_joint_ids = {str(j["joint_id"]) for j in joints}
+    valid_supports = {str(jid): kind for jid, kind in support_type_by_joint.items()
+                      if str(jid) in valid_joint_ids}
+    stale_support_ids = sorted(set(map(str, support_type_by_joint)) - set(valid_supports))
+    if stale_support_ids:
+        st.warning("Ignored support assignments for joints no longer in the canonical model: " + ", ".join(stale_support_ids))
+    support_rows = build_support_restraints(joints, valid_supports)
+    st.session_state["s5_restraints"]=pd.DataFrame(support_rows, columns=cols)
     st.session_state["s5_signature"]=restraint_signature
 # Use native, individually labelled checkboxes instead of a canvas-backed data
 # editor. This is more accessible and makes each of the six restrained DOFs
