@@ -196,5 +196,63 @@ class CorotationalFrameElement2DTests(unittest.TestCase):
             errors.append(np.linalg.norm(predicted-reference) / max(1.0, np.linalg.norm(reference)))
         self.assertLess(max(errors), 2.0e-5)
 
+
+    def test_basic_deformation_jacobian_matches_independent_difference(self):
+        displacement = np.array([0.004, -0.007, 0.031, 0.026, 0.041, -0.019])
+        result = self.force(displacement)
+        B = result["deformation_jacobian"]
+        independent = np.zeros((3, 6))
+        h = 2.0e-7
+        for j in range(6):
+            plus = displacement.copy()
+            minus = displacement.copy()
+            plus[j] += h
+            minus[j] -= h
+            qp = self.force(plus)["basic_deformations_m_rad"]
+            qm = self.force(minus)["basic_deformations_m_rad"]
+            independent[:, j] = (qp - qm) / (2.0*h)
+        np.testing.assert_allclose(B, independent, rtol=2.0e-7, atol=2.0e-8)
+
+    def test_analytical_tangent_matches_independent_full_force_jacobian(self):
+        angle = 0.43
+        rotation = np.array([
+            [np.cos(angle), -np.sin(angle)],
+            [np.sin(angle), np.cos(angle)],
+        ])
+        coordinates = (rotation @ self.coordinates.T).T + np.array([17.0, -9.0])
+        displacement = np.array([0.003, -0.006, 0.027, 0.024, 0.038, -0.016])
+        actual = corotational_frame_tangent_2d(
+            coordinates, displacement, self.E, self.area, self.inertia
+        )
+        self.assertEqual(
+            actual["method"],
+            "ANALYTICAL_CONSISTENT_TANGENT_FROM_BASIC_ENERGY",
+        )
+        self.assertFalse(actual["symmetrized_roundoff"])
+        independent = np.zeros((6, 6))
+        for j in range(6):
+            h = 2.0e-6 if j % 3 == 2 else 2.0e-6 * 3.0
+            plus = displacement.copy()
+            minus = displacement.copy()
+            plus[j] += h
+            minus[j] -= h
+            fp = corotational_frame_internal_force_2d(
+                coordinates, plus, self.E, self.area, self.inertia
+            )["internal_force_N_Nm"]
+            fm = corotational_frame_internal_force_2d(
+                coordinates, minus, self.E, self.area, self.inertia
+            )["internal_force_N_Nm"]
+            independent[:, j] = (fp - fm) / (2.0*h)
+        relative_error = np.linalg.norm(
+            actual["tangent_global_N_per_m"] - independent
+        ) / np.linalg.norm(independent)
+        self.assertLess(relative_error, 2.0e-7)
+        np.testing.assert_allclose(
+            actual["tangent_global_N_per_m"],
+            actual["tangent_global_N_per_m"].T,
+            rtol=0.0, atol=1.0e-8,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
