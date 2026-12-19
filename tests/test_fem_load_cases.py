@@ -51,6 +51,11 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertAlmostEqual(result["joint_displacements"]["B"][0], expected_tip, places=10)
         self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
 
+    def test_solver_rejects_all_free_supports_before_matrix_solve(self):
+        case = build_load_case(self.model, self.assembly, {"case_id": "D_FREE", "type": "DEAD"})
+        with self.assertRaisesRegex(ValueError, "rigid-body modes"):
+            solve_load_case(self.assembly, case, {})
+
     def test_load_case_solver_rejects_non_boolean_restraint_flags(self):
         case = build_load_case(self.model, self.assembly, {"case_id": "D1", "type": "DEAD"})
         with self.assertRaisesRegex(ValueError, "must be Boolean"):
@@ -133,6 +138,8 @@ class FEMLoadCaseTests(unittest.TestCase):
         np.testing.assert_allclose(reaction_moment + applied_moment, np.zeros(3), rtol=1e-9, atol=1e-4)
         self.assertEqual(set(result["support_reactions"]), {"A", "D"})
         self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
+        self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
+        self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
 
     def test_dead_load_is_consistent_element_load_and_solves(self):
         case=build_load_case(self.model,self.assembly,{"case_id":"D1","type":"DEAD"})
