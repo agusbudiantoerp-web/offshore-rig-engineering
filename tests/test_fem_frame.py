@@ -163,7 +163,7 @@ class FrameFEMFoundationTests(unittest.TestCase):
         ]
         result = model_geometry_quality_diagnostic(
             joints, members, coincident_tolerance_m=1e-6,
-            short_member_ratio=0.02,
+            short_member_ratio=0.11,
         )
         self.assertEqual(result["near_coincident_joint_pairs"][0]["joint_pair"], ["A", "B"])
         self.assertEqual([x["member_id"] for x in result["short_member_candidates"]], ["LONG"])
