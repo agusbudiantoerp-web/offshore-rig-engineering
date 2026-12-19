@@ -125,6 +125,59 @@ def element_transformation(rotation: np.ndarray) -> np.ndarray:
     return T
 
 
+def model_connectivity_diagnostic(joints: list[dict], members: list[dict]) -> dict:
+    """Report graph connectivity, isolated joints and duplicate member pairs.
+
+    This is a topology diagnostic only; connected topology does not prove
+    kinematic stability, adequate restraints, or valid structural detailing.
+    """
+    ids = [str(j.get("joint_id", "")) for j in joints]
+    if any(not jid for jid in ids) or len(ids) != len(set(ids)):
+        raise ValueError("Joint IDs must be nonblank and unique for connectivity diagnostics.")
+    known = set(ids)
+    adjacency = {jid: set() for jid in ids}
+    pair_counts = {}
+    for member in members:
+        mid = str(member.get("member_id", ""))
+        a, b = str(member.get("start_joint", "")), str(member.get("end_joint", ""))
+        if not mid or a not in known or b not in known or a == b:
+            raise ValueError(f"{mid or '<unnamed member>'}: invalid connectivity references.")
+        pair = tuple(sorted((a, b)))
+        pair_counts[pair] = pair_counts.get(pair, 0) + 1
+        adjacency[a].add(b)
+        adjacency[b].add(a)
+    components = []
+    unseen = set(ids)
+    while unseen:
+        root = min(unseen)
+        stack = [root]
+        component = set()
+        while stack:
+            current = stack.pop()
+            if current in component:
+                continue
+            component.add(current)
+            unseen.discard(current)
+            stack.extend(adjacency[current] - component)
+        components.append(sorted(component))
+    isolated = sorted(jid for jid in ids if not adjacency[jid])
+    duplicate_pairs = [
+        {"joint_pair": list(pair), "member_count": count}
+        for pair, count in sorted(pair_counts.items()) if count > 1
+    ]
+    return {
+        "joint_count": len(ids),
+        "member_count": len(members),
+        "connected_component_count": len(components),
+        "connected_components": components,
+        "isolated_joint_ids": isolated,
+        "duplicate_member_joint_pairs": duplicate_pairs,
+        "topologically_connected": len(components) <= 1 and not isolated,
+        "diagnostic": "GRAPH_CONNECTIVITY_ONLY",
+        "engineering_status": "REVIEW REQUIRED",
+    }
+
+
 def assemble_global_stiffness(model: dict, poisson_ratio: float = 0.3) -> dict:
     """Assemble K for canonical joint/member/profile model. All members are rigid-ended."""
     joints = model.get("joints", [])
@@ -167,7 +220,9 @@ def assemble_global_stiffness(model: dict, poisson_ratio: float = 0.3) -> dict:
         element_data.append({"member_id":mid,"length_m":L,"dofs":dofs,"rotation_local_from_global":rot,
                              "section_properties":props,"E_pa":E,"local_stiffness":kl,"global_stiffness":kg,
                              "connection_metadata":{"start":m.get("start_connection_type"),"end":m.get("end_connection_type")}})
+    connectivity = model_connectivity_diagnostic(joints, members)
     return {"K_global_N_per_m":K,"node_index":node_index,"joint_coordinates":{jid:xyz[jid].tolist() for jid in ids},"joints":joints,"element_data":element_data,
+            "connectivity_diagnostic": connectivity,
             "dof_count":ndof,"assembly":"DIRECT_STIFFNESS_3D_FRAME","member_end_assumption":"RIGID"}
 
 
