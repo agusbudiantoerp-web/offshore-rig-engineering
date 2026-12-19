@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from engineering_validation.geometry.fem_support_restraints import SUPPORT_PRESETS
 from engineering_validation.geometry.fem_frame import assemble_global_stiffness
 from engineering_validation.geometry.main_structure_model import canonical_model_signature, invalidate_stale_fem_results
 from engineering_validation.geometry.fem_load_cases import build_load_case, solve_load_case, combine_load_cases
@@ -33,7 +34,14 @@ restraint_signature=canonical_model_signature({
 })
 suffix=str(abs(hash(signature)))
 st.subheader("1 · Support restraints")
+st.caption("Assign a support preset per joint, then edit individual restrained DOFs if required. FREE is the default; support conditions are never inferred from geometry.")
 cols=["joint_id","UX","UY","UZ","RX","RY","RZ"]
+
+def _apply_support_preset(joint_id, widget_suffix):
+    preset = st.session_state.get(f"s5_support_preset_{widget_suffix}_{joint_id}", "FREE")
+    if preset in SUPPORT_PRESETS:
+        for dof, restrained in zip(cols[1:], SUPPORT_PRESETS[preset]):
+            st.session_state[f"s5_restraint_{widget_suffix}_{joint_id}_{dof}"] = bool(restrained)
 if st.session_state.get("s5_signature")!=restraint_signature:
     st.session_state["s5_restraints"]=pd.DataFrame([{"joint_id":j["joint_id"],**{k:False for k in cols[1:]}} for j in joints])
     st.session_state["s5_signature"]=restraint_signature
@@ -48,10 +56,20 @@ for idx,dof in enumerate(cols[1:],start=1):
 restraint_rows=[]
 for joint in joints:
     jid=str(joint["joint_id"])
-    row=st.columns([1.5,1,1,1,1,1,1])
+    row=st.columns([1.8,1.5,1,1,1,1,1,1])
     row[0].markdown(f"**{jid}**")
+    current = tuple(bool(stored.get(jid,{}).get(dof,False)) for dof in cols[1:])
+    matching = next((name for name, flags in SUPPORT_PRESETS.items() if tuple(flags) == current), "CUSTOM")
+    preset_key=f"s5_support_preset_{suffix}_{jid}"
+    if preset_key not in st.session_state:
+        st.session_state[preset_key] = matching
+    row[1].selectbox(
+        f"{jid} support preset", ["FREE","PINNED","FIXED","ROLLER_Z","CUSTOM"],
+        key=preset_key, label_visibility="collapsed",
+        on_change=_apply_support_preset, args=(jid,suffix),
+    )
     values={"joint_id":jid}
-    for idx,dof in enumerate(cols[1:],start=1):
+    for idx,dof in enumerate(cols[1:],start=2):
         key=f"s5_restraint_{suffix}_{jid}_{dof}"
         values[dof]=row[idx].checkbox(
             f"{jid} · {dof}", value=bool(stored.get(jid,{}).get(dof,False)),
@@ -61,6 +79,15 @@ for joint in joints:
 rdf=pd.DataFrame(restraint_rows,columns=cols)
 st.session_state["s5_restraints"]=rdf
 restraints={str(r["joint_id"]):[bool(r[k]) for k in cols[1:]] for r in rdf.to_dict("records")}
+support_state_signature=canonical_model_signature(restraints)
+if st.session_state.get("s5_support_state_signature") != support_state_signature:
+    if "s5_support_state_signature" in st.session_state:
+        for stale_key in ("s5_solved","s5_assembly","s5_signature_solved",
+                          "s5_restraint_signature_solved","s5_combo","s5_api_combo",
+                          "s5_api_member_check"):
+            st.session_state.pop(stale_key, None)
+        st.warning("Support restraints changed. Previous FEM solutions and dependent combinations/checks were invalidated; solve the load cases again.")
+    st.session_state["s5_support_state_signature"] = support_state_signature
 st.subheader("2 · Load case definition")
 kind=st.selectbox("Type",["DEAD","LIVE","WIND","SEISMIC","WAVE_MORISON"],key="s5_kind")
 cid=st.text_input("Load case ID",value=kind+"_01",key="s5_cid")
@@ -136,12 +163,15 @@ if st.button("Assemble FEM and solve all load cases",type="primary",disabled=not
             load=build_load_case(model,ass,lc)
             solved.append({"result":solve_load_case(ass,load,restraints),"load":load})
         st.session_state["s5_solved"]=solved; st.session_state["s5_assembly"]=ass; st.session_state["s5_signature_solved"]=signature
+        st.session_state["s5_restraint_signature_solved"]=support_state_signature
         st.success("Load cases solved.")
     except Exception as exc:
         st.session_state.pop("s5_solved",None); st.error("Analysis failed: "+str(exc))
 solved=st.session_state.get("s5_solved",[])
 ass=st.session_state.get("s5_assembly")
-if solved and ass is not None and st.session_state.get("s5_signature_solved")==signature:
+if (solved and ass is not None
+        and st.session_state.get("s5_signature_solved")==signature
+        and st.session_state.get("s5_restraint_signature_solved")==support_state_signature):
     results=[x["result"] for x in solved]; loads=[x["load"] for x in solved]
     diagrams={}; stresses={}
     for r,l in zip(results,loads):
