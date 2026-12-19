@@ -121,13 +121,15 @@ def corotational_frame_tangent_2d(
     initial_coordinates, displacements, elastic_modulus_pa,
     area_m2, second_moment_m4, relative_step=1.0e-7,
 ):
-    """Numerically differentiate the same internal-force vector.
+    """Return the analytical consistent tangent of the corotational element.
 
-    A central-difference Jacobian is used because it is directly tied to
-    the force formulation above. The returned matrix is symmetrized only
-    to remove round-off asymmetry; no independent geometric-stiffness
-    approximation is added. Directional finite-difference tests with
-    independent step sizes are required before solver use.
+    For U = 1/2 q.T kb q and B = dq/du:
+        K = B.T kb B + sum_a basic_force[a] * Hessian(q[a]).
+    The only nonzero second derivatives are those of chord length and
+    chord angle. A central-difference directional test remains an
+    independent verification; relative_step is retained for API
+    compatibility and validated, but is not used in this analytical
+    evaluation.
     """
     x0, u, E, A, I, _, _ = _validated_inputs(
         initial_coordinates, displacements, elastic_modulus_pa,
@@ -136,34 +138,41 @@ def corotational_frame_tangent_2d(
     step_scale = _finite_positive(relative_step, "relative_step")
     if step_scale > 1e-2:
         raise ValueError("relative_step must not exceed 1e-2.")
-    tangent = np.zeros((6, 6))
-    initial_length = float(np.linalg.norm(x0[1] - x0[0]))
-    for j in range(6):
-        # Translational perturbations scale with member length and the
-        # current displacement, never with absolute global coordinates.
-        # This keeps the numerical tangent invariant to rigid translation
-        # of the model origin. Rotational DOFs are dimensionless.
-        if j % 3 == 2:
-            characteristic = max(1.0, abs(float(u[j])))
-        else:
-            characteristic = max(
-                initial_length, abs(float(u[j])), 1.0e-12
-            )
-        h = step_scale * characteristic
-        plus, minus = u.copy(), u.copy()
-        plus[j] += h
-        minus[j] -= h
-        fp = _basic_state(x0, plus, E, A, I)["internal_force"]
-        fm = _basic_state(x0, minus, E, A, I)["internal_force"]
-        tangent[:, j] = (fp - fm) / (2.0*h)
+    state = _basic_state(x0, u, E, A, I)
+    chord = (x0[1] + u[3:5]) - (x0[0] + u[0:2])
+    dx, dy = float(chord[0]), float(chord[1])
+    length = state["current_length_m"]
+    identity = np.eye(2)
+    n = chord / length
+    h_length = (identity - np.outer(n, n)) / length
+    length_fourth = length ** 4
+    h_angle = np.array([
+        [2.0*dx*dy/length_fourth, (dy*dy-dx*dx)/length_fourth],
+        [(dy*dy-dx*dx)/length_fourth, -2.0*dx*dy/length_fourth],
+    ])
+    # Map derivatives with respect to chord d = x_j - x_i to nodal DOFs.
+    map_chord = np.zeros((2, 6))
+    map_chord[:, 0:2] = -identity
+    map_chord[:, 3:5] = identity
+    h_length_global = map_chord.T @ h_length @ map_chord
+    h_angle_global = map_chord.T @ h_angle @ map_chord
+
+    basic_force = state["basic_forces"]
+    tangent = (
+        state["deformation_jacobian"].T
+        @ state["basic_stiffness"]
+        @ state["deformation_jacobian"]
+        + basic_force[0] * h_length_global
+        - (basic_force[1] + basic_force[2]) * h_angle_global
+    )
     tangent = 0.5 * (tangent + tangent.T)
     if not np.all(np.isfinite(tangent)):
-        raise ValueError("Numerical tangent contains nonfinite entries.")
+        raise ValueError("Analytical tangent contains nonfinite entries.")
     return {
         "tangent_global_N_per_m": tangent,
-        "method": "CENTRAL_DIFFERENCE_OF_ELEMENT_INTERNAL_FORCE",
+        "method": "ANALYTICAL_CONSISTENT_TANGENT_FROM_BASIC_ENERGY",
         "relative_step": step_scale,
-        "symmetrized_roundoff": True,
+        "symmetrized_roundoff": False,
         "engineering_status": "REVIEW REQUIRED",
         "limitations": (
             "Element-level corotational planar frame only. Material response "
