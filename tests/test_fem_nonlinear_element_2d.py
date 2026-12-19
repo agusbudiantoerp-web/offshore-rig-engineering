@@ -266,7 +266,16 @@ class CorotationalFrameElement2DTests(unittest.TestCase):
                 axial_force = corotational_frame_internal_force_2d(
                     coordinates, displacement, self.E, self.area, self.inertia
                 )["axial_force_N"]
-                self.assertEqual(axial_force > 0.0, axial > 0.0)
+                expected_axial_force = (
+                    self.E * self.area / 3.0
+                    * (np.linalg.norm(
+                        coordinates[1] + displacement[3:5]
+                        - coordinates[0] - displacement[0:2]
+                    ) - 3.0)
+                )
+                self.assertAlmostEqual(
+                    axial_force, expected_axial_force, delta=2.0e-5
+                )
 
     def test_basic_deformation_jacobian_matches_independent_difference(self):
         displacement = np.array([0.004, -0.007, 0.031, 0.026, 0.041, -0.019])
