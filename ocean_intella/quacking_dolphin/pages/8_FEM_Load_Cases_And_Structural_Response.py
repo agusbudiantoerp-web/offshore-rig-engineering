@@ -184,9 +184,13 @@ if (solved and ass is not None
         and st.session_state.get("s5_restraint_signature_solved")==support_state_signature):
     results=[x["result"] for x in solved]; loads=[x["load"] for x in solved]
     connectivity=ass.get("connectivity_diagnostic", {})
+    geometry_quality=ass.get("geometry_quality_diagnostic", {})
     with st.expander("Model connectivity diagnostics", expanded=True):
         st.caption("Graph topology only: this check identifies disconnected components and isolated joints. It does not establish structural stability.")
         st.json(connectivity)
+    with st.expander("Geometry quality diagnostics", expanded=True):
+        st.caption("Screening for near-coincident joints and unusually short members relative to the model bounding-box diagonal. Thresholds are configurable in the diagnostic API; findings require engineering review.")
+        st.json(geometry_quality)
     diagrams={}; stresses={}
     for r,l in zip(results,loads):
         diagrams[str(r["case_id"])]=recover_member_force_diagrams(model,ass,r,l)
