@@ -3,6 +3,7 @@ import unittest
 from engineering_validation.geometry.fem_support_restraints import (
     SUPPORT_PRESETS,
     build_support_restraints,
+    assess_rigid_body_stability,
 )
 
 
