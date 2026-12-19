@@ -297,6 +297,8 @@ def solve_load_case(assembly: dict, load_case: dict, restraints: dict) -> dict:
                           "engineering_status":"REVIEW REQUIRED"})
     return {"case_id":load_case.get("case_id"),"joint_displacements":{jid:U[i*6:(i+1)*6].tolist() for jid,i in node_index.items()},
             "support_reactions":{jid:Rglob[i*6:(i+1)*6].tolist() for jid,i in node_index.items() if any(i*6+j in fixed for j in range(6))},
+            "stability_diagnostic":stability,
+            "global_equilibrium":({"force_residual_N":force_residual,"moment_residual_Nm":moment_residual,"method":"ASSEMBLED_GLOBAL_NODAL_ACTIONS_PLUS_SUPPORT_REACTIONS"} if coordinates is not None else {"status":"NOT_AVAILABLE"}),
             "member_responses":responses,"free_equilibrium_residual_ratio":residual,
             "solver":"LINEAR_STATIC_3D_FRAME_WITH_CONSISTENT_MEMBER_LOADS","engineering_status":"REVIEW REQUIRED"}
 
