@@ -34,7 +34,7 @@ restraint_signature=canonical_model_signature({
     "connectivity": [{"member_id":m.get("member_id"),"start_joint":m.get("start_joint"),
                       "end_joint":m.get("end_joint")} for m in members],
 })
-suffix=str(abs(hash(signature)))
+suffix=str(abs(hash(restraint_signature)))
 st.subheader("1 · Support restraints")
 st.caption("Assign a support preset per joint, then edit individual restrained DOFs if required. FREE is the default; support conditions are never inferred from geometry.")
 cols=["joint_id","UX","UY","UZ","RX","RY","RZ"]
