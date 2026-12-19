@@ -253,6 +253,15 @@ def solve_load_case(assembly: dict, load_case: dict, restraints: dict) -> dict:
         if any(not isinstance(v,(bool,np.bool_)) for v in flags):
             raise ValueError(f"{jid}: restraint flags must be Boolean.")
         fixed.update(node_index[jid]*6+i for i,v in enumerate(flags) if v)
+    from engineering_validation.geometry.fem_support_restraints import assess_rigid_body_stability
+    joint_rows = assembly.get("joints")
+    stability = None
+    if joint_rows is not None:
+        stability = assess_rigid_body_stability(joint_rows, restraints)
+        if not stability["kinematically_restrained"]:
+            raise ValueError("Model has unconstrained rigid-body modes: "
+                + str(stability["rigid_body_modes_remaining"])
+                + " mode(s) remain. Add explicit support restraints before solving.")
     free=np.array([i for i in range(n) if i not in fixed],dtype=int)
     U=np.zeros(n)
     if free.size:
@@ -260,6 +269,23 @@ def solve_load_case(assembly: dict, load_case: dict, restraints: dict) -> dict:
         except np.linalg.LinAlgError as exc: raise ValueError("Singular free stiffness matrix: model unstable or insufficiently restrained.") from exc
     Rglob=K@U-F
     residual=float(np.linalg.norm(Rglob[free])/max(1.0,float(np.linalg.norm(F)))) if free.size else 0.0
+    coordinates = assembly.get("joint_coordinates")
+    force_balance = np.zeros(3)
+    moment_balance = np.zeros(3)
+    if coordinates is not None:
+        for jid, index in node_index.items():
+            sl = slice(index*6, index*6+6)
+            applied = F[sl][:3]
+            applied_moment = F[sl][3:]
+            reaction = Rglob[sl].copy()
+            for dof in range(6):
+                if index*6+dof not in fixed:
+                    reaction[dof] = 0.0
+            xyz = np.asarray(coordinates[jid], dtype=float)
+            force_balance += applied + reaction[:3]
+            moment_balance += applied_moment + reaction[3:] + np.cross(xyz, applied + reaction[:3])
+    force_residual = float(np.linalg.norm(force_balance))
+    moment_residual = float(np.linalg.norm(moment_balance))
     responses=[]
     for mid,e in element_by_id.items():
         T=np.zeros((12,12)); rot=e["rotation_local_from_global"]
