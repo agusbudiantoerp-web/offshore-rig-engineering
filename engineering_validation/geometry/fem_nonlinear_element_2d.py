@@ -1,10 +1,10 @@
-"""Corotational planar frame element: internal force and numerical consistent tangent.
+"""Corotational planar frame element with analytical consistent tangent.
 
-This is the first isolated nonlinear-element increment. It uses a
-small-strain, large-displacement corotational 2D Euler-Bernoulli frame
-with linear elastic basic-section response. The element force is derived
-from one basic deformation/energy formulation; its tangent is the
-central-difference derivative of that same global internal-force vector.
+This isolated nonlinear-element kernel uses a small-strain,
+large-displacement corotational 2D Euler-Bernoulli frame with linear
+elastic basic-section response. Internal force is derived from the
+basic deformation energy. The consistent tangent includes both the
+material term B.T @ kb @ B and the geometric Hessian contributions.
 
 DOF order: [ux_i, uy_i, rz_i, ux_j, uy_j, rz_j].
 Units: m, N, Pa, m^2, m^4, rad. Tension is positive.
