@@ -119,6 +119,123 @@ def build_template(template: str, bay_x_m: float = 12.0, bay_y_m: float = 12.0,
     return joints, members
 
 
+
+def build_custom_pipe_rack(
+    x_bay_spacings_m: list[float],
+    y_bay_spacings_m: list[float],
+    tier_elevations_m: list[float],
+    profile: dict,
+    add_longitudinal_bracing: bool = True,
+    add_transverse_bracing: bool = True,
+) -> tuple[list[dict], list[dict]]:
+    """Build an editable multi-bay, multi-tier pipe-rack frame.
+
+    X is the rack longitudinal axis, Y is the transverse width and Z is
+    elevation. The first tier elevation must be zero (base); remaining
+    elevations define pipe-support tiers. Columns are generated at every
+    X/Y grid intersection, beams at each elevated tier, and optional
+    alternating vertical bracing on the longitudinal side frames and
+    transverse end frames. This is a conceptual structural centreline model.
+    """
+    if not isinstance(profile, dict) or profile.get("section_shape") not in ("PIPE", "BOX", "RHS", "SHS"):
+        raise ValueError("A valid PIPE or BOX/RHS/SHS profile is required.")
+    for name, values in (
+        ("x_bay_spacings_m", x_bay_spacings_m),
+        ("y_bay_spacings_m", y_bay_spacings_m),
+        ("tier_elevations_m", tier_elevations_m),
+    ):
+        if not isinstance(values, (list, tuple)) or not values:
+            raise ValueError(f"{name} must contain at least one value.")
+        try:
+            numeric = [float(v) for v in values]
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"{name} must contain finite numeric values.") from exc
+        if not all(math.isfinite(v) for v in numeric):
+            raise ValueError(f"{name} must contain finite numeric values.")
+        if name != "tier_elevations_m" and any(v <= 0 for v in numeric):
+            raise ValueError(f"{name} values must be greater than zero.")
+        if name == "tier_elevations_m":
+            if len(numeric) < 2 or numeric[0] != 0.0 or any(v < 0 for v in numeric):
+                raise ValueError("Tier elevations must start at 0 m and contain at least one upper tier.")
+            if numeric != sorted(numeric) or len(set(numeric)) != len(numeric):
+                raise ValueError("Tier elevations must be strictly increasing.")
+        if name == "x_bay_spacings_m":
+            xs_spacing = numeric
+        elif name == "y_bay_spacings_m":
+            ys_spacing = numeric
+        else:
+            levels = numeric
+
+    xs = [0.0]
+    ys = [0.0]
+    for spacing in xs_spacing:
+        xs.append(xs[-1] + spacing)
+    for spacing in ys_spacing:
+        ys.append(ys[-1] + spacing)
+
+    joints = []
+    members = []
+    def node(k, j, i):
+        return f"PR_N_{k}_{j}_{i}"
+
+    for k, z in enumerate(levels):
+        for j, y in enumerate(ys):
+            for i, x in enumerate(xs):
+                joints.append(_joint(node(k, j, i), x, y, z))
+
+    # Columns between consecutive tiers.
+    for k in range(len(levels) - 1):
+        for j in range(len(ys)):
+            for i in range(len(xs)):
+                members.append(_member(
+                    f"PR_COL_{k}_{j}_{i}", "COLUMN",
+                    node(k, j, i), node(k + 1, j, i), profile
+                ))
+
+    # Transverse beams span rack width; longitudinal beams run along rack length.
+    for k in range(1, len(levels)):
+        for i in range(len(xs)):
+            for j in range(len(ys) - 1):
+                members.append(_member(
+                    f"PR_TB_{k}_{i}_{j}", "BEAM",
+                    node(k, j, i), node(k, j + 1, i), profile
+                ))
+        for j in range(len(ys)):
+            for i in range(len(xs) - 1):
+                members.append(_member(
+                    f"PR_LB_{k}_{j}_{i}", "BEAM",
+                    node(k, j, i), node(k, j, i + 1), profile
+                ))
+
+    if add_longitudinal_bracing:
+        # Brace the two outer longitudinal side frames at every tier interval.
+        for k in range(len(levels) - 1):
+            for j in (0, len(ys) - 1):
+                for i in range(len(xs) - 1):
+                    if (i + k) % 2 == 0:
+                        start, end = node(k, j, i), node(k + 1, j, i + 1)
+                    else:
+                        start, end = node(k, j, i + 1), node(k + 1, j, i)
+                    members.append(_member(
+                        f"PR_LBR_{k}_{j}_{i}", "BRACE", start, end, profile
+                    ))
+
+    if add_transverse_bracing:
+        # Brace the two end frames across the rack width.
+        for k in range(len(levels) - 1):
+            for i in (0, len(xs) - 1):
+                for j in range(len(ys) - 1):
+                    if (j + k) % 2 == 0:
+                        start, end = node(k, j, i), node(k + 1, j + 1, i)
+                    else:
+                        start, end = node(k, j + 1, i), node(k + 1, j, i)
+                    members.append(_member(
+                        f"PR_TBR_{k}_{i}_{j}", "BRACE", start, end, profile
+                    ))
+
+    return joints, members
+
+
 def build_manual_grid(x_spacings_m: list[float], y_spacings_m: list[float],
                       elevations_m: list[float], profile: dict,
                       add_diagonal_braces: bool = True) -> tuple[list[dict], list[dict]]:
