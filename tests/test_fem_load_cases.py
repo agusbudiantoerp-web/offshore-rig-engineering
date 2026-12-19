@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 
 from engineering_validation.geometry.fem_frame import assemble_global_stiffness
+from engineering_validation.geometry.main_structure_model import build_custom_pipe_rack
 from engineering_validation.geometry.fem_load_cases import (
     wave_number, build_load_case, solve_load_case, member_stress_envelope, combine_load_cases,
 )
