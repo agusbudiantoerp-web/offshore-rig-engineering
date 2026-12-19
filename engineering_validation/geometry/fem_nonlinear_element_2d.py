@@ -137,9 +137,18 @@ def corotational_frame_tangent_2d(
     if step_scale > 1e-2:
         raise ValueError("relative_step must not exceed 1e-2.")
     tangent = np.zeros((6, 6))
+    initial_length = float(np.linalg.norm(x0[1] - x0[0]))
     for j in range(6):
-        characteristic = max(1.0, abs(float(u[j])),
-                            float(np.max(np.abs(x0))) if j % 3 != 2 else 1.0)
+        # Translational perturbations scale with member length and the
+        # current displacement, never with absolute global coordinates.
+        # This keeps the numerical tangent invariant to rigid translation
+        # of the model origin. Rotational DOFs are dimensionless.
+        if j % 3 == 2:
+            characteristic = max(1.0, abs(float(u[j])))
+        else:
+            characteristic = max(
+                initial_length, abs(float(u[j])), 1.0e-12
+            )
         h = step_scale * characteristic
         plus, minus = u.copy(), u.copy()
         plus[j] += h
