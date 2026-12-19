@@ -38,6 +38,29 @@ class FemSupportRestraintTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unsupported support type"):
             build_support_restraints([{"joint_id": "A"}], {"A": "SPRING"})
 
+    def test_all_free_supports_leave_six_rigid_body_modes(self):
+        joints = [{"joint_id": "A", "x_m": 0., "y_m": 0., "z_m": 0.},
+                  {"joint_id": "B", "x_m": 2., "y_m": 0., "z_m": 0.}]
+        result = assess_rigid_body_stability(joints, {})
+        self.assertEqual(result["rigid_body_constraint_rank"], 0)
+        self.assertEqual(result["rigid_body_modes_remaining"], 6)
+        self.assertFalse(result["kinematically_restrained"])
+
+    def test_fixed_support_suppresses_six_rigid_body_modes(self):
+        joints = [{"joint_id": "A", "x_m": 0., "y_m": 0., "z_m": 0.},
+                  {"joint_id": "B", "x_m": 2., "y_m": 0., "z_m": 0.}]
+        result = assess_rigid_body_stability(joints, {"A": "FIXED"})
+        self.assertEqual(result["rigid_body_constraint_rank"], 6)
+        self.assertTrue(result["kinematically_restrained"])
+
+    def test_single_pin_leaves_three_rigid_body_modes(self):
+        joints = [{"joint_id": "A", "x_m": 0., "y_m": 0., "z_m": 0.}]
+        restraints = {"A": (True, True, True, False, False, False)}
+        result = assess_rigid_body_stability(joints, restraints)
+        self.assertEqual(result["rigid_body_constraint_rank"], 3)
+        self.assertEqual(result["rigid_body_modes_remaining"], 3)
+        self.assertFalse(result["kinematically_restrained"])
+
     def test_duplicate_or_missing_joint_ids_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "unique"):
             build_support_restraints([{"joint_id": "A"}, {"joint_id": "A"}])
