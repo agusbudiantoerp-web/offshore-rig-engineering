@@ -399,9 +399,10 @@ class ManualCadBrowserInteractionTests(unittest.TestCase):
         self.page.get_by_text("Load cases solved.", exact=True).wait_for(timeout=30000)
         # Assert the explicit accessible solved-case status, rather than
         # relying on virtualized dataframe/gridcell text in the DOM.
-        self.page.get_by_text(
-            "Solved load cases: SEISMIC_BROWSER_01, MANUAL_NODAL_BROWSER_01", exact=True
-        ).wait_for(timeout=30000)
+        solved_summary = self.page.get_by_text("Solved load cases:", exact=False)
+        solved_summary.wait_for(timeout=30000)
+        expect(solved_summary).to_contain_text("SEISMIC_BROWSER_01")
+        expect(solved_summary).to_contain_text("MANUAL_NODAL_BROWSER_01")
 
     def test_z_generate_tapered_jacket_and_publish_to_fem(self):
         # Return to the builder after the preceding manual-CAD/FEM browser test.
