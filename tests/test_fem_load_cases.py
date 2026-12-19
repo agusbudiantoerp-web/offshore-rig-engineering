@@ -1507,7 +1507,7 @@ class FEMLoadCaseTests(unittest.TestCase):
             places=6,
         )
         self.assertAlmostEqual(
-            abs(horizontal["support_reactions"]["A"][1]), q * length**2 / 2.0,
+            abs(horizontal["support_reactions"]["A"][4]), q * length**2 / 2.0,
             places=6,
         )
         self.assertLess(vertical["global_equilibrium"]["force_residual_N"], 1e-5)
