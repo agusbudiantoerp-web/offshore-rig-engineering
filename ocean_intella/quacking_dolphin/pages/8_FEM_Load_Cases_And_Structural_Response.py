@@ -194,7 +194,8 @@ if (solved and ass is not None
             "max_von_mises_estimate_MPa":max((max(d["max_von_mises_Pa"])/1e6 for d in ds),default=0.),
             "free_equilibrium_residual":r["free_equilibrium_residual_ratio"],
             "global_force_residual_N":r.get("global_equilibrium",{}).get("force_residual_N"),
-            "global_moment_residual_Nm":r.get("global_equilibrium",{}).get("moment_residual_Nm")})
+            "global_moment_residual_Nm":r.get("global_equilibrium",{}).get("moment_residual_Nm"),
+            "rigid_body_modes_remaining":(r.get("stability_diagnostic") or {}).get("rigid_body_modes_remaining")})
     st.subheader("3 · Structural response summary")
     st.caption("Solved load cases: " + ", ".join(str(result["case_id"]) for result in results))
     st.dataframe(pd.DataFrame(summary),use_container_width=True)
