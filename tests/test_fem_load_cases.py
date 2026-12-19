@@ -1629,3 +1629,83 @@ class FEMLoadCaseTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+    def test_portal_frame_response_is_invariant_to_member_segmentation(self):
+        # Each physical portal member is subdivided independently while
+        # preserving the same geometry, section, material and rigid joints.
+        # With nodal loading only, the cubic frame interpolation should
+        # reproduce the same linear-elastic member response across meshes.
+        base_nodes = {
+            "A": np.array([0.0, 0.0, 0.0]),
+            "B": np.array([0.0, 0.0, 3.0]),
+            "C": np.array([4.0, 0.0, 3.0]),
+            "D": np.array([4.0, 0.0, 0.0]),
+        }
+        physical_members = (("A", "B"), ("B", "C"), ("D", "C"))
+        profile = {
+            "profile_id": "PORTAL_SEG_PIPE", "section_shape": "PIPE",
+            "outer_diameter_m": 0.30, "wall_thickness_m": 0.015,
+            "elastic_modulus_mpa": 200000.0, "density_kg_m3": 7850.0,
+        }
+        applied = {
+            "B": [12000.0, 0.0, -18000.0, 0.0, 0.0, 2500.0],
+            "C": [12000.0, 0.0, -18000.0, 0.0, 0.0, -2500.0],
+        }
+        reference = None
+        for segment_count in (1, 2, 4, 8):
+            joints = [
+                {"joint_id": jid, "x_m": float(xyz[0]),
+                 "y_m": float(xyz[1]), "z_m": float(xyz[2])}
+                for jid, xyz in base_nodes.items()
+            ]
+            members = []
+            for physical_index, (start, end) in enumerate(physical_members):
+                p0, p1 = base_nodes[start], base_nodes[end]
+                previous = start
+                for segment in range(1, segment_count + 1):
+                    if segment == segment_count:
+                        current = end
+                    else:
+                        current = f"P{physical_index}_S{segment}"
+                        xyz = p0 + (p1-p0) * (segment / segment_count)
+                        joints.append({
+                            "joint_id": current, "x_m": float(xyz[0]),
+                            "y_m": float(xyz[1]), "z_m": float(xyz[2]),
+                        })
+                    members.append({
+                        "member_id": f"M{physical_index}_S{segment}",
+                        "start_joint": previous, "end_joint": current,
+                        "profile_id": "PORTAL_SEG_PIPE",
+                        "local_y_reference": "GLOBAL_X" if physical_index != 1 else "GLOBAL_Z",
+                    })
+                    previous = current
+
+            model = {"joints": joints, "members": members, "profile_catalog": [profile]}
+            assembly = assemble_global_stiffness(model)
+            case = build_load_case(model, assembly, {
+                "case_id": f"PORTAL_SEG_{segment_count}",
+                "type": "LIVE",
+                "manual_nodal_loads": applied,
+            })
+            restraints = {"A": [True]*6, "D": [True]*6}
+            result = solve_load_case(assembly, case, restraints)
+            roof = np.concatenate((
+                np.asarray(result["joint_displacements"]["B"], dtype=float),
+                np.asarray(result["joint_displacements"]["C"], dtype=float),
+            ))
+            reactions = np.concatenate((
+                np.asarray(result["support_reactions"]["A"], dtype=float),
+                np.asarray(result["support_reactions"]["D"], dtype=float),
+            ))
+            self.assertTrue(np.all(np.isfinite(roof)))
+            self.assertTrue(np.all(np.isfinite(reactions)))
+            self.assertLess(result["free_equilibrium_residual_ratio"], 1e-10)
+            self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
+            self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
+            if reference is None:
+                reference = (roof, reactions)
+            else:
+                np.testing.assert_allclose(roof, reference[0], rtol=2e-8, atol=1e-10)
+                np.testing.assert_allclose(reactions, reference[1], rtol=2e-8, atol=1e-5)
+\n
