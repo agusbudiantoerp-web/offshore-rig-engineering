@@ -5,7 +5,7 @@ import numpy as np
 from engineering_validation.geometry.fem_frame import (
     section_properties, local_axes, element_local_stiffness,
     element_transformation, assemble_global_stiffness, solve_displacements,
-    stiffness_condition_diagnostic,
+    stiffness_condition_diagnostic, model_connectivity_diagnostic,
 )
 
 class FrameFEMFoundationTests(unittest.TestCase):
@@ -280,6 +280,42 @@ class FrameFEMFoundationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Singular"):
             solve_displacements(assembly, {}, {"A": pin_torsion, "B": pin_torsion})
 
+
+    def test_model_connectivity_reports_components_isolated_and_duplicate_pairs(self):
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "B", "x_m": 1.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "C", "x_m": 2.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "D", "x_m": 5.0, "y_m": 0.0, "z_m": 0.0},
+        ]
+        members = [
+            {"member_id": "M1", "start_joint": "A", "end_joint": "B"},
+            {"member_id": "M2", "start_joint": "B", "end_joint": "C"},
+            {"member_id": "M3", "start_joint": "A", "end_joint": "B"},
+        ]
+        diagnostic = model_connectivity_diagnostic(joints, members)
+        self.assertEqual(diagnostic["connected_component_count"], 2)
+        self.assertEqual(diagnostic["isolated_joint_ids"], ["D"])
+        self.assertEqual(diagnostic["duplicate_member_joint_pairs"], [
+            {"joint_pair": ["A", "B"], "member_count": 2},
+        ])
+        self.assertFalse(diagnostic["topologically_connected"])
+        self.assertEqual(diagnostic["diagnostic"], "GRAPH_CONNECTIVITY_ONLY")
+
+    def test_model_connectivity_reports_single_connected_component(self):
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "B", "x_m": 1.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "C", "x_m": 1.0, "y_m": 1.0, "z_m": 0.0},
+        ]
+        members = [
+            {"member_id": "M1", "start_joint": "A", "end_joint": "B"},
+            {"member_id": "M2", "start_joint": "B", "end_joint": "C"},
+        ]
+        diagnostic = model_connectivity_diagnostic(joints, members)
+        self.assertTrue(diagnostic["topologically_connected"])
+        self.assertEqual(diagnostic["connected_component_count"], 1)
+        self.assertEqual(diagnostic["isolated_joint_ids"], [])
 
     def test_condition_diagnostic_reports_finite_scaled_condition_number(self):
         diagnostic = stiffness_condition_diagnostic(np.array([[4.0, 1.0], [1.0, 3.0]]))
