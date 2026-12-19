@@ -6,6 +6,7 @@ from engineering_validation.geometry.fem_frame import (
     section_properties, local_axes, element_local_stiffness,
     element_transformation, assemble_global_stiffness, solve_displacements,
     stiffness_condition_diagnostic, model_connectivity_diagnostic,
+    model_geometry_quality_diagnostic,
 )
 
 class FrameFEMFoundationTests(unittest.TestCase):
@@ -147,6 +148,41 @@ class FrameFEMFoundationTests(unittest.TestCase):
             "profile_catalog": [profile],
         })["K_global_N_per_m"]
         self.assertGreater(np.linalg.norm(rolled - base), 1e-3)
+
+
+    def test_geometry_diagnostic_reports_near_coincident_and_relative_short_members(self):
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "B", "x_m": 0.0000005, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "C", "x_m": 10.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "D", "x_m": 10.0, "y_m": 0.0, "z_m": 1.0},
+        ]
+        members = [
+            {"member_id": "SHORT", "start_joint": "B", "end_joint": "C"},
+            {"member_id": "LONG", "start_joint": "C", "end_joint": "D"},
+        ]
+        result = model_geometry_quality_diagnostic(
+            joints, members, coincident_tolerance_m=1e-6,
+            short_member_ratio=0.02,
+        )
+        self.assertEqual(result["near_coincident_joint_pairs"][0]["joint_pair"], ["A", "B"])
+        self.assertEqual([x["member_id"] for x in result["short_member_candidates"]], ["LONG"])
+        self.assertAlmostEqual(result["model_bounding_box_diagonal_m"], np.sqrt(101.0))
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
+    def test_geometry_diagnostic_rejects_nonfinite_coordinates_and_zero_length_members(self):
+        with self.assertRaisesRegex(ValueError, "finite"):
+            model_geometry_quality_diagnostic([
+                {"joint_id": "A", "x_m": float("nan"), "y_m": 0, "z_m": 0}
+            ], [])
+        joints = [
+            {"joint_id": "A", "x_m": 0, "y_m": 0, "z_m": 0},
+            {"joint_id": "B", "x_m": 0, "y_m": 0, "z_m": 0},
+        ]
+        with self.assertRaisesRegex(ValueError, "zero-length"):
+            model_geometry_quality_diagnostic(
+                joints, [{"member_id": "M", "start_joint": "A", "end_joint": "B"}]
+            )
 
     def test_parallel_reference_axis_is_rejected(self):
         with self.assertRaises(ValueError):
