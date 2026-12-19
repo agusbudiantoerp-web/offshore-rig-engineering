@@ -182,7 +182,44 @@ if summary:
         use_container_width=True,
     )
 
-st.subheader("3 · Integrated engineering workflow")
+st.subheader("3 · Explicit column-base support register")
+if (
+    st.session_state.get("main_structure_model_source") == "CUSTOM PIPE RACK"
+    and isinstance(st.session_state.get("main_structure_joints"), pd.DataFrame)
+):
+    rack_joints = st.session_state["main_structure_joints"]
+    base_rows = rack_joints[
+        pd.to_numeric(rack_joints["z_m"], errors="coerce").abs() <= 1e-9
+    ].sort_values(["y_m", "x_m"])
+    prior_supports = st.session_state.get("main_structure_support_types", {})
+    support_options = ["FREE", "PINNED", "FIXED", "ROLLER_Z"]
+    st.caption(
+        "Assign each column-base joint explicitly. FREE is retained until you choose a restraint; "
+        "the assignment is passed to the shared FEM page using the same canonical joint IDs."
+    )
+    support_cols = st.columns(2)
+    assigned_supports = {}
+    for index, joint in enumerate(base_rows.to_dict("records")):
+        jid = str(joint["joint_id"])
+        default = prior_supports.get(jid, "FREE")
+        if default not in support_options:
+            default = "FREE"
+        with support_cols[index % 2]:
+            selected_support = st.selectbox(
+                f"{jid} · base support",
+                support_options,
+                index=support_options.index(default),
+                key=f"pipe_rack_support_{jid}",
+            )
+        if selected_support != "FREE":
+            assigned_supports[jid] = selected_support
+    st.session_state["main_structure_support_types"] = assigned_supports
+    st.caption(
+        f"{len(assigned_supports)} of {len(base_rows)} base joints have explicit support assignments. "
+        "Verify the physical foundation / anchor model before analysis."
+    )
+
+st.subheader("4 · Integrated engineering workflow")
 st.page_link("pages/3_Project_Setup.py", label="Project Setup & Design Basis", icon="📁", use_container_width=True)
 st.page_link("pages/0_Main_Structure_Model_Builder.py", label="3D Geometry, node/member editing and section assignment", icon="📐", use_container_width=True)
 st.page_link("pages/8_FEM_Load_Cases_And_Structural_Response.py", label="Load Cases & Structural Response", icon="🧮", use_container_width=True)
@@ -190,7 +227,7 @@ st.page_link("pages/6_Connection_Detail_And_Joint_Design.py", label="Connection 
 st.page_link("pages/9_FEM_Validation_And_Design_Checks.py", label="FEM Validation & Design Checks", icon="🧪", use_container_width=True)
 st.page_link("pages/9_Fabrication_Assembly_BOQ.py", label="Sub-Assembly Drawing & Fabrication BOQ", icon="🧩", use_container_width=True)
 
-st.subheader("4 · Load register to be completed")
+st.subheader("5 · Load register to be completed")
 st.markdown(
     "- Structural self-weight and permanent attachments.\n"
     "- Pipe operating, empty, hydrotest and maintenance loads.\n"
