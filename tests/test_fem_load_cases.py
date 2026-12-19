@@ -1709,9 +1709,6 @@ class FEMLoadCaseTests(unittest.TestCase):
 if __name__=="__main__":
     unittest.main()
 
-if __name__=="__main__":
-    unittest.main()
-
 
     def test_portal_frame_response_is_invariant_to_member_segmentation(self):
         # Each physical portal member is subdivided independently while
