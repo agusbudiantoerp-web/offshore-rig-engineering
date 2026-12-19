@@ -50,7 +50,7 @@ class FemSupportRestraintTests(unittest.TestCase):
     def test_fixed_support_suppresses_six_rigid_body_modes(self):
         joints = [{"joint_id": "A", "x_m": 0., "y_m": 0., "z_m": 0.},
                   {"joint_id": "B", "x_m": 2., "y_m": 0., "z_m": 0.}]
-        result = assess_rigid_body_stability(joints, {"A": "FIXED"})
+        result = assess_rigid_body_stability(joints, {"A": SUPPORT_PRESETS["FIXED"]})
         self.assertEqual(result["rigid_body_constraint_rank"], 6)
         self.assertTrue(result["kinematically_restrained"])
 
