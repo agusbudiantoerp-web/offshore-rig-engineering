@@ -246,6 +246,44 @@ def model_geometry_quality_diagnostic(
     }
 
 
+
+def member_stiffness_scale_diagnostic(element_data: list[dict]) -> dict:
+    """Compare elastic member stiffness scales; not a stability or design check."""
+    rows = []
+    for element in element_data:
+        mid = str(element.get("member_id", ""))
+        length = _positive(element.get("length_m"), f"{mid} length")
+        E = _positive(element.get("E_pa"), f"{mid} elastic modulus")
+        props = element.get("section_properties") or {}
+        A = _positive(props.get("area_m2"), f"{mid} area")
+        Iy = _positive(props.get("Iy_m4"), f"{mid} Iy")
+        Iz = _positive(props.get("Iz_m4"), f"{mid} Iz")
+        rows.append({
+            "member_id": mid,
+            "axial_EA_over_L_N_per_m": E*A/length,
+            "bending_12EIy_over_L3_N_per_m": 12*E*Iy/length**3,
+            "bending_12EIz_over_L3_N_per_m": 12*E*Iz/length**3,
+        })
+    def spread(key):
+        if not rows:
+            return {"minimum": None, "maximum": None, "max_to_min_ratio": None,
+                    "minimum_member_id": None, "maximum_member_id": None}
+        low = min(rows, key=lambda row: row[key])
+        high = max(rows, key=lambda row: row[key])
+        return {"minimum": low[key], "maximum": high[key],
+                "max_to_min_ratio": high[key]/low[key] if low[key] > 0 else float("inf"),
+                "minimum_member_id": low["member_id"],
+                "maximum_member_id": high["member_id"]}
+    return {
+        "member_scales": rows,
+        "axial_EA_over_L": spread("axial_EA_over_L_N_per_m"),
+        "bending_12EIy_over_L3": spread("bending_12EIy_over_L3_N_per_m"),
+        "bending_12EIz_over_L3": spread("bending_12EIz_over_L3_N_per_m"),
+        "diagnostic": "ELASTIC_MEMBER_STIFFNESS_SCALE_COMPARISON",
+        "engineering_status": "REVIEW REQUIRED",
+    }
+
+
 def assemble_global_stiffness(model: dict, poisson_ratio: float = 0.3) -> dict:
     """Assemble K for canonical joint/member/profile model. All members are rigid-ended."""
     joints = model.get("joints", [])
@@ -290,9 +328,11 @@ def assemble_global_stiffness(model: dict, poisson_ratio: float = 0.3) -> dict:
                              "connection_metadata":{"start":m.get("start_connection_type"),"end":m.get("end_connection_type")}})
     connectivity = model_connectivity_diagnostic(joints, members)
     geometry_quality = model_geometry_quality_diagnostic(joints, members)
+    stiffness_scales = member_stiffness_scale_diagnostic(element_data)
     return {"K_global_N_per_m":K,"node_index":node_index,"joint_coordinates":{jid:xyz[jid].tolist() for jid in ids},"joints":joints,"element_data":element_data,
             "connectivity_diagnostic": connectivity,
             "geometry_quality_diagnostic": geometry_quality,
+            "member_stiffness_scale_diagnostic": stiffness_scales,
             "dof_count":ndof,"assembly":"DIRECT_STIFFNESS_3D_FRAME","member_end_assumption":"RIGID"}
 
 
