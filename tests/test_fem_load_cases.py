@@ -1516,5 +1516,63 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertEqual(horizontal["engineering_status"], "REVIEW REQUIRED")
 
 
+    def test_portal_frame_assembly_preserves_six_rigid_body_modes(self):
+        # An unconstrained connected 3D frame must have zero strain energy
+        # under six independent rigid-body motions. This exercises the
+        # assembled portal geometry and every member coordinate transform.
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "B", "x_m": 0.0, "y_m": 0.0, "z_m": 3.0},
+            {"joint_id": "C", "x_m": 4.0, "y_m": 0.0, "z_m": 3.0},
+            {"joint_id": "D", "x_m": 4.0, "y_m": 0.0, "z_m": 0.0},
+        ]
+        profile = {
+            "profile_id": "PORTAL_RIGID_BODY", "section_shape": "PIPE",
+            "outer_diameter_m": 0.30, "wall_thickness_m": 0.015,
+            "elastic_modulus_mpa": 200000.0, "density_kg_m3": 7850.0,
+        }
+        members = [
+            {"member_id": "COL_L", "start_joint": "A", "end_joint": "B",
+             "profile_id": "PORTAL_RIGID_BODY", "local_y_reference": "GLOBAL_X"},
+            {"member_id": "BEAM", "start_joint": "B", "end_joint": "C",
+             "profile_id": "PORTAL_RIGID_BODY", "local_y_reference": "GLOBAL_Z"},
+            {"member_id": "COL_R", "start_joint": "D", "end_joint": "C",
+             "profile_id": "PORTAL_RIGID_BODY", "local_y_reference": "GLOBAL_X"},
+        ]
+        assembly = assemble_global_stiffness({
+            "joints": joints, "members": members, "profile_catalog": [profile],
+        })
+        stiffness = np.asarray(assembly["K_global_N_per_m"], dtype=float)
+        self.assertEqual(stiffness.shape, (24, 24))
+        np.testing.assert_allclose(stiffness, stiffness.T, rtol=1e-12, atol=1e-5)
+
+        coordinates = np.asarray([
+            [joint["x_m"], joint["y_m"], joint["z_m"]] for joint in joints
+        ], dtype=float)
+        characteristic_length = 4.0
+        modes = []
+        for axis in np.eye(3):
+            translation = np.zeros(24)
+            for i in range(len(joints)):
+                translation[6*i:6*i+3] = axis
+            modes.append(translation)
+
+            rotation = np.zeros(24)
+            omega = axis
+            for i, position in enumerate(coordinates):
+                rotation[6*i:6*i+3] = np.cross(omega, position) / characteristic_length
+                rotation[6*i+3:6*i+6] = omega / characteristic_length
+            modes.append(rotation)
+
+        scale = max(1.0, float(np.linalg.norm(stiffness, ord=np.inf)))
+        for index, mode in enumerate(modes):
+            with self.subTest(rigid_body_mode=index):
+                residual = stiffness @ mode
+                self.assertLess(
+                    float(np.linalg.norm(residual, ord=np.inf)) / scale,
+                    1e-12,
+                )
+
+
 if __name__=="__main__":
     unittest.main()
