@@ -167,7 +167,7 @@ def assemble_global_stiffness(model: dict, poisson_ratio: float = 0.3) -> dict:
         element_data.append({"member_id":mid,"length_m":L,"dofs":dofs,"rotation_local_from_global":rot,
                              "section_properties":props,"E_pa":E,"local_stiffness":kl,"global_stiffness":kg,
                              "connection_metadata":{"start":m.get("start_connection_type"),"end":m.get("end_connection_type")}})
-    return {"K_global_N_per_m":K,"node_index":node_index,"element_data":element_data,
+    return {"K_global_N_per_m":K,"node_index":node_index,"joint_coordinates":{jid:xyz[jid].tolist() for jid in ids},"joints":joints,"element_data":element_data,
             "dof_count":ndof,"assembly":"DIRECT_STIFFNESS_3D_FRAME","member_end_assumption":"RIGID"}
 
 
