@@ -195,10 +195,30 @@ if (solved and ass is not None
             "free_equilibrium_residual":r["free_equilibrium_residual_ratio"],
             "global_force_residual_N":r.get("global_equilibrium",{}).get("force_residual_N"),
             "global_moment_residual_Nm":r.get("global_equilibrium",{}).get("moment_residual_Nm"),
-            "rigid_body_modes_remaining":(r.get("stability_diagnostic") or {}).get("rigid_body_modes_remaining")})
+            "rigid_body_modes_remaining":(r.get("stability_diagnostic") or {}).get("rigid_body_modes_remaining"),
+            "stiffness_condition_number_scaled":(r.get("numerical_conditioning") or {}).get("scaled_condition_number"),
+            "stiffness_numerical_rank":(r.get("numerical_conditioning") or {}).get("numerical_rank"),
+            "stiffness_matrix_size":(r.get("numerical_conditioning") or {}).get("matrix_size"),
+            "stiffness_near_singular":(r.get("numerical_conditioning") or {}).get("near_singular")})
     st.subheader("3 · Structural response summary")
     st.caption("Solved load cases: " + ", ".join(str(result["case_id"]) for result in results))
     st.dataframe(pd.DataFrame(summary),use_container_width=True)
+    with st.expander("Numerical conditioning diagnostics", expanded=True):
+        st.caption("Diagonal-equilibrated free-stiffness spectrum. This is a numerical diagnostic, not a structural capacity or code-compliance check.")
+        conditioning_rows=[]
+        for result in results:
+            diag=result.get("numerical_conditioning") or {}
+            conditioning_rows.append({
+                "case_id":result["case_id"],
+                "matrix_size":diag.get("matrix_size"),
+                "numerical_rank":diag.get("numerical_rank"),
+                "scaled_min_eigenvalue":diag.get("scaled_min_eigenvalue"),
+                "scaled_max_eigenvalue":diag.get("scaled_max_eigenvalue"),
+                "scaled_condition_number":diag.get("scaled_condition_number"),
+                "near_singular":diag.get("near_singular"),
+                "status":diag.get("engineering_status","REVIEW REQUIRED"),
+            })
+        st.dataframe(pd.DataFrame(conditioning_rows),use_container_width=True)
     labels=[str(r["case_id"]) for r in results]
     selected=st.selectbox("Detailed response",labels)
     chosen=next(r for r in results if str(r["case_id"])==selected)
