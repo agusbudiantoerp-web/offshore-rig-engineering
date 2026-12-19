@@ -171,6 +171,63 @@ def assemble_global_stiffness(model: dict, poisson_ratio: float = 0.3) -> dict:
             "dof_count":ndof,"assembly":"DIRECT_STIFFNESS_3D_FRAME","member_end_assumption":"RIGID"}
 
 
+
+def stiffness_condition_diagnostic(matrix: np.ndarray) -> dict:
+    """Diagnose a free stiffness matrix using diagonal-equilibrated eigenvalues.
+
+    Translation and rotation DOFs have different units; diagonal scaling makes
+    the reported spectrum less sensitive to that unit disparity. This is a
+    diagnostic only and never modifies the matrix used by the solver.
+    """
+    K = np.asarray(matrix, dtype=float)
+    if K.ndim != 2 or K.shape[0] != K.shape[1]:
+        raise ValueError("Free stiffness matrix must be square.")
+    if not np.all(np.isfinite(K)):
+        raise ValueError("Free stiffness matrix contains nonfinite values.")
+    if K.size == 0:
+        return {
+            "matrix_size": 0, "symmetry_error_ratio": 0.0,
+            "scaled_min_eigenvalue": None, "scaled_max_eigenvalue": None,
+            "scaled_condition_number": 1.0, "numerical_rank": 0,
+            "near_singular": False, "engineering_status": "REVIEW REQUIRED",
+        }
+    norm = max(float(np.linalg.norm(K, ord="fro")), np.finfo(float).tiny)
+    symmetry_error = float(np.linalg.norm(K-K.T, ord="fro") / norm)
+    if symmetry_error > 1e-10:
+        raise ValueError(
+            f"Free stiffness matrix is not symmetric within tolerance "
+            f"(relative error {symmetry_error:.3e})."
+        )
+    diagonal = np.diag(K)
+    if np.any(~np.isfinite(diagonal)) or np.any(diagonal <= 0.0):
+        raise ValueError("Free stiffness matrix has nonpositive diagonal entries.")
+    inv_sqrt = 1.0 / np.sqrt(diagonal)
+    scaled = (inv_sqrt[:, None] * K) * inv_sqrt[None, :]
+    scaled = 0.5 * (scaled + scaled.T)
+    eigenvalues = np.linalg.eigvalsh(scaled)
+    largest = float(eigenvalues[-1])
+    smallest = float(eigenvalues[0])
+    tolerance = float(np.finfo(float).eps * max(1, K.shape[0]) * max(abs(largest), 1.0))
+    numerical_rank = int(np.count_nonzero(eigenvalues > tolerance))
+    near_singular = bool(smallest <= tolerance)
+    condition = (
+        float(largest / smallest)
+        if smallest > tolerance and largest > 0.0
+        else float("inf")
+    )
+    return {
+        "matrix_size": int(K.shape[0]),
+        "symmetry_error_ratio": symmetry_error,
+        "scaled_min_eigenvalue": smallest,
+        "scaled_max_eigenvalue": largest,
+        "scaled_condition_number": condition,
+        "numerical_rank": numerical_rank,
+        "near_singular": near_singular,
+        "rank_tolerance": tolerance,
+        "diagnostic": "DIAGONALLY_EQUILIBRATED_SYMMETRIC_EIGENVALUE_CHECK",
+        "engineering_status": "REVIEW REQUIRED",
+    }
+
 def solve_displacements(assembly: dict, nodal_loads: dict, restraints: dict,
                         residual_tolerance: float = 1e-8) -> dict:
     """Solve static linear equilibrium with prescribed zero-displacement restraints."""
