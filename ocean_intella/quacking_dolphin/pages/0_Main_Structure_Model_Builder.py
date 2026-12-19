@@ -455,6 +455,15 @@ if joints_df is not None and members_df is not None:
     st.caption("Joint IDs and member connectivity remain the canonical geometry identity for future FEM handoff.")
     joints_df = st.data_editor(joints_df, num_rows="dynamic", use_container_width=True, key=f"main_structure_joint_editor_{st.session_state['main_structure_editor_revision']}")
     st.session_state["main_structure_joints"] = joints_df
+    # Preserve explicit supports for surviving canonical joint IDs only.
+    # Coordinate edits retain the assignment; deleted/renamed nodes lose it.
+    support_register = st.session_state.get("main_structure_support_types", {})
+    if isinstance(support_register, dict):
+        live_joint_ids = set(joints_df["joint_id"].dropna().astype(str)) if "joint_id" in joints_df else set()
+        st.session_state["main_structure_support_types"] = {
+            str(jid): support for jid, support in support_register.items()
+            if str(jid) in live_joint_ids
+        }
     st.markdown("#### Node editing and deletion safeguards")
     current_node_ids = joints_df["joint_id"].dropna().astype(str).tolist() if "joint_id" in joints_df else []
     if current_node_ids:
