@@ -166,7 +166,6 @@ def corotational_frame_tangent_2d(
         + basic_force[0] * h_length_global
         - (basic_force[1] + basic_force[2]) * h_angle_global
     )
-    tangent = 0.5 * (tangent + tangent.T)
     if not np.all(np.isfinite(tangent)):
         raise ValueError("Analytical tangent contains nonfinite entries.")
     return {
