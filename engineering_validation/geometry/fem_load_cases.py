@@ -264,6 +264,14 @@ def solve_load_case(assembly: dict, load_case: dict, restraints: dict) -> dict:
                 + " mode(s) remain. Add explicit support restraints before solving.")
     free=np.array([i for i in range(n) if i not in fixed],dtype=int)
     U=np.zeros(n)
+    from engineering_validation.geometry.fem_frame import stiffness_condition_diagnostic
+    conditioning = stiffness_condition_diagnostic(K[np.ix_(free,free)])
+    if conditioning["near_singular"]:
+        raise ValueError(
+            "Free stiffness matrix is numerically singular or contains an internal mechanism "
+            f"(rank {conditioning['numerical_rank']} of {conditioning['matrix_size']}; "
+            f"scaled minimum eigenvalue {conditioning['scaled_min_eigenvalue']:.3e})."
+        )
     if free.size:
         try: U[free]=np.linalg.solve(K[np.ix_(free,free)],F[free])
         except np.linalg.LinAlgError as exc: raise ValueError("Singular free stiffness matrix: model unstable or insufficiently restrained.") from exc
@@ -298,6 +306,7 @@ def solve_load_case(assembly: dict, load_case: dict, restraints: dict) -> dict:
     return {"case_id":load_case.get("case_id"),"joint_displacements":{jid:U[i*6:(i+1)*6].tolist() for jid,i in node_index.items()},
             "support_reactions":{jid:Rglob[i*6:(i+1)*6].tolist() for jid,i in node_index.items() if any(i*6+j in fixed for j in range(6))},
             "stability_diagnostic":stability,
+            "numerical_conditioning":conditioning,
             "global_equilibrium":({"force_residual_N":force_residual,"moment_residual_Nm":moment_residual,"method":"ASSEMBLED_GLOBAL_NODAL_ACTIONS_PLUS_SUPPORT_REACTIONS"} if coordinates is not None else {"status":"NOT_AVAILABLE"}),
             "member_responses":responses,"free_equilibrium_residual_ratio":residual,
             "solver":"LINEAR_STATIC_3D_FRAME_WITH_CONSISTENT_MEMBER_LOADS","engineering_status":"REVIEW REQUIRED"}
