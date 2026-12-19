@@ -5,6 +5,7 @@ import numpy as np
 from engineering_validation.geometry.fem_frame import (
     section_properties, local_axes, element_local_stiffness,
     element_transformation, assemble_global_stiffness, solve_displacements,
+    stiffness_condition_diagnostic,
 )
 
 class FrameFEMFoundationTests(unittest.TestCase):
@@ -278,6 +279,29 @@ class FrameFEMFoundationTests(unittest.TestCase):
         pin_torsion = [True, True, True, False, True, True]
         with self.assertRaisesRegex(ValueError, "Singular"):
             solve_displacements(assembly, {}, {"A": pin_torsion, "B": pin_torsion})
+
+
+    def test_condition_diagnostic_reports_finite_scaled_condition_number(self):
+        diagnostic = stiffness_condition_diagnostic(np.array([[4.0, 1.0], [1.0, 3.0]]))
+        self.assertFalse(diagnostic["near_singular"])
+        self.assertEqual(diagnostic["numerical_rank"], 2)
+        self.assertTrue(np.isfinite(diagnostic["scaled_condition_number"]))
+        self.assertEqual(
+            diagnostic["diagnostic"],
+            "DIAGONALLY_EQUILIBRATED_SYMMETRIC_EIGENVALUE_CHECK",
+        )
+
+    def test_condition_diagnostic_detects_internal_rank_deficiency(self):
+        # Positive diagonal entries but linearly dependent rows model an
+        # internal mechanism that a rigid-body restraint-rank check can miss.
+        diagnostic = stiffness_condition_diagnostic(np.array([[1.0, 1.0], [1.0, 1.0]]))
+        self.assertTrue(diagnostic["near_singular"])
+        self.assertEqual(diagnostic["numerical_rank"], 1)
+        self.assertTrue(np.isinf(diagnostic["scaled_condition_number"]))
+
+    def test_condition_diagnostic_rejects_nonsymmetric_matrix(self):
+        with self.assertRaisesRegex(ValueError, "not symmetric"):
+            stiffness_condition_diagnostic(np.array([[2.0, 0.0], [1.0, 2.0]]))
 
 if __name__ == "__main__":
     unittest.main()
