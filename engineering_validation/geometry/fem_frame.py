@@ -255,6 +255,13 @@ def solve_displacements(assembly: dict, nodal_loads: dict, restraints: dict,
     U = np.zeros(n)
     if free.size:
         Kff = K[np.ix_(free,free)]
+        conditioning = stiffness_condition_diagnostic(Kff)
+        if conditioning["near_singular"]:
+            raise ValueError(
+                "Free stiffness matrix is numerically singular or contains an internal mechanism "
+                f"(rank {conditioning['numerical_rank']} of {conditioning['matrix_size']}; "
+                f"scaled minimum eigenvalue {conditioning['scaled_min_eigenvalue']:.3e})."
+            )
         try:
             U[free] = np.linalg.solve(Kff,F[free])
         except np.linalg.LinAlgError as exc:
@@ -267,5 +274,7 @@ def solve_displacements(assembly: dict, nodal_loads: dict, restraints: dict,
     return {"joint_displacements":{jid:U[i*6:(i+1)*6].tolist() for jid,i in node_index.items()},
             "reactions":{jid:R[i*6:(i+1)*6].tolist() for jid,i in node_index.items() if any(i*6+j in fixed for j in range(6))},
             "free_dof_count":int(free.size),"restrained_dof_count":int(fixed_arr.size),
-            "free_equilibrium_residual_ratio":free_residual,"solver":"NUMPY_DENSE_LINEAR_STATIC",
+            "free_equilibrium_residual_ratio":free_residual,
+            "numerical_conditioning": conditioning if free.size else stiffness_condition_diagnostic(np.zeros((0,0))),
+            "solver":"NUMPY_DENSE_LINEAR_STATIC",
             "engineering_status":"REVIEW REQUIRED"}
