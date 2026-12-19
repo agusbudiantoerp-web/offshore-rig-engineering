@@ -62,6 +62,16 @@ class FemSupportRestraintTests(unittest.TestCase):
         self.assertEqual(result["rigid_body_modes_remaining"], 3)
         self.assertFalse(result["kinematically_restrained"])
 
+    def test_support_assignment_survives_coordinate_edit_with_same_joint_id(self):
+        edited_joints = [
+            {"joint_id": "BASE_A", "x_m": 1.25, "y_m": -0.5, "z_m": 0.0},
+            {"joint_id": "TOP_A", "x_m": 1.25, "y_m": -0.5, "z_m": 8.0},
+        ]
+        rows = build_support_restraints(edited_joints, {"BASE_A": "FIXED"})
+        self.assertEqual(rows[0]["joint_id"], "BASE_A")
+        self.assertTrue(all(rows[0][dof] for dof in ("UX", "UY", "UZ", "RX", "RY", "RZ")))
+        self.assertFalse(any(rows[1][dof] for dof in ("UX", "UY", "UZ", "RX", "RY", "RZ")))
+
     def test_duplicate_or_missing_joint_ids_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "unique"):
             build_support_restraints([{"joint_id": "A"}, {"joint_id": "A"}])
