@@ -192,7 +192,7 @@ if (solved and ass is not None
         ds=diagrams[str(r["case_id"])]
         summary.append({"case_id":r["case_id"],"max_displacement_m":max(np.linalg.norm(v[:3]) for v in r["joint_displacements"].values()),
             "max_von_mises_estimate_MPa":max((max(d["max_von_mises_Pa"])/1e6 for d in ds),default=0.),
-            "free_equilibrium_residual":r["free_equilibrium_residual_ratio"]})
+            "free_equilibrium_residual":r["free_equilibrium_residual_ratio"],\n            "global_force_residual_N":r.get("global_equilibrium",{}).get("force_residual_N"),\n            "global_moment_residual_Nm":r.get("global_equilibrium",{}).get("moment_residual_Nm")})
     st.subheader("3 · Structural response summary")
     st.caption("Solved load cases: " + ", ".join(str(result["case_id"]) for result in results))
     st.dataframe(pd.DataFrame(summary),use_container_width=True)
