@@ -6,7 +6,7 @@ from engineering_validation.geometry.fem_frame import (
     section_properties, local_axes, element_local_stiffness,
     element_transformation, assemble_global_stiffness, solve_displacements,
     stiffness_condition_diagnostic, model_connectivity_diagnostic,
-    model_geometry_quality_diagnostic,
+    model_geometry_quality_diagnostic, member_stiffness_scale_diagnostic,
 )
 
 class FrameFEMFoundationTests(unittest.TestCase):
@@ -183,6 +183,24 @@ class FrameFEMFoundationTests(unittest.TestCase):
             model_geometry_quality_diagnostic(
                 joints, [{"member_id": "M", "start_joint": "A", "end_joint": "B"}]
             )
+
+
+    def test_member_stiffness_scale_diagnostic_reports_axial_and_bending_spread(self):
+        elements = [
+            {"member_id": "STIFF", "length_m": 2.0, "E_pa": 200e9,
+             "section_properties": {"area_m2": 0.02, "Iy_m4": 2e-4, "Iz_m4": 1e-4}},
+            {"member_id": "FLEX", "length_m": 4.0, "E_pa": 200e9,
+             "section_properties": {"area_m2": 0.01, "Iy_m4": 1e-5, "Iz_m4": 2e-5}},
+        ]
+        result = member_stiffness_scale_diagnostic(elements)
+        self.assertAlmostEqual(result["axial_EA_over_L"]["max_to_min_ratio"], 4.0)
+        self.assertEqual(result["axial_EA_over_L"]["maximum_member_id"], "STIFF")
+        self.assertEqual(result["bending_12EIy_over_L3"]["maximum_member_id"], "STIFF")
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
+    def test_member_stiffness_scale_diagnostic_handles_empty_model(self):
+        result = member_stiffness_scale_diagnostic([])
+        self.assertIsNone(result["axial_EA_over_L"]["max_to_min_ratio"])
 
     def test_parallel_reference_axis_is_rejected(self):
         with self.assertRaises(ValueError):
