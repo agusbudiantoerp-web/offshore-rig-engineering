@@ -185,12 +185,16 @@ if (solved and ass is not None
     results=[x["result"] for x in solved]; loads=[x["load"] for x in solved]
     connectivity=ass.get("connectivity_diagnostic", {})
     geometry_quality=ass.get("geometry_quality_diagnostic", {})
+    stiffness_scales=ass.get("member_stiffness_scale_diagnostic", {})
     with st.expander("Model connectivity diagnostics", expanded=True):
         st.caption("Graph topology only: this check identifies disconnected components and isolated joints. It does not establish structural stability.")
         st.json(connectivity)
     with st.expander("Geometry quality diagnostics", expanded=True):
         st.caption("Screening for near-coincident joints and unusually short members relative to the model bounding-box diagonal. Thresholds are configurable in the diagnostic API; findings require engineering review.")
         st.json(geometry_quality)
+    with st.expander("Member stiffness scale comparison", expanded=False):
+        st.caption("Compares EA/L and 12EI/L³ indicators separately across members. Large spreads flag modelling/mesh review; they are not universal pass/fail limits or a substitute for global matrix conditioning.")
+        st.json(stiffness_scales)
     diagrams={}; stresses={}
     for r,l in zip(results,loads):
         diagrams[str(r["case_id"])]=recover_member_force_diagrams(model,ass,r,l)
