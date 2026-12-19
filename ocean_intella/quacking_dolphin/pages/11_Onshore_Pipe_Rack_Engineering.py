@@ -105,26 +105,37 @@ if generate:
             add_longitudinal_bracing=longitudinal_bracing,
             add_transverse_bracing=transverse_bracing,
         )
-        profile_id = "PIPE_RACK_PRIMARY"
+        # Give columns, beams and braces distinct editable profile identities.
+        # They start from the selected nominal section, but users can change
+        # dimensions/materials independently in the shared Structure Builder.
+        profile_ids = {
+            "COLUMN": "PIPE_RACK_COLUMN",
+            "BEAM": "PIPE_RACK_BEAM",
+            "BRACE": "PIPE_RACK_BRACE",
+        }
         for member in members:
-            member["profile_id"] = profile_id
+            role = str(member.get("member_type", "")).upper()
+            member["profile_id"] = profile_ids.get(role, "PIPE_RACK_BEAM")
             member["material_grade"] = material
 
-        profile_row = {
-            "profile_id": profile_id,
-            "section_shape": profile["section_shape"],
-            "outer_diameter_m": profile.get("outer_diameter_m"),
-            "section_width_m": profile.get("section_width_m"),
-            "section_depth_m": profile.get("section_depth_m"),
-            "wall_thickness_m": profile["wall_thickness_m"],
-            "material_grade": material,
-            **MATERIALS[material],
-        }
+        profile_rows = []
+        for role, profile_id in profile_ids.items():
+            profile_rows.append({
+                "profile_id": profile_id,
+                "section_shape": profile["section_shape"],
+                "outer_diameter_m": profile.get("outer_diameter_m"),
+                "section_width_m": profile.get("section_width_m"),
+                "section_depth_m": profile.get("section_depth_m"),
+                "wall_thickness_m": profile["wall_thickness_m"],
+                "material_grade": material,
+                **MATERIALS[material],
+            })
+        replaced_ids = set(profile_ids.values())
         catalog = [
             row for row in default_profile_catalog()
-            if str(row.get("profile_id")) != profile_id
+            if str(row.get("profile_id")) not in replaced_ids
         ]
-        catalog.append(profile_row)
+        catalog.extend(profile_rows)
 
         st.session_state["main_structure_joints"] = pd.DataFrame(joints)
         st.session_state["main_structure_members"] = pd.DataFrame(members)
@@ -151,7 +162,7 @@ if generate:
             "bay_count_x": len(x_spacings),
             "bay_count_y": len(y_spacings),
         }
-        st.success("Pipe Rack generated in the shared canonical model session. Continue to the 3D builder to inspect and edit it.")
+        st.success("Pipe Rack generated in the shared canonical model session. Columns, beams and braces have separate editable profile IDs; inspect and edit their dimensions and materials in the 3D builder.")
     except (TypeError, ValueError, OverflowError) as exc:
         st.error("Pipe Rack generation blocked: " + str(exc))
 
@@ -163,7 +174,7 @@ if summary:
     m2.metric("Members", summary["member_count"])
     m3.metric("Upper tiers", summary["tier_count"])
     m4.metric("X bays", summary["bay_count_x"])
-    st.caption(f'Transverse Y bays: {summary["bay_count_y"]}. Generated members and nodes remain editable in the shared model builder.')
+    st.caption(f'Transverse Y bays: {summary["bay_count_y"]}. Column, beam and brace profiles are separately assigned and editable in the shared model builder.')
     st.page_link(
         "pages/0_Main_Structure_Model_Builder.py",
         label="Open shared 3D Structure Model Builder",
