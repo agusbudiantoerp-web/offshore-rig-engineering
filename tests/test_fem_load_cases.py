@@ -1516,6 +1516,59 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertEqual(horizontal["engineering_status"], "REVIEW REQUIRED")
 
 
+    def test_cantilever_uniform_load_response_is_invariant_to_member_segmentation(self):
+        # A prismatic Euler-Bernoulli cantilever under uniform transverse load
+        # has a closed-form tip displacement and support actions. Splitting the
+        # same physical span into multiple frame elements must preserve them.
+        length = 10.0
+        q = 100.0
+        profile = {
+            "profile_id": "MESH_PIPE", "section_shape": "PIPE",
+            "outer_diameter_m": 0.4, "wall_thickness_m": 0.02,
+            "elastic_modulus_mpa": 200000.0, "density_kg_m3": 7850.0,
+        }
+        expected_iz = self.assembly["element_data"][0]["section_properties"]["Iz_m4"]
+        expected_E = 200000.0e6
+        expected_tip = q * length**4 / (8.0 * expected_E * expected_iz)
+        reference = None
+
+        for segments in (1, 2, 4, 8):
+            with self.subTest(segments=segments):
+                joints = [
+                    {"joint_id": f"J{i}", "x_m": 0.0, "y_m": 0.0,
+                     "z_m": length * i / segments}
+                    for i in range(segments + 1)
+                ]
+                members = [
+                    {"member_id": f"M{i}", "start_joint": f"J{i}",
+                     "end_joint": f"J{i+1}", "profile_id": "MESH_PIPE",
+                     "local_y_reference": "GLOBAL_X",
+                     "material_properties": {"elastic_modulus_mpa": 200000.0}}
+                    for i in range(segments)
+                ]
+                model = {"joints": joints, "members": members,
+                         "profile_catalog": [profile]}
+                assembly = assemble_global_stiffness(model)
+                load_case = build_load_case(model, assembly, {
+                    "case_id": f"CANTILEVER_{segments}", "type": "LIVE",
+                    "member_load_global_N_per_m": [q, 0.0, 0.0],
+                })
+                result = solve_load_case(
+                    assembly, load_case, {"J0": [True] * 6}
+                )
+                tip = result["joint_displacements"][f"J{segments}"][0]
+                reaction = np.asarray(result["support_reactions"]["J0"])
+                self.assertAlmostEqual(tip, expected_tip, delta=expected_tip * 1e-9)
+                self.assertAlmostEqual(abs(reaction[0]), q * length, places=6)
+                self.assertAlmostEqual(abs(reaction[4]), q * length**2 / 2.0, places=5)
+                self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
+                self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
+                if reference is None:
+                    reference = (tip, reaction.copy())
+                else:
+                    self.assertAlmostEqual(tip, reference[0], delta=abs(reference[0]) * 1e-9)
+                    np.testing.assert_allclose(reaction, reference[1], rtol=1e-9, atol=1e-6)
+
     def test_portal_frame_assembly_preserves_six_rigid_body_modes(self):
         # An unconstrained connected 3D frame must have zero strain energy
         # under six independent rigid-body motions. This exercises the
