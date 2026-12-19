@@ -1787,4 +1787,4 @@ if __name__=="__main__":
             else:
                 np.testing.assert_allclose(roof, reference[0], rtol=2e-8, atol=1e-10)
                 np.testing.assert_allclose(reactions, reference[1], rtol=2e-8, atol=1e-5)
-\n
+
