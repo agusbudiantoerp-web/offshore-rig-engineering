@@ -109,7 +109,19 @@ else:
 
 if mode == "3D CAD manual drawing":
     st.divider()
-    st.subheader("3D CAD Workspace · Manual Jacket Geometry")
+    active_model_metadata = st.session_state.get("main_structure_model_metadata", {})
+    active_structure_type = str(
+        active_model_metadata.get("structure_type")
+        or ("PIPE RACK" if "PIPE RACK" in str(st.session_state.get("main_structure_model_source", "")).upper()
+            else "CUSTOM STRUCTURE")
+    ).upper()
+    st.subheader(f"3D CAD Workspace · {active_structure_type} Geometry")
+    if active_structure_type == "PIPE RACK":
+        st.info(
+            "Pipe Rack model aktif dari Custom Pipe Rack Generator. "
+            "Edit node, member, section profile dan material di workspace ini; "
+            "gunakan Publish assigned model untuk memperbarui shared geometry/FEM handoff."
+        )
     st.caption("Klik titik snap pada area 3D untuk menempatkan node. Pada mode Connect, klik dua node secara berurutan untuk membuat element. Pada mode Delete node, pilih node lalu tentukan apakah element yang terhubung juga harus dihapus.")
     if "main_structure_joints" not in st.session_state:
         st.session_state["main_structure_joints"] = pd.DataFrame(columns=["joint_id", "x_m", "y_m", "z_m"])
