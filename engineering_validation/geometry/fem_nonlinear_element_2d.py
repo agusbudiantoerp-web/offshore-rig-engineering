@@ -107,6 +107,7 @@ def corotational_frame_internal_force_2d(
         "internal_force_N_Nm": state["internal_force"].copy(),
         "basic_deformations_m_rad": state["basic_deformations"].copy(),
         "basic_forces_N_Nm": state["basic_forces"].copy(),
+        "deformation_jacobian": state["deformation_jacobian"].copy(),
         "current_length_m": state["current_length_m"],
         "initial_length_m": state["initial_length_m"],
         "chord_angle_change_rad": state["chord_angle_change_rad"],
