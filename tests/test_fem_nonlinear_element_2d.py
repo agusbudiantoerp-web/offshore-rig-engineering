@@ -197,6 +197,77 @@ class CorotationalFrameElement2DTests(unittest.TestCase):
         self.assertLess(max(errors), 2.0e-5)
 
 
+    def test_analytical_tangent_is_raw_symmetric_without_post_symmetrization(self):
+        # Check the actual returned matrix; the implementation must not hide
+        # an inconsistent Hessian by averaging K with K.T.
+        cases = [
+            (0.0, np.array([0.001, -0.002, 0.013, 0.018, 0.021, -0.009])),
+            (0.71, np.array([-0.002, 0.004, -0.021, 0.014, -0.017, 0.016])),
+            (-1.13, np.array([0.003, 0.006, 0.034, -0.012, 0.028, -0.025])),
+        ]
+        for angle, displacement in cases:
+            with self.subTest(angle=angle):
+                rotation = np.array([
+                    [np.cos(angle), -np.sin(angle)],
+                    [np.sin(angle), np.cos(angle)],
+                ])
+                coordinates = (rotation @ self.coordinates.T).T
+                result = corotational_frame_tangent_2d(
+                    coordinates, displacement, self.E, self.area, self.inertia
+                )
+                K = result["tangent_global_N_per_m"]
+                asymmetry = np.linalg.norm(K-K.T) / max(1.0, np.linalg.norm(K))
+                self.assertLess(asymmetry, 2.0e-14)
+                self.assertFalse(result["symmetrized_roundoff"])
+
+    def test_tangent_matches_independent_force_jacobian_for_tension_compression_and_large_rotation(self):
+        # Local displacement patterns are rotated with the initial member.
+        # Positive/negative axial extensions cover tension and compression;
+        # the final case includes substantial transverse displacement and
+        # end rotations while remaining away from chord collapse.
+        cases = [
+            (0.0, 0.018, 0.10, -0.06),
+            (0.83, -0.024, -0.14, 0.09),
+            (-1.07, 0.009, 0.42, -0.31),
+            (2.21, -0.012, -0.36, 0.27),
+        ]
+        for angle, axial, transverse, end_rotation in cases:
+            with self.subTest(angle=angle, axial=axial, transverse=transverse):
+                rotation = np.array([
+                    [np.cos(angle), -np.sin(angle)],
+                    [np.sin(angle), np.cos(angle)],
+                ])
+                coordinates = (rotation @ self.coordinates.T).T
+                local_u = np.array([
+                    0.0, 0.0, 0.0,
+                    axial, transverse, end_rotation,
+                ])
+                displacement = np.zeros(6)
+                displacement[3:5] = rotation @ local_u[3:5]
+                displacement[5] = local_u[5]
+                K = corotational_frame_tangent_2d(
+                    coordinates, displacement, self.E, self.area, self.inertia
+                )["tangent_global_N_per_m"]
+                independent = np.zeros((6, 6))
+                for j in range(6):
+                    h = 2.0e-6 if j % 3 == 2 else 6.0e-6
+                    plus, minus = displacement.copy(), displacement.copy()
+                    plus[j] += h
+                    minus[j] -= h
+                    fp = corotational_frame_internal_force_2d(
+                        coordinates, plus, self.E, self.area, self.inertia
+                    )["internal_force_N_Nm"]
+                    fm = corotational_frame_internal_force_2d(
+                        coordinates, minus, self.E, self.area, self.inertia
+                    )["internal_force_N_Nm"]
+                    independent[:, j] = (fp-fm)/(2.0*h)
+                error = np.linalg.norm(K-independent)/np.linalg.norm(independent)
+                self.assertLess(error, 5.0e-7)
+                axial_force = corotational_frame_internal_force_2d(
+                    coordinates, displacement, self.E, self.area, self.inertia
+                )["axial_force_N"]
+                self.assertEqual(axial_force > 0.0, axial > 0.0)
+
     def test_basic_deformation_jacobian_matches_independent_difference(self):
         displacement = np.array([0.004, -0.007, 0.031, 0.026, 0.041, -0.019])
         result = self.force(displacement)
