@@ -2287,6 +2287,73 @@ class FEMLoadCaseTests(unittest.TestCase):
         )
 
 
+    def test_fixed_jacket_reversing_global_member_distributed_load_reverses_response(self):
+        # Apply a uniform global distributed load to every jacket member.
+        # Reversing its vector must reverse linear displacements and reactions.
+        profile = {
+            "profile_id": "JACKET_DISTRIBUTED_SIGN_PIPE",
+            "section_shape": "PIPE",
+            "outer_diameter_m": 0.8,
+            "wall_thickness_m": 0.035,
+            "elastic_modulus_mpa": 200000.0,
+            "density_kg_m3": 7850.0,
+        }
+        joints, members = build_template(
+            "Fixed jacket (4-leg, tapered)",
+            bay_x_m=12.0, bay_y_m=10.0,
+            top_bay_x_m=8.0, top_bay_y_m=6.0,
+            height_m=24.0, bays_z=3,
+            profile=profile,
+        )
+        coordinates = {
+            row["joint_id"]: np.asarray(
+                [row["x_m"], row["y_m"], row["z_m"]], dtype=float
+            )
+            for row in joints
+        }
+        supports = {
+            jid: [True] * 6 for jid, xyz in coordinates.items()
+            if abs(xyz[2]) < 1e-12
+        }
+        q_global = np.asarray([1200.0, -450.0, 300.0])
+        responses = []
+        for sign in (1.0, -1.0):
+            model = {
+                "schema_version": "2.1",
+                "joints": [dict(row) for row in joints],
+                "members": [dict(row) for row in members],
+                "profile_catalog": [profile],
+            }
+            assembly = assemble_global_stiffness(model)
+            case = build_load_case(model, assembly, {
+                "case_id": "JACKET_MEMBER_Q_POS" if sign > 0 else "JACKET_MEMBER_Q_NEG",
+                "type": "LIVE",
+                "member_load_global_N_per_m": (sign * q_global).tolist(),
+            })
+            result = solve_load_case(assembly, case, supports)
+            displacement = np.concatenate([
+                np.asarray(result["joint_displacements"][jid], dtype=float)
+                for jid in sorted(coordinates)
+            ])
+            reactions = np.concatenate([
+                np.asarray(result["support_reactions"][jid], dtype=float)
+                for jid in sorted(supports)
+            ])
+            self.assertTrue(np.all(np.isfinite(displacement)))
+            self.assertTrue(np.all(np.isfinite(reactions)))
+            self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
+            self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
+            self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+            responses.append((displacement, reactions))
+
+        np.testing.assert_allclose(
+            responses[1][0], -responses[0][0], rtol=5e-8, atol=1e-10
+        )
+        np.testing.assert_allclose(
+            responses[1][1], -responses[0][1], rtol=5e-8, atol=1e-5
+        )
+
+
 if __name__=="__main__":
     unittest.main()
 
