@@ -2927,6 +2927,8 @@ class FEMLoadCaseTests(unittest.TestCase):
         }
         load_case = {"element_distributed_load_local": {"M1": samples}}
         expected_peak = q0 * length**2 / 27.0
+        section = self.assembly["element_data"][0]["section_properties"]
+        expected_peak_normal_stress = expected_peak * (self.profile["outer_diameter_m"] / 2.0) / section["Iz_m4"]
         for count in (31, 61, 121, 241, 481):
             with self.subTest(stations=count):
                 diagram = recover_member_force_diagrams(
@@ -2940,6 +2942,17 @@ class FEMLoadCaseTests(unittest.TestCase):
                     abs(moment[peak_index]), expected_peak, delta=2e-8
                 )
                 self.assertAlmostEqual(moment[-1], 0.0, delta=2e-8)
+                # At the interior shear-zero station, transverse shear and
+                # torsion vanish; the extreme-fibre normal stress therefore
+                # equals |M_z|*c/I_z and von Mises equals its magnitude.
+                self.assertAlmostEqual(
+                    float(diagram["max_abs_normal_stress_Pa"][peak_index]),
+                    expected_peak_normal_stress, delta=2e-5,
+                )
+                self.assertAlmostEqual(
+                    float(diagram["max_von_mises_Pa"][peak_index]),
+                    expected_peak_normal_stress, delta=2e-5,
+                )
                 self.assertTrue(np.all(np.isfinite(diagram["max_von_mises_Pa"])))
                 self.assertEqual(diagram["engineering_status"], "REVIEW REQUIRED")
 
