@@ -2637,6 +2637,26 @@ class FEMLoadCaseTests(unittest.TestCase):
                 float(diagram["My_Nm"][-1]), expected_my_end, delta=2e-2
             )
 
+            # The recovered far-end section actions must close against the
+            # element's far-end nodal resisting actions in the same local
+            # coordinate system. This independently checks the endpoint
+            # sign convention for all six resultants.
+            recovered_far_end = np.asarray([
+                diagram["N_N"][-1], diagram["Vy_N"][-1],
+                diagram["Vz_N"][-1], diagram["T_Nm"][-1],
+                diagram["My_Nm"][-1], diagram["Mz_Nm"][-1],
+            ], dtype=float)
+            expected_far_end = np.asarray([
+                end_actions[1, 0], end_actions[1, 1],
+                end_actions[1, 2], end_actions[1, 3],
+                end_actions[1, 4], end_actions[1, 5],
+            ], dtype=float)
+            np.testing.assert_allclose(
+                recovered_far_end, expected_far_end,
+                rtol=2e-8, atol=2e-5,
+                err_msg=f"Recovered far-end section action mismatch for {mid}",
+            )
+
             # No distributed torsional line action exists in this load case;
             # therefore recovered torque must remain constant spanwise.
             torque = np.asarray(diagram["T_Nm"], dtype=float)
