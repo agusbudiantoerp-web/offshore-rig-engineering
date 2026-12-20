@@ -46,6 +46,12 @@ def _fixture():
         "My_Nm": 20000.0,
         "Mz_Nm": -15000.0,
         "station_count": 8,
+        "internal_pressure_pa": 1.2e6,
+        "external_pressure_pa": 0.3e6,
+        "net_internal_pressure_Pa": 0.9e6,
+        "max_tensile_longitudinal_stress_Pa": 1.5e6,
+        "max_compressive_longitudinal_stress_Pa": -0.4e6,
+        "hoop_normal_stress_Pa": 3e6,
         "classification": "SIGNED_ELASTIC_PIPE_SECTION_NORMAL_STRESS",
         "engineering_status": "REVIEW REQUIRED",
         "stations": [{
@@ -76,6 +82,10 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("REVIEW REQUIRED", values)
         self.assertIn(1.1e6, values)
         self.assertIn(3e6, values)
+        self.assertIn("internal_pressure_Pa", values)
+        self.assertIn(1.2e6, values)
+        self.assertIn("max_tensile_longitudinal_stress_Pa", values)
+        self.assertIn(-0.4e6, values)
 
     def test_docx_contains_selected_pipe_metadata_and_limitation(self):
         model, results, diagrams, stresses, section = _fixture()
@@ -86,6 +96,8 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("Selected PIPE circumferential stress", text)
         self.assertIn("PIPE-01", text)
         self.assertIn("not shell/solid stress", text)
+        self.assertIn("p_int = 1.2e+06 Pa", text)
+        self.assertIn("hoop = 3 MPa", text)
         self.assertTrue(any("sigma longitudinal" in cell.text
                             for table in document.tables for row in table.rows
                             for cell in row.cells))
@@ -100,6 +112,8 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("PIPE-01", text)
         self.assertIn("REVIEW REQUIRED", text)
         self.assertIn("external-pressure collapse", text)
+        self.assertIn("p_int = 1.2e+06 Pa", text)
+        self.assertIn("hoop = 3 MPa", text)
 
 
 if __name__ == "__main__":
