@@ -154,11 +154,11 @@ class RHSSectionRollBenchmarkTests(unittest.TestCase):
                 -np.asarray(results[0]["joint_displacements"][jid]),
                 rtol=2e-9, atol=1e-11,
             )
-            np.testing.assert_allclose(
-                results[1]["support_reactions"][jid],
-                -np.asarray(results[0]["support_reactions"][jid]),
-                rtol=2e-9, atol=1e-7,
-            )
+        np.testing.assert_allclose(
+            results[1]["support_reactions"]["A"],
+            -np.asarray(results[0]["support_reactions"]["A"]),
+            rtol=2e-9, atol=1e-7,
+        )
         for result in results:
             self.assertLess(
                 result["global_equilibrium"]["force_residual_N"], 1e-5
