@@ -1770,6 +1770,12 @@ class FEMLoadCaseTests(unittest.TestCase):
                         )
                         refined["start_joint"] = previous
                         refined["end_joint"] = current
+                        delta = p1 - p0
+                        refined["local_y_reference"] = (
+                            "GLOBAL_X"
+                            if abs(delta[0]) < 1e-12 and abs(delta[1]) < 1e-12
+                            else "GLOBAL_Z"
+                        )
                         members.append(refined)
                         previous = current
 
@@ -1895,7 +1901,7 @@ class FEMLoadCaseTests(unittest.TestCase):
             assembly = assemble_global_stiffness(model)
             case = build_load_case(model, assembly, {
                 "case_id": f"PIPE_RACK_MESH_{subdivisions}",
-                "type": "NODAL",
+                "type": "LIVE",
                 "manual_nodal_loads": applied,
             })
             result = solve_load_case(assembly, case, base_supports)
