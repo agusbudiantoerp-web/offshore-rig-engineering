@@ -232,6 +232,7 @@ if (solved and ass is not None
                 "status":diag.get("engineering_status","REVIEW REQUIRED"),
             })
         st.dataframe(pd.DataFrame(conditioning_rows),use_container_width=True)
+    circumferential_report = None
     labels=[str(r["case_id"]) for r in results]
     selected=st.selectbox("Detailed response",labels)
     chosen=next(r for r in results if str(r["case_id"])==selected)
@@ -286,6 +287,17 @@ if (solved and ass is not None
                 Mz_Nm=float(d["Mz_Nm"][station_index]),
                 station_count=int(angular_count),
             )
+            circumferential_report = {
+                **circumferential,
+                "case_id": selected,
+                "member_id": str(mid),
+                "station_index": int(station_index),
+                "x_m": float(d["x_m"][station_index]),
+                "axial_force_N": float(d["N_N"][station_index]),
+                "My_Nm": float(d["My_Nm"][station_index]),
+                "Mz_Nm": float(d["Mz_Nm"][station_index]),
+                "station_count": int(angular_count),
+            }
             c1, c2, c3 = st.columns(3)
             c1.metric("Maximum longitudinal tension", f'{circumferential["max_tensile_longitudinal_stress_Pa"]/1e6:.3f} MPa')
             c2.metric("Maximum longitudinal compression", f'{circumferential["max_compressive_longitudinal_stress_Pa"]/1e6:.3f} MPa')
@@ -514,9 +526,9 @@ if (solved and ass is not None
                     st.warning("Preliminary Section 13.2 implementation only. Local-buckling dimensional limits, absence of hydrostatic pressure, effective-length assumptions, independent benchmarks and qualified engineering review remain mandatory.")
     st.subheader("11 · Calculation report exports")
     try:
-        pdf=export_fem_pdf(model,all_results,all_diagrams,all_stresses,combo)
-        xlsx=export_fem_xlsx(model,all_results,all_diagrams,all_stresses,combo)
-        docx=export_fem_docx(model,all_results,all_diagrams,all_stresses,combo)
+        pdf=export_fem_pdf(model,all_results,all_diagrams,all_stresses,combo,circumferential_report)
+        xlsx=export_fem_xlsx(model,all_results,all_diagrams,all_stresses,combo,circumferential_report)
+        docx=export_fem_docx(model,all_results,all_diagrams,all_stresses,combo,circumferential_report)
         x,y,z=st.columns(3)
         x.download_button("PDF report",pdf,"fem_structural_report.pdf","application/pdf",use_container_width=True)
         y.download_button("Excel report",xlsx,"fem_structural_report.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",use_container_width=True)
