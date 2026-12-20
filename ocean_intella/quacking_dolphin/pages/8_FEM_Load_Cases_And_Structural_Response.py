@@ -9,6 +9,7 @@ from engineering_validation.geometry.fem_frame import assemble_global_stiffness
 from engineering_validation.geometry.main_structure_model import canonical_model_signature, invalidate_stale_fem_results
 from engineering_validation.geometry.fem_load_cases import build_load_case, solve_load_case, combine_load_cases
 from engineering_validation.geometry.fem_advanced_stress import recover_member_force_diagrams, deform_member_coordinates
+from engineering_validation.geometry.structural_mechanics_screening import pipe_circumferential_stress_distribution
 from engineering_validation.geometry.fem_report_exports import export_fem_pdf, export_fem_xlsx, export_fem_docx
 from engineering_validation.api_rp_2a_lrfd_fem import build_api_rp_2a_lrfd_fem_combination
 from engineering_validation.api_rp_2a_lrfd_tubular_members import axial_demands_from_fem_end_actions, api_rp_2a_lrfd_tubular_axial_check
@@ -259,6 +260,79 @@ if (solved and ass is not None
             "Mz_Nm": float(d["Mz_Nm"][station_index]),
         })
     st.dataframe(pd.DataFrame(end_action_rows), use_container_width=True, hide_index=True)
+    member_by_id = {str(item["member_id"]): item for item in members}
+    profile_by_id = {str(item["profile_id"]): item for item in profiles}
+    selected_member_row = member_by_id.get(str(mid), {})
+    selected_profile = profile_by_id.get(str(selected_member_row.get("profile_id")), selected_member_row)
+    if str(selected_profile.get("section_shape", "")).upper() == "PIPE":
+        st.subheader("5A · PIPE circumferential normal-stress distribution")
+        st.caption("Signed elastic section-point stress from the selected FEM member station. This is not shell stress, tubular collapse capacity, or an API resistance check.")
+        station_index = st.slider(
+            "Longitudinal station index",
+            min_value=0, max_value=len(d["x_m"]) - 1,
+            value=len(d["x_m"]) // 2,
+            key=f"s5_pipe_station_{selected}_{mid}",
+        )
+        angular_count = st.selectbox(
+            "Circumferential sampling points",
+            [72, 144, 288, 576], index=1,
+            key=f"s5_pipe_angular_count_{selected}_{mid}",
+        )
+        try:
+            circumferential = pipe_circumferential_stress_distribution(
+                selected_profile,
+                axial_force_N=float(d["N_N"][station_index]),
+                My_Nm=float(d["My_Nm"][station_index]),
+                Mz_Nm=float(d["Mz_Nm"][station_index]),
+                station_count=int(angular_count),
+            )
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Maximum longitudinal tension", f'{circumferential["max_tensile_longitudinal_stress_Pa"]/1e6:.3f} MPa')
+            c2.metric("Maximum longitudinal compression", f'{circumferential["max_compressive_longitudinal_stress_Pa"]/1e6:.3f} MPa')
+            c3.metric("Hoop membrane stress", f'{circumferential["hoop_normal_stress_Pa"]/1e6:.3f} MPa')
+            st.caption(
+                f'Station x = {float(d["x_m"][station_index]):.4f} m · '
+                f'N = {float(d["N_N"][station_index]):.4g} N · '
+                f'My = {float(d["My_Nm"][station_index]):.4g} Nm · '
+                f'Mz = {float(d["Mz_Nm"][station_index]):.4g} Nm · '
+                f'Status: {circumferential["engineering_status"]}'
+            )
+            circumferential_frame = pd.DataFrame(circumferential["stations"])
+            circumferential_frame["theta_deg"] = np.degrees(circumferential_frame["theta_rad"])
+            circumferential_fig = go.Figure()
+            circumferential_fig.add_trace(go.Scatter(
+                x=circumferential_frame["theta_deg"],
+                y=circumferential_frame["sigma_longitudinal_Pa"] / 1e6,
+                mode="lines", name="Longitudinal normal stress",
+            ))
+            circumferential_fig.add_trace(go.Scatter(
+                x=circumferential_frame["theta_deg"],
+                y=circumferential_frame["sigma_hoop_Pa"] / 1e6,
+                mode="lines", name="Hoop membrane stress",
+            ))
+            circumferential_fig.update_layout(
+                height=380, xaxis_title="Circumferential angle θ (degrees)",
+                yaxis_title="Normal stress (MPa)", hovermode="x unified",
+            )
+            st.plotly_chart(circumferential_fig, use_container_width=True)
+            st.dataframe(circumferential_frame[[
+                "station_index", "theta_deg", "y_m", "z_m",
+                "sigma_axial_Pa", "sigma_bending_My_Pa",
+                "sigma_bending_Mz_Pa", "sigma_longitudinal_Pa",
+                "sigma_hoop_Pa",
+            ]], use_container_width=True, hide_index=True)
+            with st.expander("Circumferential stress assumptions and limitations"):
+                st.json({
+                    "classification": circumferential["classification"],
+                    "coordinate_convention": circumferential["coordinate_convention"],
+                    "limitations": circumferential["limitations"],
+                    "engineering_status": circumferential["engineering_status"],
+                })
+        except Exception as exc:
+            st.error("PIPE circumferential stress recovery blocked: " + str(exc))
+    else:
+        st.caption("Circumferential normal-stress distribution is available for PIPE sections only; this member uses another section shape.")
+
     stressfig=go.Figure()
     for key,label in [("max_abs_normal_stress_Pa","Max normal MPa"),("estimated_max_shear_stress_Pa","Estimated shear MPa"),("max_von_mises_Pa","Estimated von Mises MPa")]:
         stressfig.add_trace(go.Scatter(x=d["x_m"],y=np.asarray(d[key])/1e6,mode="lines",name=label))
