@@ -664,6 +664,51 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertTrue(export_fem_xlsx(self.model,[result],diagrams,stress).startswith(b"PK"))
         self.assertTrue(export_fem_docx(self.model,[result],diagrams,stress).startswith(b"PK"))
 
+    def test_report_exports_include_recovered_start_and_end_actions(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        from docx import Document
+
+        case = build_load_case(self.model, self.assembly, {
+            "case_id": "END_ACTIONS", "type": "LIVE",
+            "member_load_global_N_per_m": [0.0, 125.0, -40.0],
+        })
+        result = solve_load_case(self.assembly, case, self.restraints)
+        diagrams = {"END_ACTIONS": recover_member_force_diagrams(
+            self.model, self.assembly, result, case, stations=21
+        )}
+        stresses = {"END_ACTIONS": diagrams["END_ACTIONS"]}
+
+        xlsx_bytes = export_fem_xlsx(self.model, [result], diagrams, stresses)
+        workbook = load_workbook(BytesIO(xlsx_bytes), data_only=True)
+        self.assertIn("End Actions", workbook.sheetnames)
+        sheet = workbook["End Actions"]
+        self.assertEqual(sheet.max_row, 3)
+        self.assertEqual([sheet.cell(2, 3).value, sheet.cell(3, 3).value],
+                         ["START", "END"])
+        for row_index, station_index in ((2, 0), (3, -1)):
+            for column_index, key in enumerate(
+                ("N_N", "Vy_N", "Vz_N", "T_Nm", "My_Nm", "Mz_Nm"), start=5
+            ):
+                self.assertAlmostEqual(
+                    sheet.cell(row_index, column_index).value,
+                    diagrams["END_ACTIONS"][0][key][station_index],
+                    delta=1e-9,
+                )
+
+        docx_bytes = export_fem_docx(self.model, [result], diagrams, stresses)
+        document = Document(BytesIO(docx_bytes))
+        table_text = " ".join(
+            cell.text for table in document.tables
+            for row in table.rows for cell in row.cells
+        )
+        self.assertIn("Recovered member end actions", " ".join(
+            paragraph.text for paragraph in document.paragraphs
+        ))
+        self.assertIn("START", table_text)
+        self.assertIn("END", table_text)
+        self.assertIn("Vy (N)", table_text)
+
     def test_stage4_page_syntax_and_canonical_model_source(self):
         page=Path(__file__).parents[1]/"ocean_intella"/"quacking_dolphin"/"pages"/"8_FEM_Load_Cases_And_Structural_Response.py"
         source=page.read_text(encoding="utf-8")
