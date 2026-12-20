@@ -289,7 +289,7 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
         di = do - 2.0 * t
         area = math.pi / 4.0 * (do**2 - di**2)
         inertia = math.pi / 64.0 * (do**4 - di**4)
-        axial, my, mz = 42000.0, 8500.0, -6300.0
+        axial, my, mz = 42000.0, 85000.0, -63000.0
         p_int, p_ext = 1.1e6, 0.2e6
         count = 720
         result = pipe_circumferential_stress_distribution(
