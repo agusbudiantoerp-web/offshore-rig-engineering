@@ -84,6 +84,12 @@ def export_fem_xlsx(model, results, diagrams, stresses, combination=None, circum
             ("axial_force_N",circumferential_stress.get("axial_force_N")),
             ("My_Nm",circumferential_stress.get("My_Nm")),
             ("Mz_Nm",circumferential_stress.get("Mz_Nm")),
+            ("internal_pressure_Pa",circumferential_stress.get("internal_pressure_pa",0.0)),
+            ("external_pressure_Pa",circumferential_stress.get("external_pressure_pa",0.0)),
+            ("net_internal_pressure_Pa",circumferential_stress.get("net_internal_pressure_Pa",0.0)),
+            ("max_tensile_longitudinal_stress_Pa",circumferential_stress.get("max_tensile_longitudinal_stress_Pa")),
+            ("max_compressive_longitudinal_stress_Pa",circumferential_stress.get("max_compressive_longitudinal_stress_Pa")),
+            ("hoop_normal_stress_Pa",circumferential_stress.get("hoop_normal_stress_Pa")),
             ("classification",circumferential_stress.get("classification")),
             ("engineering_status",circumferential_stress.get("engineering_status","REVIEW REQUIRED")))
         for key,value in metadata: section.append([key,value])
@@ -129,7 +135,7 @@ def export_fem_docx(model, results, diagrams, stresses, combination=None, circum
             for cell,val in zip(end_table.add_row().cells,vals): cell.text=val
     if circumferential_stress:
         doc.add_heading("Selected PIPE circumferential stress · REVIEW REQUIRED",1)
-        doc.add_paragraph(f"Case {circumferential_stress.get('case_id')} · Member {circumferential_stress.get('member_id')} · station {circumferential_stress.get('station_index')} · x = {circumferential_stress.get('x_m',0.0):.6g} m · N = {circumferential_stress.get('axial_force_N',0.0):.6g} N · My = {circumferential_stress.get('My_Nm',0.0):.6g} Nm · Mz = {circumferential_stress.get('Mz_Nm',0.0):.6g} Nm · angular samples = {circumferential_stress.get('station_count')}")
+        doc.add_paragraph(f"Case {circumferential_stress.get('case_id')} · Member {circumferential_stress.get('member_id')} · station {circumferential_stress.get('station_index')} · x = {circumferential_stress.get('x_m',0.0):.6g} m · N = {circumferential_stress.get('axial_force_N',0.0):.6g} N · My = {circumferential_stress.get('My_Nm',0.0):.6g} Nm · Mz = {circumferential_stress.get('Mz_Nm',0.0):.6g} Nm · p_int = {circumferential_stress.get('internal_pressure_pa',0.0):.6g} Pa · p_ext = {circumferential_stress.get('external_pressure_pa',0.0):.6g} Pa · hoop = {circumferential_stress.get('hoop_normal_stress_Pa',0.0)/1e6:.6g} MPa · angular samples = {circumferential_stress.get('station_count')}")
         doc.add_paragraph("Signed elastic beam-section longitudinal stress and thin-wall hoop membrane estimate only; not shell/solid stress, local stress concentration, external-pressure collapse, or code resistance.")
         angular_rows=circumferential_stress.get("stations",[])
         stride=max(1,(len(angular_rows)+71)//72)
@@ -174,7 +180,7 @@ def export_fem_pdf(model, results, diagrams, stresses, combination=None, circumf
         story.extend([end_table,Spacer(1,12)])
     if circumferential_stress:
         story.extend([Paragraph("Selected PIPE circumferential stress · REVIEW REQUIRED",styles["Heading2"]),
-            Paragraph(f"Case {circumferential_stress.get('case_id')} · Member {circumferential_stress.get('member_id')} · station {circumferential_stress.get('station_index')} · x = {circumferential_stress.get('x_m',0.0):.6g} m · N = {circumferential_stress.get('axial_force_N',0.0):.6g} N · My = {circumferential_stress.get('My_Nm',0.0):.6g} Nm · Mz = {circumferential_stress.get('Mz_Nm',0.0):.6g} Nm · samples = {circumferential_stress.get('station_count')}",styles["BodyText"]),
+            Paragraph(f"Case {circumferential_stress.get('case_id')} · Member {circumferential_stress.get('member_id')} · station {circumferential_stress.get('station_index')} · x = {circumferential_stress.get('x_m',0.0):.6g} m · N = {circumferential_stress.get('axial_force_N',0.0):.6g} N · My = {circumferential_stress.get('My_Nm',0.0):.6g} Nm · Mz = {circumferential_stress.get('Mz_Nm',0.0):.6g} Nm · p_int = {circumferential_stress.get('internal_pressure_pa',0.0):.6g} Pa · p_ext = {circumferential_stress.get('external_pressure_pa',0.0):.6g} Pa · hoop = {circumferential_stress.get('hoop_normal_stress_Pa',0.0)/1e6:.6g} MPa · samples = {circumferential_stress.get('station_count')}",styles["BodyText"]),
             Paragraph("Elastic beam-section longitudinal stress and thin-wall hoop membrane estimate only; not shell/solid stress, external-pressure collapse, or code resistance.",styles["BodyText"])])
         angular_rows=circumferential_stress.get("stations",[])
         stride=max(1,(len(angular_rows)+35)//36)
