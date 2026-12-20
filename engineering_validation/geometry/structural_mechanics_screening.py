@@ -309,6 +309,89 @@ def tubular_joint_action_distribution(model, assembly, response, joint_id, chord
       "engineering_status":"REVIEW REQUIRED"}
 
 
+
+def pipe_circumferential_stress_distribution(
+    profile, axial_force_N=0.0, My_Nm=0.0, Mz_Nm=0.0,
+    internal_pressure_pa=0.0, external_pressure_pa=0.0, station_count=72,
+):
+    """Signed elastic longitudinal/hoop normal stress around a PIPE section.
+
+    Coordinates use y = c*cos(theta), z = c*sin(theta). The adopted
+    beam convention is sigma_x = N/A + My*z/Iy + Mz*y/Iz.
+    Positive moments are signed inputs. This is a section-point stress
+    distribution, not a tubular capacity or code check.
+    """
+    if str(profile.get("section_shape", "")).upper() != "PIPE":
+        raise ValueError("Circumferential stress distribution requires a PIPE profile.")
+    d = _positive(profile.get("outer_diameter_m"), "outer_diameter_m")
+    t = _positive(profile.get("wall_thickness_m"), "wall_thickness_m")
+    if 2.0 * t >= d:
+        raise ValueError("PIPE requires outer diameter greater than twice wall thickness.")
+    count = int(station_count)
+    if count != station_count or count < 8:
+        raise ValueError("station_count must be an integer of at least 8.")
+    values = {
+        "axial_force_N": float(axial_force_N),
+        "My_Nm": float(My_Nm),
+        "Mz_Nm": float(Mz_Nm),
+    }
+    if not all(math.isfinite(v) for v in values.values()):
+        raise ValueError("Axial force and signed bending moments must be finite.")
+    p_int = _nonnegative(internal_pressure_pa, "internal_pressure_pa")
+    p_ext = _nonnegative(external_pressure_pa, "external_pressure_pa")
+    props = section_properties(profile)
+    area = props["area_m2"]
+    iy = props["Iy_m4"]
+    iz = props["Iz_m4"]
+    c = d / 2.0
+    mean_diameter = d - t
+    net_pressure = p_int - p_ext
+    pressure_longitudinal = net_pressure * mean_diameter / (4.0 * t)
+    hoop = net_pressure * mean_diameter / (2.0 * t)
+    rows = []
+    for index in range(count):
+        theta = 2.0 * math.pi * index / count
+        y = c * math.cos(theta)
+        z = c * math.sin(theta)
+        sigma_axial = values["axial_force_N"] / area
+        sigma_my = values["My_Nm"] * z / iy
+        sigma_mz = values["Mz_Nm"] * y / iz
+        sigma_longitudinal = sigma_axial + sigma_my + sigma_mz + pressure_longitudinal
+        rows.append({
+            "station_index": index,
+            "theta_rad": theta,
+            "y_m": y,
+            "z_m": z,
+            "sigma_axial_Pa": sigma_axial,
+            "sigma_bending_My_Pa": sigma_my,
+            "sigma_bending_Mz_Pa": sigma_mz,
+            "sigma_longitudinal_Pa": sigma_longitudinal,
+            "sigma_hoop_Pa": hoop,
+        })
+    longitudinal_values = [row["sigma_longitudinal_Pa"] for row in rows]
+    max_index = max(range(count), key=lambda i: longitudinal_values[i])
+    min_index = min(range(count), key=lambda i: longitudinal_values[i])
+    return {
+        "classification": "SIGNED_PIPE_SECTION_NORMAL_STRESS_DISTRIBUTION_NOT_CODE_CHECK",
+        "coordinate_convention": "y=c*cos(theta), z=c*sin(theta); sigma_x=N/A+My*z/Iy+Mz*y/Iz",
+        "station_count": count,
+        "stations": rows,
+        "max_tensile_longitudinal_stress_Pa": longitudinal_values[max_index],
+        "max_tensile_station_index": max_index,
+        "max_compressive_longitudinal_stress_Pa": longitudinal_values[min_index],
+        "max_compressive_station_index": min_index,
+        "hoop_normal_stress_Pa": hoop,
+        "net_internal_pressure_Pa": net_pressure,
+        "engineering_status": "REVIEW REQUIRED",
+        "limitations": [
+            "Elastic beam-section normal stress only; no local shell, weld or joint stress concentration.",
+            "Thin-wall closed-end pressure membrane approximation; no thick-cylinder or external-pressure collapse solution.",
+            "No transverse shear or torsional shear distribution is included in these normal-stress stations.",
+            "No API RP 2A resistance equation, resistance factor or acceptance criterion is applied.",
+        ],
+    }
+
+
 def combined_load_interaction_screen(profile, material, actions, poisson_ratio=0.3):
     """Elastic plane-stress interaction for tubular pressure plus beam actions; non-code."""
     props=section_properties(profile)
