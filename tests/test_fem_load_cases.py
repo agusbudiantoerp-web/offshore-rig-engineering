@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 from engineering_validation.geometry.fem_frame import assemble_global_stiffness
-from engineering_validation.geometry.main_structure_model import build_custom_pipe_rack
+from engineering_validation.geometry.main_structure_model import build_custom_pipe_rack, build_template
 from engineering_validation.geometry.fem_load_cases import (
     wave_number, build_load_case, solve_load_case, member_stress_envelope, combine_load_cases,
 )
@@ -1923,6 +1923,112 @@ class FEMLoadCaseTests(unittest.TestCase):
             else:
                 np.testing.assert_allclose(roof, reference[0], rtol=5e-8, atol=1e-10)
                 np.testing.assert_allclose(reactions, reference[1], rtol=5e-8, atol=1e-5)
+
+    def test_fixed_jacket_response_is_invariant_to_member_mesh_subdivision(self):
+        # Subdivide every member of a tapered four-leg jacket while preserving
+        # original joints, member properties, supports and nodal loading.
+        profile = {
+            "profile_id": "JACKET_MESH_PIPE",
+            "section_shape": "PIPE",
+            "outer_diameter_m": 1.0,
+            "wall_thickness_m": 0.04,
+            "elastic_modulus_mpa": 200000.0,
+            "density_kg_m3": 7850.0,
+        }
+        base_joints, base_members = build_template(
+            "Fixed jacket (4-leg, tapered)",
+            bay_x_m=12.0, bay_y_m=10.0,
+            top_bay_x_m=8.0, top_bay_y_m=6.0,
+            height_m=24.0, bays_z=3,
+            profile=profile,
+        )
+        coordinates = {
+            row["joint_id"]: np.asarray(
+                [row["x_m"], row["y_m"], row["z_m"]], dtype=float
+            )
+            for row in base_joints
+        }
+        base_supports = {
+            jid: [True] * 6 for jid, xyz in coordinates.items()
+            if abs(xyz[2]) < 1e-12
+        }
+        top_ids = sorted(
+            jid for jid, xyz in coordinates.items()
+            if abs(xyz[2] - 24.0) < 1e-12
+        )
+        applied = {
+            jid: [25000.0, 12000.0, -50000.0, 0.0, 0.0, 0.0]
+            for jid in top_ids
+        }
+
+        reference = None
+        for subdivisions in (1, 2, 4):
+            with self.subTest(subdivisions=subdivisions):
+                joints = [dict(row) for row in base_joints]
+                members = []
+                for member_index, member in enumerate(base_members):
+                    p0 = coordinates[member["start_joint"]]
+                    p1 = coordinates[member["end_joint"]]
+                    previous = member["start_joint"]
+                    delta = p1 - p0
+                    local_y = (
+                        "GLOBAL_X"
+                        if abs(delta[0]) < 1e-12 and abs(delta[1]) < 1e-12
+                        else "GLOBAL_Z"
+                    )
+                    for segment in range(1, subdivisions + 1):
+                        if segment == subdivisions:
+                            current = member["end_joint"]
+                        else:
+                            current = f"JACKET_MESH_{subdivisions}_{member_index}_{segment}"
+                            xyz = p0 + (p1 - p0) * (segment / subdivisions)
+                            joints.append({
+                                "joint_id": current,
+                                "x_m": float(xyz[0]),
+                                "y_m": float(xyz[1]),
+                                "z_m": float(xyz[2]),
+                            })
+                        row = dict(member)
+                        row["member_id"] = f"{member['member_id']}_S{segment}"
+                        row["start_joint"] = previous
+                        row["end_joint"] = current
+                        row["profile_id"] = profile["profile_id"]
+                        row["local_y_reference"] = local_y
+                        members.append(row)
+                        previous = current
+
+                model = {
+                    "schema_version": "2.1",
+                    "joints": joints,
+                    "members": members,
+                    "profile_catalog": [profile],
+                }
+                assembly = assemble_global_stiffness(model)
+                load = build_load_case(model, assembly, {
+                    "case_id": f"JACKET_MESH_{subdivisions}",
+                    "type": "LIVE",
+                    "manual_nodal_loads": applied,
+                })
+                result = solve_load_case(assembly, load, base_supports)
+                roof = np.concatenate([
+                    np.asarray(result["joint_displacements"][jid], dtype=float)
+                    for jid in top_ids
+                ])
+                reactions = np.concatenate([
+                    np.asarray(result["support_reactions"][jid], dtype=float)
+                    for jid in sorted(base_supports)
+                ])
+                self.assertTrue(np.all(np.isfinite(roof)))
+                self.assertTrue(np.all(np.isfinite(reactions)))
+                self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
+                self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
+                self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+                if reference is None:
+                    reference = (roof, reactions)
+                else:
+                    np.testing.assert_allclose(roof, reference[0], rtol=5e-8, atol=1e-10)
+                    np.testing.assert_allclose(reactions, reference[1], rtol=5e-8, atol=1e-5)
+
 
 if __name__=="__main__":
     unittest.main()
