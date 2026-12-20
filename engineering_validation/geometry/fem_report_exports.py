@@ -29,6 +29,24 @@ def _rows(results, diagrams, stresses):
     return out
 
 
+
+def _end_action_rows(results, diagrams):
+    """Return recovered start/end section resultants for explicit report traceability."""
+    rows=[]
+    components=(("N_N","N_N"),("Vy_N","Vy_N"),("Vz_N","Vz_N"),
+                ("T_Nm","T_Nm"),("My_Nm","My_Nm"),("Mz_Nm","Mz_Nm"))
+    for result in results:
+        case_id=str(result["case_id"])
+        for diagram in diagrams.get(case_id,[]):
+            for end_name,index in (("START",0),("END",-1)):
+                row={"case_id":case_id,"member_id":str(diagram["member_id"]),
+                     "end":end_name,"x_m":float(diagram["x_m"][index])}
+                for key,label in components:
+                    row[label]=float(diagram[key][index])
+                rows.append(row)
+    return rows
+
+
 def export_fem_xlsx(model, results, diagrams, stresses, combination=None) -> bytes:
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill, Alignment
@@ -50,6 +68,11 @@ def export_fem_xlsx(model, results, diagrams, stresses, combination=None) -> byt
         for item in items:
             for i,x in enumerate(item["x_m"]):
                 stations.append([cid,item["member_id"],i,item["x_over_L"][i],x,item["N_N"][i],item["Vy_N"][i],item["Vz_N"][i],item["T_Nm"][i],item["My_Nm"][i],item["Mz_Nm"][i],item["max_abs_normal_stress_Pa"][i]/1e6,item["estimated_max_shear_stress_Pa"][i]/1e6,item["max_von_mises_Pa"][i]/1e6])
+    end_sheet=wb.create_sheet("End Actions")
+    end_headers=["case_id","member_id","end","x_m","N_N","Vy_N","Vz_N","T_Nm","My_Nm","Mz_Nm"]
+    end_sheet.append(end_headers)
+    for row in _end_action_rows(results,diagrams):
+        end_sheet.append([row.get(key) for key in end_headers])
     for sheet in wb.worksheets:
         sheet.freeze_panes="A2"; sheet.auto_filter.ref=sheet.dimensions
         for cell in sheet[1]:
@@ -79,6 +102,12 @@ def export_fem_docx(model, results, diagrams, stresses, combination=None) -> byt
         for mid,d in dmap.items():
             vals=[mid,f'{max(map(abs,d["N_N"])):.3g}',f'{max(map(abs,d["My_Nm"])):.3g}',f'{max(map(abs,d["Mz_Nm"])):.3g}',f'{max(d["max_von_mises_Pa"])/1e6:.3g}']
             for cell,val in zip(table.add_row().cells,vals): cell.text=val
+        doc.add_heading("Recovered member end actions",2)
+        end_table=doc.add_table(rows=1, cols=8); end_table.style="Light Shading Accent 1"
+        for cell,val in zip(end_table.rows[0].cells,["Member","End","N (N)","Vy (N)","Vz (N)","T (Nm)","My (Nm)","Mz (Nm)"]): cell.text=val
+        for row in _end_action_rows([r],diagrams):
+            vals=[row["member_id"],row["end"],f'{row["N_N"]:.6g}',f'{row["Vy_N"]:.6g}',f'{row["Vz_N"]:.6g}',f'{row["T_Nm"]:.6g}',f'{row["My_Nm"]:.6g}',f'{row["Mz_Nm"]:.6g}']
+            for cell,val in zip(end_table.add_row().cells,vals): cell.text=val
     if combination:
         doc.add_heading("User-defined linear combination",1)
         doc.add_paragraph(json.dumps(combination.get("combination_factors",[])))
@@ -102,7 +131,16 @@ def export_fem_pdf(model, results, diagrams, stresses, combination=None) -> byte
             table_data.append([d["member_id"],f'{max(map(abs,d["N_N"])):.3g}',f'{max(map(abs,d["Vy_N"])):.3g}',f'{max(map(abs,d["Vz_N"])):.3g}',f'{max(map(abs,d["T_Nm"])):.3g}',f'{max(map(abs,d["My_Nm"])):.3g}',f'{max(map(abs,d["Mz_Nm"])):.3g}',f'{max(d["max_von_mises_Pa"])/1e6:.3g}'])
         table=Table(table_data,repeatRows=1)
         table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#26364A")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("GRID",(0,0),(-1,-1),0.25,colors.grey),("FONTSIZE",(0,0),(-1,-1),7),("VALIGN",(0,0),(-1,-1),"MIDDLE")]))
-        story.extend([table,Spacer(1,12)])
+        story.extend([table,Spacer(1,8),
+            Paragraph("Recovered member end actions",styles["Heading3"])])
+        end_data=[["Member","End","N (N)","Vy (N)","Vz (N)","T (Nm)","My (Nm)","Mz (Nm)"]]
+        for row in _end_action_rows([r],diagrams):
+            end_data.append([row["member_id"],row["end"],*[f'{row[key]:.3g}' for key in ("N_N","Vy_N","Vz_N","T_Nm","My_Nm","Mz_Nm")]])
+        end_table=Table(end_data,repeatRows=1)
+        end_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#26364A")),
+            ("TEXTCOLOR",(0,0),(-1,0),colors.white),("GRID",(0,0),(-1,-1),0.25,colors.grey),
+            ("FONTSIZE",(0,0),(-1,-1),7),("VALIGN",(0,0),(-1,-1),"MIDDLE")]))
+        story.extend([end_table,Spacer(1,12)])
     if combination:
         story.append(Paragraph("User-defined linear combination",styles["Heading2"]))
         story.append(Paragraph(json.dumps(combination.get("combination_factors",[])),styles["BodyText"]))
