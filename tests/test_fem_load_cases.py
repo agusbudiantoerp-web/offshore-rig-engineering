@@ -2123,6 +2123,96 @@ class FEMLoadCaseTests(unittest.TestCase):
         )
 
 
+    def test_fixed_jacket_rhs_response_is_invariant_to_member_end_orientation(self):
+        # Anisotropic RHS members exercise local-axis transformation and section
+        # roll handling. Reversing each member must preserve global response.
+        profile = {
+            "profile_id": "JACKET_ORIENTATION_RHS",
+            "section_shape": "RHS",
+            "section_width_m": 0.60,
+            "section_depth_m": 0.30,
+            "wall_thickness_m": 0.020,
+            "elastic_modulus_mpa": 200000.0,
+            "density_kg_m3": 7850.0,
+        }
+        base_joints, base_members = build_template(
+            "Fixed jacket (4-leg, tapered)",
+            bay_x_m=12.0, bay_y_m=10.0,
+            top_bay_x_m=8.0, top_bay_y_m=6.0,
+            height_m=24.0, bays_z=3,
+            profile=profile,
+        )
+        coordinates = {
+            row["joint_id"]: np.asarray(
+                [row["x_m"], row["y_m"], row["z_m"]], dtype=float
+            )
+            for row in base_joints
+        }
+        supports = {
+            jid: [True] * 6 for jid, xyz in coordinates.items()
+            if abs(xyz[2]) < 1e-12
+        }
+        top_ids = sorted(
+            jid for jid, xyz in coordinates.items()
+            if abs(xyz[2] - 24.0) < 1e-12
+        )
+        applied = {
+            jid: [18000.0, -9000.0, -35000.0, 500.0, -250.0, 100.0]
+            for jid in top_ids
+        }
+        responses = []
+        for reverse in (False, True):
+            members = []
+            for member in base_members:
+                row = dict(member)
+                start, end = row["start_joint"], row["end_joint"]
+                delta = coordinates[end] - coordinates[start]
+                row["profile_id"] = profile["profile_id"]
+                row["local_y_reference"] = (
+                    "GLOBAL_X"
+                    if abs(delta[0]) < 1e-12 and abs(delta[1]) < 1e-12
+                    else "GLOBAL_Z"
+                )
+                row["section_roll_deg"] = 23.0
+                if reverse:
+                    row["start_joint"], row["end_joint"] = end, start
+                members.append(row)
+            model = {
+                "schema_version": "2.1",
+                "joints": [dict(row) for row in base_joints],
+                "members": members,
+                "profile_catalog": [profile],
+            }
+            assembly = assemble_global_stiffness(model)
+            case = build_load_case(model, assembly, {
+                "case_id": "JACKET_RHS_REVERSED" if reverse else "JACKET_RHS_BASE",
+                "type": "LIVE",
+                "manual_nodal_loads": applied,
+            })
+            result = solve_load_case(assembly, case, supports)
+            displacement = np.concatenate([
+                np.asarray(result["joint_displacements"][jid], dtype=float)
+                for jid in sorted(coordinates)
+            ])
+            reactions = np.concatenate([
+                np.asarray(result["support_reactions"][jid], dtype=float)
+                for jid in sorted(supports)
+            ])
+            self.assertTrue(np.all(np.isfinite(displacement)))
+            self.assertTrue(np.all(np.isfinite(reactions)))
+            self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
+            self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
+            self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+            responses.append((displacement, reactions))
+
+        np.testing.assert_allclose(
+            responses[1][0], responses[0][0], rtol=2e-8, atol=1e-10
+        )
+        np.testing.assert_allclose(
+            responses[1][1], responses[0][1], rtol=2e-8, atol=1e-5
+        )
+
+
 if __name__=="__main__":
     unittest.main()
 
