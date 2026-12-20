@@ -1438,6 +1438,17 @@ class FEMLoadCaseTests(unittest.TestCase):
                                     f"x/L={cut:.12g}, crossing={crossing:.12g}"
                                 ),
                             )
+        # The far-end recovered section resultants must close against the
+        # solver's far-end element actions, including across wet/dry load jumps.
+        recovered_far_end = np.asarray([
+            diagram["N_N"][-1], diagram["Vy_N"][-1],
+            diagram["Vz_N"][-1], diagram["T_Nm"][-1],
+            diagram["My_Nm"][-1], diagram["Mz_Nm"][-1],
+        ], dtype=float)
+        np.testing.assert_allclose(
+            recovered_far_end, end[1], rtol=2e-7, atol=2e-5,
+            err_msg="Morison recovered far-end actions do not close.",
+        )
         self.assertEqual(case["engineering_status"], "REVIEW REQUIRED")
 
 
