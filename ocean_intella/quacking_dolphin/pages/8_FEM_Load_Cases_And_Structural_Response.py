@@ -279,12 +279,26 @@ if (solved and ass is not None
             [72, 144, 288, 576], index=1,
             key=f"s5_pipe_angular_count_{selected}_{mid}",
         )
+        pressure_col_1, pressure_col_2 = st.columns(2)
+        internal_pressure_mpa = pressure_col_1.number_input(
+            "Internal pressure (MPa)", min_value=0.0, max_value=1000.0,
+            value=0.0, step=0.1, format="%.3f",
+            key=f"s5_pipe_internal_pressure_{selected}_{mid}",
+        )
+        external_pressure_mpa = pressure_col_2.number_input(
+            "External pressure (MPa)", min_value=0.0, max_value=1000.0,
+            value=0.0, step=0.1, format="%.3f",
+            key=f"s5_pipe_external_pressure_{selected}_{mid}",
+        )
+        st.caption("Pressure inputs are independent screening inputs for thin-wall membrane stress only; they are not hydrostatic load generation or external-pressure collapse checks.")
         try:
             circumferential = pipe_circumferential_stress_distribution(
                 selected_profile,
                 axial_force_N=float(d["N_N"][station_index]),
                 My_Nm=float(d["My_Nm"][station_index]),
                 Mz_Nm=float(d["Mz_Nm"][station_index]),
+                internal_pressure_pa=float(internal_pressure_mpa) * 1e6,
+                external_pressure_pa=float(external_pressure_mpa) * 1e6,
                 station_count=int(angular_count),
             )
             circumferential_report = {
@@ -296,6 +310,8 @@ if (solved and ass is not None
                 "axial_force_N": float(d["N_N"][station_index]),
                 "My_Nm": float(d["My_Nm"][station_index]),
                 "Mz_Nm": float(d["Mz_Nm"][station_index]),
+                "internal_pressure_pa": float(internal_pressure_mpa) * 1e6,
+                "external_pressure_pa": float(external_pressure_mpa) * 1e6,
                 "station_count": int(angular_count),
             }
             c1, c2, c3 = st.columns(3)
