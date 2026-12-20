@@ -3054,6 +3054,124 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertEqual(diagram["engineering_status"], "REVIEW REQUIRED")
 
 
+    def test_rhs_section_roll_stress_recovery_matches_independent_four_corner_calculation(self):
+        # Check all four extreme-fibre stress corners for a non-square RHS.
+        # Run two section-roll orientations so the recovered local My/Mz
+        # components are checked against the corresponding section inertias.
+        profile = {
+            "profile_id": "RHS_STRESS",
+            "section_shape": "RHS",
+            "section_width_m": 0.60,
+            "section_depth_m": 0.30,
+            "wall_thickness_m": 0.02,
+            "elastic_modulus_mpa": 200000.0,
+            "density_kg_m3": 7850.0,
+        }
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": -10.0},
+            {"joint_id": "B", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+        ]
+        member = {
+            "member_id": "RHS_MEMBER",
+            "start_joint": "A",
+            "end_joint": "B",
+            "profile_id": "RHS_STRESS",
+            "local_y_reference": "GLOBAL_X",
+        }
+        global_load = [120.0, -80.0, 45.0]
+        observed_corner_stresses = []
+
+        for roll in (0.0, 90.0):
+            model = {
+                "schema_version": "2.1",
+                "joints": joints,
+                "members": [{**member, "section_roll_deg": roll}],
+                "profile_catalog": [profile],
+            }
+            assembly = assemble_global_stiffness(model)
+            case = build_load_case(model, assembly, {
+                "case_id": f"RHS_ROLL_{int(roll)}",
+                "type": "LIVE",
+                "member_load_global_N_per_m": global_load,
+            })
+            result = solve_load_case(assembly, case, {"A": [True] * 6})
+            diagram = recover_member_force_diagrams(
+                model, assembly, result, case, stations=61
+            )[0]
+
+            section = assembly["element_data"][0]["section_properties"]
+            area = float(section["area_m2"])
+            iy = float(section["Iy_m4"])
+            iz = float(section["Iz_m4"])
+            cy = float(profile["section_width_m"]) / 2.0
+            cz = float(profile["section_depth_m"]) / 2.0
+            n = np.asarray(diagram["N_N"], dtype=float)
+            vy = np.asarray(diagram["Vy_N"], dtype=float)
+            vz = np.asarray(diagram["Vz_N"], dtype=float)
+            torque = np.asarray(diagram["T_Nm"], dtype=float)
+            my = np.asarray(diagram["My_Nm"], dtype=float)
+            mz = np.asarray(diagram["Mz_Nm"], dtype=float)
+
+            expected_corners = np.column_stack((
+                n / area + my * cz / iy + mz * cy / iz,
+                n / area + my * cz / iy - mz * cy / iz,
+                n / area - my * cz / iy + mz * cy / iz,
+                n / area - my * cz / iy - mz * cy / iz,
+            ))
+            shear_area_y = 2.0 * profile["wall_thickness_m"] * (
+                profile["section_depth_m"] - 2.0 * profile["wall_thickness_m"]
+            )
+            shear_area_z = 2.0 * profile["wall_thickness_m"] * (
+                profile["section_width_m"] - 2.0 * profile["wall_thickness_m"]
+            )
+            transverse_shear = 1.5 * np.maximum(
+                np.abs(vy) / shear_area_y, np.abs(vz) / shear_area_z
+            )
+            median_area = (
+                profile["section_width_m"] - profile["wall_thickness_m"]
+            ) * (
+                profile["section_depth_m"] - profile["wall_thickness_m"]
+            )
+            torsional_shear = np.abs(torque) / (
+                2.0 * median_area * profile["wall_thickness_m"]
+            )
+            combined_shear = np.hypot(transverse_shear, torsional_shear)
+            expected_vm_corners = np.sqrt(
+                expected_corners**2 + 3.0 * combined_shear[:, None]**2
+            )
+
+            np.testing.assert_allclose(
+                diagram["normal_stress_corner_Pa"], expected_corners,
+                rtol=2e-12, atol=1e-8,
+            )
+            np.testing.assert_allclose(
+                diagram["von_mises_corner_Pa"], expected_vm_corners,
+                rtol=2e-12, atol=1e-8,
+            )
+            np.testing.assert_allclose(
+                diagram["max_abs_normal_stress_Pa"],
+                np.max(np.abs(expected_corners), axis=1),
+                rtol=2e-12, atol=1e-8,
+            )
+            np.testing.assert_allclose(
+                diagram["max_von_mises_Pa"],
+                np.max(expected_vm_corners, axis=1),
+                rtol=2e-12, atol=1e-8,
+            )
+            self.assertGreater(float(np.max(np.abs(my))), 0.0)
+            self.assertGreater(float(np.max(np.abs(mz))), 0.0)
+            self.assertTrue(np.all(np.isfinite(expected_vm_corners)))
+            self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
+            self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
+            self.assertEqual(diagram["engineering_status"], "REVIEW REQUIRED")
+            observed_corner_stresses.append(expected_corners)
+
+        self.assertFalse(np.allclose(
+            observed_corner_stresses[0], observed_corner_stresses[1],
+            rtol=1e-7, atol=1e-5,
+        ))
+
+
 if __name__=="__main__":
     unittest.main()
 
