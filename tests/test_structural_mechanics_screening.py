@@ -268,7 +268,7 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
         self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
         self.assertIn("NOT_CODE_CHECK", result["classification"])
 
-    def test_pipe_combined_screen_rejects_external_pressure_only_as_invalid_sign_convention(self):
+    def test_pipe_combined_screen_reports_external_pressure_as_negative_net_pressure(self):
         # Pressures are entered as non-negative magnitudes; external pressure
         # is carried separately and subtracted from internal pressure.
         result = combined_load_interaction_screen(
