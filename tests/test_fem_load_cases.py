@@ -1875,6 +1875,14 @@ class FEMLoadCaseTests(unittest.TestCase):
                     row["member_id"] = f"{member['member_id']}_S{segment}"
                     row["start_joint"] = previous
                     row["end_joint"] = current
+                    # The generator's vertical columns need a horizontal
+                    # local-y reference; GLOBAL_Z is parallel to those axes.
+                    delta = p1 - p0
+                    row["local_y_reference"] = (
+                        "GLOBAL_X"
+                        if abs(delta[0]) < 1e-12 and abs(delta[1]) < 1e-12
+                        else "GLOBAL_Z"
+                    )
                     members.append(row)
                     previous = current
 
