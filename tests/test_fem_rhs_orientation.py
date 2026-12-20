@@ -108,5 +108,66 @@ class RHSSectionRollBenchmarkTests(unittest.TestCase):
         )
 
 
+    def test_reversing_global_distributed_load_reverses_linear_response(self):
+        length = 8.0
+        profile = {
+            "profile_id": "RHS_LOAD_SIGN",
+            "section_shape": "RHS",
+            "section_width_m": 0.60,
+            "section_depth_m": 0.30,
+            "wall_thickness_m": 0.020,
+            "elastic_modulus_mpa": 200000.0,
+            "density_kg_m3": 7850.0,
+        }
+        model = {
+            "schema_version": "2.1",
+            "joints": [
+                {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+                {"joint_id": "B", "x_m": 0.0, "y_m": 0.0, "z_m": length},
+            ],
+            "members": [{
+                "member_id": "RHS_LOAD_SIGN",
+                "start_joint": "A",
+                "end_joint": "B",
+                "profile_id": profile["profile_id"],
+                "local_y_reference": "GLOBAL_X",
+                "section_roll_deg": 23.0,
+            }],
+            "profile_catalog": [profile],
+        }
+        assembly = assemble_global_stiffness(model)
+        load = np.array([120.0, -45.0, 30.0])
+        results = []
+        for sign in (1.0, -1.0):
+            case = build_load_case(model, assembly, {
+                "case_id": f"RHS_SIGN_{int(sign)}",
+                "type": "LIVE",
+                "member_load_global_N_per_m": (sign * load).tolist(),
+            })
+            results.append(
+                solve_load_case(assembly, case, {"A": [True] * 6})
+            )
+
+        for jid in ("A", "B"):
+            np.testing.assert_allclose(
+                results[1]["joint_displacements"][jid],
+                -np.asarray(results[0]["joint_displacements"][jid]),
+                rtol=2e-9, atol=1e-11,
+            )
+            np.testing.assert_allclose(
+                results[1]["support_reactions"][jid],
+                -np.asarray(results[0]["support_reactions"][jid]),
+                rtol=2e-9, atol=1e-7,
+            )
+        for result in results:
+            self.assertLess(
+                result["global_equilibrium"]["force_residual_N"], 1e-5
+            )
+            self.assertLess(
+                result["global_equilibrium"]["moment_residual_Nm"], 1e-4
+            )
+            self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
+
 if __name__ == "__main__":
     unittest.main()
