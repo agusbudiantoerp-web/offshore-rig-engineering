@@ -2173,7 +2173,9 @@ class FEMLoadCaseTests(unittest.TestCase):
                     if abs(delta[0]) < 1e-12 and abs(delta[1]) < 1e-12
                     else "GLOBAL_Z"
                 )
-                row["section_roll_deg"] = 23.0
+                # Reversing local x also reverses local z. Negate roll
+                # to preserve the same physical section orientation.
+                row["section_roll_deg"] = -23.0 if reverse else 23.0
                 if reverse:
                     row["start_joint"], row["end_joint"] = end, start
                 members.append(row)
