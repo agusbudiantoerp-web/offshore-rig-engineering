@@ -117,5 +117,64 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             mechanics_member_screen(self.member,self.profile,{"tension_N":-1})
 
+    def test_euler_buckling_screen_scales_with_effective_length_factor_squared(self):
+        from engineering_validation.geometry.fem_frame import section_properties
+        props = section_properties(self.profile)
+        E = self.member["material_properties"]["elastic_modulus_mpa"] * 1e6
+        L = self.member["length_m"]
+        expected_y = math.pi**2 * E * props["Iy_m4"] / L**2
+        expected_z = math.pi**2 * E * props["Iz_m4"] / L**2
+
+        import math
+        base = mechanics_member_screen(
+            self.member, self.profile, {"compression_N": 10000.0},
+            effective_length_factor=1.0,
+        )
+        doubled = mechanics_member_screen(
+            self.member, self.profile, {"compression_N": 10000.0},
+            effective_length_factor=2.0,
+        )
+        self.assertAlmostEqual(
+            base["elastic_euler_buckling_load_about_y_N"], expected_y,
+            delta=abs(expected_y) * 1e-12,
+        )
+        self.assertAlmostEqual(
+            base["elastic_euler_buckling_load_about_z_N"], expected_z,
+            delta=abs(expected_z) * 1e-12,
+        )
+        self.assertAlmostEqual(
+            doubled["elastic_euler_buckling_load_about_y_N"],
+            base["elastic_euler_buckling_load_about_y_N"] / 4.0,
+            delta=abs(expected_y) * 1e-12,
+        )
+        self.assertAlmostEqual(
+            doubled["elastic_euler_buckling_load_about_z_N"],
+            base["elastic_euler_buckling_load_about_z_N"] / 4.0,
+            delta=abs(expected_z) * 1e-12,
+        )
+        self.assertAlmostEqual(
+            doubled["slenderness_KL_over_r"],
+            2.0 * base["slenderness_KL_over_r"],
+            delta=1e-12,
+        )
+        self.assertEqual(doubled["engineering_status"], "REVIEW REQUIRED")
+
+    def test_mechanics_screening_flexure_sum_uses_both_elastic_section_moduli(self):
+        from engineering_validation.geometry.fem_frame import section_properties
+        props = section_properties(self.profile)
+        fy = self.profile["fy_mpa"] * 1e6
+        sy = props["Iy_m4"] / (self.profile["outer_diameter_m"] / 2.0)
+        sz = props["Iz_m4"] / (self.profile["outer_diameter_m"] / 2.0)
+        my, mz = 12000.0, 7000.0
+        result = mechanics_member_screen(
+            self.member, self.profile, {"My_Nm": my, "Mz_Nm": mz}
+        )
+        expected = my / (fy * sy) + mz / (fy * sz)
+        self.assertAlmostEqual(
+            result["flexure_elastic_yield_ratio_sum"], expected,
+            delta=abs(expected) * 1e-12,
+        )
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
 if __name__=="__main__":
     unittest.main()
