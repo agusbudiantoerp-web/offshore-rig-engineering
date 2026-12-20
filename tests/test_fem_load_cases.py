@@ -2859,6 +2859,48 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
 
 
+    def test_cantilever_recovered_peak_bending_moment_matches_closed_form_across_station_counts(self):
+        q = 100.0
+        length = 10.0
+        case = build_load_case(self.model, self.assembly, {
+            "case_id": "CANTILEVER_RECOVERY_PEAK",
+            "type": "LIVE",
+            "member_load_global_N_per_m": [q, 0.0, 0.0],
+        })
+        result = solve_load_case(self.assembly, case, self.restraints)
+        expected_peak_moment = q * length**2 / 2.0
+        peak_moments = []
+        peak_stresses = []
+        for count in (21, 41, 81, 161, 401):
+            diagram = recover_member_force_diagrams(
+                self.model, self.assembly, result, case, stations=count
+            )[0]
+            moment = np.asarray(diagram["Mz_Nm"], dtype=float)
+            stress = np.asarray(diagram["max_abs_normal_stress_Pa"], dtype=float)
+            peak_moments.append(float(np.max(np.abs(moment))))
+            peak_stresses.append(float(np.max(stress)))
+            self.assertEqual(len(moment), count)
+            self.assertTrue(np.all(np.isfinite(moment)))
+            self.assertTrue(np.all(np.isfinite(stress)))
+            self.assertEqual(diagram["engineering_status"], "REVIEW REQUIRED")
+
+        # The cantilever's peak bending moment occurs at the fixed endpoint,
+        # which is present in every station grid. This is an analytical
+        # recovery benchmark, not a general claim that arbitrary interior
+        # stress extrema are station-independent.
+        np.testing.assert_allclose(
+            peak_moments, np.full(len(peak_moments), expected_peak_moment),
+            rtol=2e-9, atol=2e-6,
+        )
+        self.assertTrue(all(value > 0.0 for value in peak_stresses))
+        np.testing.assert_allclose(
+            peak_stresses, np.full(len(peak_stresses), peak_stresses[0]),
+            rtol=2e-9, atol=2e-5,
+        )
+        self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
+        self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
+
+
 if __name__=="__main__":
     unittest.main()
 
