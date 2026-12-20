@@ -2617,6 +2617,34 @@ class FEMLoadCaseTests(unittest.TestCase):
             self.assertAlmostEqual(
                 float(diagram["Vz_N"][-1]), expected_vz_end, delta=2e-5
             )
+
+            # Independent station-wise integration of the recovered shears
+            # must reproduce the recovered bending-moment change.
+            integral_vy = float(np.sum(
+                0.5 * (np.asarray(diagram["Vy_N"][:-1]) +
+                       np.asarray(diagram["Vy_N"][1:])) * np.diff(x)
+            ))
+            integral_vz = float(np.sum(
+                0.5 * (np.asarray(diagram["Vz_N"][:-1]) +
+                       np.asarray(diagram["Vz_N"][1:])) * np.diff(x)
+            ))
+            expected_mz_end = float(diagram["Mz_Nm"][0]) - integral_vy
+            expected_my_end = float(diagram["My_Nm"][0]) + integral_vz
+            self.assertAlmostEqual(
+                float(diagram["Mz_Nm"][-1]), expected_mz_end, delta=2e-2
+            )
+            self.assertAlmostEqual(
+                float(diagram["My_Nm"][-1]), expected_my_end, delta=2e-2
+            )
+
+            # No distributed torsional line action exists in this load case;
+            # therefore recovered torque must remain constant spanwise.
+            torque = np.asarray(diagram["T_Nm"], dtype=float)
+            self.assertTrue(np.all(np.isfinite(torque)))
+            np.testing.assert_allclose(
+                torque, np.full_like(torque, -end_actions[0, 3]),
+                rtol=1e-12, atol=1e-8,
+            )
             self.assertTrue(np.all(np.isfinite(diagram["max_von_mises_Pa"])))
             self.assertEqual(diagram["engineering_status"], "REVIEW REQUIRED")
 
