@@ -242,6 +242,23 @@ if (solved and ass is not None
         force.add_trace(go.Scatter(x=d["x_m"],y=d[key],mode="lines",name=label))
     force.update_layout(height=420,xaxis_title="Position along member (m)",yaxis_title="Local resultant (N / Nm)",hovermode="x unified")
     st.subheader("4 · Spanwise member force diagrams"); st.plotly_chart(force,use_container_width=True)
+    st.subheader("4A · Recovered member end actions")
+    st.caption("Values are recovered at the member START and END stations in the member local axes. They are reported alongside, not instead of, the spanwise diagrams.")
+    end_action_rows=[]
+    for end_label, station_index in (("START",0),("END",-1)):
+        end_action_rows.append({
+            "case_id": selected,
+            "member_id": mid,
+            "end": end_label,
+            "x_m": float(d["x_m"][station_index]),
+            "N_N": float(d["N_N"][station_index]),
+            "Vy_N": float(d["Vy_N"][station_index]),
+            "Vz_N": float(d["Vz_N"][station_index]),
+            "T_Nm": float(d["T_Nm"][station_index]),
+            "My_Nm": float(d["My_Nm"][station_index]),
+            "Mz_Nm": float(d["Mz_Nm"][station_index]),
+        })
+    st.dataframe(pd.DataFrame(end_action_rows), use_container_width=True, hide_index=True)
     stressfig=go.Figure()
     for key,label in [("max_abs_normal_stress_Pa","Max normal MPa"),("estimated_max_shear_stress_Pa","Estimated shear MPa"),("max_von_mises_Pa","Estimated von Mises MPa")]:
         stressfig.add_trace(go.Scatter(x=d["x_m"],y=np.asarray(d[key])/1e6,mode="lines",name=label))
