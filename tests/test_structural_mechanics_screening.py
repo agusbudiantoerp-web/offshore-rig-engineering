@@ -312,6 +312,44 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
         self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
         self.assertIn("NOT_CODE_CHECK", result["classification"])
 
+    def test_pipe_circumferential_stress_extrema_converge_with_station_count(self):
+        import math
+        from engineering_validation.geometry.fem_frame import section_properties
+        do = self.profile["outer_diameter_m"]
+        area = section_properties(self.profile)["area_m2"]
+        inertia = section_properties(self.profile)["Iy_m4"]
+        axial, my, mz = 42000.0, 85000.0, -63000.0
+        exact_center = axial / area
+        exact_radius = math.hypot(my * (do / 2.0) / inertia,
+                                 mz * (do / 2.0) / inertia)
+        exact_max = exact_center + exact_radius
+        exact_min = exact_center - exact_radius
+        errors = []
+        for count in (72, 144, 288, 576):
+            result = pipe_circumferential_stress_distribution(
+                self.profile, axial, my, mz, station_count=count
+            )
+            errors.append((
+                abs(result["max_tensile_longitudinal_stress_Pa"] - exact_max),
+                abs(result["max_compressive_longitudinal_stress_Pa"] - exact_min),
+            ))
+        for previous, current in zip(errors, errors[1:]):
+            self.assertLessEqual(current[0], previous[0] + 1e-8)
+            self.assertLessEqual(current[1], previous[1] + 1e-8)
+        self.assertLess(errors[-1][0], 1.0)
+        self.assertLess(errors[-1][1], 1.0)
+
+    def test_pipe_circumferential_stress_is_uniform_without_bending(self):
+        result = pipe_circumferential_stress_distribution(
+            self.profile, axial_force_N=25000.0,
+            internal_pressure_pa=0.8e6, external_pressure_pa=0.1e6,
+            station_count=144,
+        )
+        values = [row["sigma_longitudinal_Pa"] for row in result["stations"]]
+        self.assertLess(max(values) - min(values), 1e-8)
+        self.assertEqual(result["max_tensile_station_index"], 0)
+        self.assertEqual(result["max_compressive_station_index"], 0)
+
     def test_pipe_circumferential_stress_distribution_reverses_bending_when_moment_sign_reverses(self):
         positive = pipe_circumferential_stress_distribution(
             self.profile, My_Nm=5000.0, station_count=360
