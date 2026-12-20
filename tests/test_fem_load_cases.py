@@ -2513,6 +2513,119 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
 
 
+    def test_fixed_jacket_spanwise_force_diagrams_close_member_equilibrium(self):
+        # Independently integrate the sampled local distributed loads and
+        # recovered shears along every vertical, horizontal and diagonal member.
+        profile = {
+            "profile_id": "JACKET_SPANWISE_EQUILIBRIUM_PIPE",
+            "section_shape": "PIPE",
+            "outer_diameter_m": 0.8,
+            "wall_thickness_m": 0.035,
+            "elastic_modulus_mpa": 200000.0,
+            "density_kg_m3": 7850.0,
+        }
+        joints, members = build_template(
+            "Fixed jacket (4-leg, tapered)",
+            bay_x_m=12.0, bay_y_m=10.0,
+            top_bay_x_m=8.0, top_bay_y_m=6.0,
+            height_m=24.0, bays_z=3,
+            profile=profile,
+        )
+        coordinates = {
+            row["joint_id"]: np.asarray(
+                [row["x_m"], row["y_m"], row["z_m"]], dtype=float
+            )
+            for row in joints
+        }
+        supports = {
+            jid: [True] * 6 for jid, xyz in coordinates.items()
+            if abs(xyz[2]) < 1e-12
+        }
+        model = {
+            "schema_version": "2.1",
+            "joints": [dict(row) for row in joints],
+            "members": [dict(row) for row in members],
+            "profile_catalog": [profile],
+        }
+        assembly = assemble_global_stiffness(model)
+        q_global = np.asarray([725.0, -315.0, 190.0])
+        case = build_load_case(model, assembly, {
+            "case_id": "JACKET_SPANWISE_MEMBER_EQUILIBRIUM",
+            "type": "LIVE",
+            "member_load_global_N_per_m": q_global.tolist(),
+        })
+        result = solve_load_case(assembly, case, supports)
+        diagrams = recover_member_force_diagrams(
+            model, assembly, result, case, stations=201
+        )
+        self.assertEqual(len(diagrams), len(members))
+        response_by_id = {
+            row["member_id"]: np.asarray(
+                row["end_actions_local_N_Nm"], dtype=float
+            ).reshape(2, 6)
+            for row in result["member_responses"]
+        }
+        distributed = case["element_distributed_load_local"]
+
+        checked_orientations = set()
+        for diagram in diagrams:
+            mid = diagram["member_id"]
+            member = next(row for row in members if row["member_id"] == mid)
+            start = coordinates[member["start_joint"]]
+            end = coordinates[member["end_joint"]]
+            length = float(np.linalg.norm(end - start))
+            direction = (end - start) / length
+            orientation = (
+                "vertical" if abs(direction[2]) > 1.0 - 1e-10
+                else "horizontal" if abs(direction[2]) < 1e-10
+                else "diagonal"
+            )
+            checked_orientations.add(orientation)
+
+            x = np.asarray(diagram["x_m"], dtype=float)
+            self.assertEqual(len(x), 201)
+            self.assertAlmostEqual(float(x[0]), 0.0, places=12)
+            self.assertAlmostEqual(float(x[-1]), length, places=10)
+            end_actions = response_by_id[mid]
+            np.testing.assert_allclose(
+                [diagram["N_N"][0], diagram["Vy_N"][0],
+                 diagram["Vz_N"][0], diagram["My_Nm"][0],
+                 diagram["Mz_Nm"][0], diagram["T_Nm"][0]],
+                [-end_actions[0, 0], -end_actions[0, 1],
+                 -end_actions[0, 2], -end_actions[0, 4],
+                 -end_actions[0, 5], -end_actions[0, 3]],
+                rtol=1e-10, atol=1e-8,
+            )
+
+            samples = distributed[mid]
+            sx = np.asarray([row["x_over_L"] for row in samples], dtype=float)
+            sq = np.asarray(
+                [row["q_local_N_per_m"] for row in samples], dtype=float
+            )
+            qx = np.interp(x / length, sx, sq[:, 0])
+            qy = np.interp(x / length, sx, sq[:, 1])
+            qz = np.interp(x / length, sx, sq[:, 2])
+            expected_n_end = -end_actions[0, 0] - np.trapezoid(qx, x)
+            expected_vy_end = -end_actions[0, 1] - np.trapezoid(qy, x)
+            expected_vz_end = -end_actions[0, 2] - np.trapezoid(qz, x)
+            self.assertAlmostEqual(
+                float(diagram["N_N"][-1]), expected_n_end, delta=2e-5
+            )
+            self.assertAlmostEqual(
+                float(diagram["Vy_N"][-1]), expected_vy_end, delta=2e-5
+            )
+            self.assertAlmostEqual(
+                float(diagram["Vz_N"][-1]), expected_vz_end, delta=2e-5
+            )
+            self.assertTrue(np.all(np.isfinite(diagram["max_von_mises_Pa"])))
+            self.assertEqual(diagram["engineering_status"], "REVIEW REQUIRED")
+
+        self.assertEqual(checked_orientations, {"vertical", "horizontal", "diagonal"})
+        self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
+        self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
+
 if __name__=="__main__":
     unittest.main()
 
