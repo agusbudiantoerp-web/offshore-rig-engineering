@@ -2813,6 +2813,52 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
 
 
+    def test_member_force_recovery_is_station_count_invariant_at_shared_stations(self):
+        # Recovery integrates the piecewise-linear load field between its
+        # actual load knots. Increasing the display/recovery station count
+        # must not change resultants at locations shared by both grids.
+        case = build_load_case(self.model, self.assembly, {
+            "case_id": "STATION_COUNT_LIVE",
+            "type": "LIVE",
+            "member_load_global_N_per_m": [125.0, -80.0, 45.0],
+        })
+        result = solve_load_case(self.assembly, case, self.restraints)
+        counts = (21, 41, 81, 161)
+        diagrams = {
+            count: recover_member_force_diagrams(
+                self.model, self.assembly, result, case, stations=count
+            )[0]
+            for count in counts
+        }
+        fields = ("N_N", "Vy_N", "Vz_N", "T_Nm", "My_Nm", "Mz_Nm")
+        # 21 stations are every 8th point on the 161-station grid;
+        # 41 are every 4th; 81 are every 2nd.
+        for coarse_count, stride in ((21, 8), (41, 4), (81, 2)):
+            coarse = diagrams[coarse_count]
+            fine = diagrams[161]
+            np.testing.assert_allclose(
+                coarse["x_over_L"],
+                np.asarray(fine["x_over_L"])[::stride],
+                rtol=0.0, atol=1e-14,
+            )
+            for field in fields:
+                np.testing.assert_allclose(
+                    coarse[field],
+                    np.asarray(fine[field])[::stride],
+                    rtol=2e-11, atol=2e-8,
+                    err_msg=(
+                        f"{field} changed at shared stations for "
+                        f"{coarse_count} versus 161 stations"
+                    ),
+                )
+        for count, diagram in diagrams.items():
+            self.assertEqual(len(diagram["x_over_L"]), count)
+            self.assertEqual(diagram["engineering_status"], "REVIEW REQUIRED")
+            self.assertTrue(np.all(np.isfinite(diagram["max_von_mises_Pa"])))
+        self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
+        self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
+
+
 if __name__=="__main__":
     unittest.main()
 
