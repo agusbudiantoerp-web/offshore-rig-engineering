@@ -2239,6 +2239,20 @@ class FEMLoadCaseTests(unittest.TestCase):
                 "manual_nodal_loads": applied,
             })
             result = solve_load_case(assembly, case, supports)
+            recovered = recover_member_force_diagrams(
+                model, assembly, result, case, stations=41
+            )
+            stress_by_member = {
+                row["member_id"]: {
+                    field: np.asarray(row[field], dtype=float)
+                    for field in (
+                        "max_abs_normal_stress_Pa",
+                        "estimated_max_shear_stress_Pa",
+                        "max_von_mises_Pa",
+                    )
+                }
+                for row in recovered
+            }
             displacement = np.concatenate([
                 np.asarray(result["joint_displacements"][jid], dtype=float)
                 for jid in sorted(coordinates)
@@ -2300,6 +2314,7 @@ class FEMLoadCaseTests(unittest.TestCase):
             for jid in top_ids
         }
         responses = []
+        stress_responses = []
         for reverse in (False, True):
             members = []
             for member in base_members:
@@ -2345,6 +2360,7 @@ class FEMLoadCaseTests(unittest.TestCase):
             self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
             self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
             responses.append((displacement, reactions))
+            stress_responses.append(stress_by_member)
 
         np.testing.assert_allclose(
             responses[1][0], responses[0][0], rtol=2e-8, atol=1e-10
@@ -2352,6 +2368,21 @@ class FEMLoadCaseTests(unittest.TestCase):
         np.testing.assert_allclose(
             responses[1][1], responses[0][1], rtol=2e-8, atol=1e-5
         )
+        self.assertEqual(set(stress_responses[0]), set(stress_responses[1]))
+        for member_id in stress_responses[0]:
+            for field in (
+                "max_abs_normal_stress_Pa",
+                "estimated_max_shear_stress_Pa",
+                "max_von_mises_Pa",
+            ):
+                # Reversing member end order reverses the spanwise station
+                # coordinate. Compare the same physical sections in reverse.
+                np.testing.assert_allclose(
+                    stress_responses[1][member_id][field],
+                    stress_responses[0][member_id][field][::-1],
+                    rtol=3e-7, atol=2e-3,
+                    err_msg=f"{field} changed under RHS member reversal: {member_id}",
+                )
 
 
     def test_fixed_jacket_reversing_global_nodal_load_reverses_linear_response(self):
