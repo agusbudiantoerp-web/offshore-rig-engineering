@@ -1,0 +1,106 @@
+import unittest
+from io import BytesIO
+
+from docx import Document
+from openpyxl import load_workbook
+from pypdf import PdfReader
+
+from engineering_validation.geometry.fem_report_exports import (
+    export_fem_docx,
+    export_fem_pdf,
+    export_fem_xlsx,
+)
+
+
+def _fixture():
+    model = {"schema_version": "report-export-test"}
+    results = [{
+        "case_id": "LC_PIPE",
+        "free_equilibrium_residual_ratio": 0.0,
+        "member_responses": [{
+            "member_id": "PIPE-01",
+            "end_actions_local_N_Nm": [100.0] * 12,
+        }],
+    }]
+    diagram = {
+        "member_id": "PIPE-01",
+        "x_m": [0.0, 2.0],
+        "x_over_L": [0.0, 1.0],
+        "N_N": [100.0, 100.0],
+        "Vy_N": [10.0, 10.0],
+        "Vz_N": [20.0, 20.0],
+        "T_Nm": [1.0, 1.0],
+        "My_Nm": [30.0, 30.0],
+        "Mz_Nm": [40.0, 40.0],
+        "max_abs_normal_stress_Pa": [1e6, 1e6],
+        "estimated_max_shear_stress_Pa": [2e5, 2e5],
+        "max_von_mises_Pa": [1.2e6, 1.2e6],
+    }
+    diagrams = {"LC_PIPE": [diagram]}
+    section = {
+        "case_id": "LC_PIPE",
+        "member_id": "PIPE-01",
+        "station_index": 7,
+        "x_m": 1.25,
+        "axial_force_N": 100000.0,
+        "My_Nm": 20000.0,
+        "Mz_Nm": -15000.0,
+        "station_count": 8,
+        "classification": "SIGNED_ELASTIC_PIPE_SECTION_NORMAL_STRESS",
+        "engineering_status": "REVIEW REQUIRED",
+        "stations": [{
+            "station_index": i,
+            "theta_rad": i * 0.7853981633974483,
+            "y_m": 0.1,
+            "z_m": 0.0,
+            "sigma_axial_Pa": 1e6,
+            "sigma_bending_My_Pa": 2e5,
+            "sigma_bending_Mz_Pa": -1e5,
+            "sigma_longitudinal_Pa": 1.1e6,
+            "sigma_hoop_Pa": 3e6,
+        } for i in range(8)],
+    }
+    return model, results, diagrams, {}, section
+
+
+class FEMReportCircumferentialStressTests(unittest.TestCase):
+    def test_xlsx_contains_selected_pipe_distribution_and_metadata(self):
+        model, results, diagrams, stresses, section = _fixture()
+        data = export_fem_xlsx(model, results, diagrams, stresses,
+                               circumferential_stress=section)
+        workbook = load_workbook(BytesIO(data), data_only=True)
+        self.assertIn("Circumferential Stress", workbook.sheetnames)
+        sheet = workbook["Circumferential Stress"]
+        values = [cell.value for row in sheet.iter_rows() for cell in row]
+        self.assertIn("PIPE-01", values)
+        self.assertIn("REVIEW REQUIRED", values)
+        self.assertIn(1.1e6, values)
+        self.assertIn(3e6, values)
+
+    def test_docx_contains_selected_pipe_metadata_and_limitation(self):
+        model, results, diagrams, stresses, section = _fixture()
+        data = export_fem_docx(model, results, diagrams, stresses,
+                               circumferential_stress=section)
+        document = Document(BytesIO(data))
+        text = "\\n".join(p.text for p in document.paragraphs)
+        self.assertIn("Selected PIPE circumferential stress", text)
+        self.assertIn("PIPE-01", text)
+        self.assertIn("not shell/solid stress", text)
+        self.assertTrue(any("sigma longitudinal" in cell.text
+                            for table in document.tables for row in table.rows
+                            for cell in row.cells))
+
+    def test_pdf_contains_selected_pipe_metadata_and_review_status(self):
+        model, results, diagrams, stresses, section = _fixture()
+        data = export_fem_pdf(model, results, diagrams, stresses,
+                              circumferential_stress=section)
+        text = "\\n".join(page.extract_text() or ""
+                            for page in PdfReader(BytesIO(data)).pages)
+        self.assertIn("Selected PIPE circumferential stress", text)
+        self.assertIn("PIPE-01", text)
+        self.assertIn("REVIEW REQUIRED", text)
+        self.assertIn("external-pressure collapse", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
