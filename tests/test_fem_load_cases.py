@@ -696,6 +696,18 @@ class FEMLoadCaseTests(unittest.TestCase):
                     delta=1e-9,
                 )
 
+        from pypdf import PdfReader
+
+        pdf_bytes = export_fem_pdf(self.model, [result], diagrams, stresses)
+        pdf_text = "\\n".join(
+            page.extract_text() or "" for page in PdfReader(BytesIO(pdf_bytes)).pages
+        )
+        self.assertIn("Recovered member end actions", pdf_text)
+        self.assertIn("START", pdf_text)
+        self.assertIn("END", pdf_text)
+        self.assertIn("Vy (N)", pdf_text)
+        self.assertIn("M1", pdf_text)
+
         docx_bytes = export_fem_docx(self.model, [result], diagrams, stresses)
         document = Document(BytesIO(docx_bytes))
         table_text = " ".join(
