@@ -2354,6 +2354,84 @@ class FEMLoadCaseTests(unittest.TestCase):
         )
 
 
+    def test_fixed_jacket_global_distributed_load_resultant_and_moment_match_support_reactions(self):
+        # Independent rigid-body equilibrium check for uniform global line load
+        # applied to members with vertical, horizontal and diagonal orientations.
+        profile = {
+            "profile_id": "JACKET_GLOBAL_Q_EQUILIBRIUM_PIPE",
+            "section_shape": "PIPE",
+            "outer_diameter_m": 0.8,
+            "wall_thickness_m": 0.035,
+            "elastic_modulus_mpa": 200000.0,
+            "density_kg_m3": 7850.0,
+        }
+        joints, members = build_template(
+            "Fixed jacket (4-leg, tapered)",
+            bay_x_m=12.0, bay_y_m=10.0,
+            top_bay_x_m=8.0, top_bay_y_m=6.0,
+            height_m=24.0, bays_z=3,
+            profile=profile,
+        )
+        coordinates = {
+            row["joint_id"]: np.asarray(
+                [row["x_m"], row["y_m"], row["z_m"]], dtype=float
+            )
+            for row in joints
+        }
+        supports = {
+            jid: [True] * 6 for jid, xyz in coordinates.items()
+            if abs(xyz[2]) < 1e-12
+        }
+        q_global = np.asarray([850.0, -375.0, 225.0])
+        applied_force = np.zeros(3)
+        applied_moment = np.zeros(3)
+        for member in members:
+            start = coordinates[member["start_joint"]]
+            end = coordinates[member["end_joint"]]
+            delta = end - start
+            length = float(np.linalg.norm(delta))
+            resultant = q_global * length
+            midpoint = 0.5 * (start + end)
+            applied_force += resultant
+            applied_moment += np.cross(midpoint, resultant)
+
+        model = {
+            "schema_version": "2.1",
+            "joints": [dict(row) for row in joints],
+            "members": [dict(row) for row in members],
+            "profile_catalog": [profile],
+        }
+        assembly = assemble_global_stiffness(model)
+        case = build_load_case(model, assembly, {
+            "case_id": "JACKET_GLOBAL_Q_EQUILIBRIUM",
+            "type": "LIVE",
+            "member_load_global_N_per_m": q_global.tolist(),
+        })
+        result = solve_load_case(assembly, case, supports)
+
+        reaction_force = np.zeros(3)
+        reaction_moment = np.zeros(3)
+        for joint_id, values in result["support_reactions"].items():
+            action = np.asarray(values, dtype=float)
+            reaction_force += action[:3]
+            reaction_moment += action[3:] + np.cross(
+                coordinates[joint_id], action[:3]
+            )
+
+        np.testing.assert_allclose(
+            reaction_force + applied_force, np.zeros(3),
+            rtol=1e-9, atol=1e-5,
+        )
+        np.testing.assert_allclose(
+            reaction_moment + applied_moment, np.zeros(3),
+            rtol=1e-9, atol=1e-4,
+        )
+        self.assertEqual(set(result["support_reactions"]), set(supports))
+        self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
+        self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
+
 if __name__=="__main__":
     unittest.main()
 
