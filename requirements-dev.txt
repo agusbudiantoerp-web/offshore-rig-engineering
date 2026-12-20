@@ -21,3 +21,5 @@ networkx>=3.0
 reportlab>=4.2
 openpyxl>=3.1
 python-docx>=1.1
+# Extract generated PDF text for report-content assertions.
+pypdf>=5.0
