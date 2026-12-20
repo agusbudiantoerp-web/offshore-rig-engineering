@@ -159,6 +159,55 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
         )
         self.assertEqual(doubled["engineering_status"], "REVIEW REQUIRED")
 
+    def test_pipe_gross_yield_and_euler_screen_match_independent_closed_form(self):
+        import math
+        do = self.profile["outer_diameter_m"]
+        di = do - 2.0 * self.profile["wall_thickness_m"]
+        area = math.pi / 4.0 * (do**2 - di**2)
+        inertia = math.pi / 64.0 * (do**4 - di**4)
+        fy = self.profile["fy_mpa"] * 1e6
+        E = self.profile["elastic_modulus_mpa"] * 1e6
+        length = self.member["length_m"]
+        tension = 125000.0
+        compression = 80000.0
+        result = mechanics_member_screen(
+            self.member, self.profile,
+            {"tension_N": tension, "compression_N": compression},
+        )
+        expected_yield = area * fy
+        expected_euler = math.pi**2 * E * inertia / length**2
+        self.assertAlmostEqual(
+            result["gross_tension_yield_capacity_N"], expected_yield,
+            delta=expected_yield * 1e-12,
+        )
+        self.assertAlmostEqual(
+            result["elastic_euler_buckling_load_about_y_N"], expected_euler,
+            delta=expected_euler * 1e-12,
+        )
+        self.assertAlmostEqual(
+            result["elastic_euler_buckling_load_about_z_N"], expected_euler,
+            delta=expected_euler * 1e-12,
+        )
+        self.assertAlmostEqual(
+            result["gross_tension_yield_ratio"], tension / expected_yield,
+            delta=1e-12,
+        )
+        self.assertAlmostEqual(
+            result["compression_screening_ratio"],
+            compression / min(expected_yield, expected_euler),
+            delta=1e-12,
+        )
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
+    def test_effective_length_factor_must_be_finite_and_positive(self):
+        for factor in (0.0, -1.0, float("inf"), float("nan")):
+            with self.subTest(factor=factor):
+                with self.assertRaises(ValueError):
+                    mechanics_member_screen(
+                        self.member, self.profile, {},
+                        effective_length_factor=factor,
+                    )
+
     def test_mechanics_screening_flexure_sum_uses_both_elastic_section_moduli(self):
         from engineering_validation.geometry.fem_frame import section_properties
         props = section_properties(self.profile)
