@@ -47,7 +47,7 @@ def _end_action_rows(results, diagrams):
     return rows
 
 
-def export_fem_xlsx(model, results, diagrams, stresses, combination=None) -> bytes:
+def export_fem_xlsx(model, results, diagrams, stresses, combination=None, circumferential_stress=None) -> bytes:
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill, Alignment
     from openpyxl.utils import get_column_letter
@@ -73,6 +73,25 @@ def export_fem_xlsx(model, results, diagrams, stresses, combination=None) -> byt
     end_sheet.append(end_headers)
     for row in _end_action_rows(results,diagrams):
         end_sheet.append([row.get(key) for key in end_headers])
+    if circumferential_stress:
+        section=wb.create_sheet("Circumferential Stress")
+        section.append(["Selected PIPE circumferential stress · REVIEW REQUIRED"])
+        metadata=(("case_id",circumferential_stress.get("case_id")),
+            ("member_id",circumferential_stress.get("member_id")),
+            ("station_index",circumferential_stress.get("station_index")),
+            ("longitudinal_position_m",circumferential_stress.get("x_m")),
+            ("station_count",circumferential_stress.get("station_count")),
+            ("axial_force_N",circumferential_stress.get("axial_force_N")),
+            ("My_Nm",circumferential_stress.get("My_Nm")),
+            ("Mz_Nm",circumferential_stress.get("Mz_Nm")),
+            ("classification",circumferential_stress.get("classification")),
+            ("engineering_status",circumferential_stress.get("engineering_status","REVIEW REQUIRED")))
+        for key,value in metadata: section.append([key,value])
+        section.append([])
+        keys=("station_index","theta_rad","y_m","z_m","sigma_axial_Pa",
+            "sigma_bending_My_Pa","sigma_bending_Mz_Pa","sigma_longitudinal_Pa","sigma_hoop_Pa")
+        section.append(list(keys))
+        for row in circumferential_stress.get("stations",[]): section.append([row.get(key) for key in keys])
     for sheet in wb.worksheets:
         sheet.freeze_panes="A2"; sheet.auto_filter.ref=sheet.dimensions
         for cell in sheet[1]:
@@ -83,7 +102,7 @@ def export_fem_xlsx(model, results, diagrams, stresses, combination=None) -> byt
     bio=BytesIO(); wb.save(bio); return bio.getvalue()
 
 
-def export_fem_docx(model, results, diagrams, stresses, combination=None) -> bytes:
+def export_fem_docx(model, results, diagrams, stresses, combination=None, circumferential_stress=None) -> bytes:
     from docx import Document
     from docx.shared import Inches, Pt
     doc=Document(); doc.add_heading("FEM Structural Response Report",0)
@@ -108,13 +127,25 @@ def export_fem_docx(model, results, diagrams, stresses, combination=None) -> byt
         for row in _end_action_rows([r],diagrams):
             vals=[row["member_id"],row["end"],f'{row["N_N"]:.6g}',f'{row["Vy_N"]:.6g}',f'{row["Vz_N"]:.6g}',f'{row["T_Nm"]:.6g}',f'{row["My_Nm"]:.6g}',f'{row["Mz_Nm"]:.6g}']
             for cell,val in zip(end_table.add_row().cells,vals): cell.text=val
+    if circumferential_stress:
+        doc.add_heading("Selected PIPE circumferential stress · REVIEW REQUIRED",1)
+        doc.add_paragraph(f"Case {circumferential_stress.get('case_id')} · Member {circumferential_stress.get('member_id')} · station {circumferential_stress.get('station_index')} · x = {circumferential_stress.get('x_m',0.0):.6g} m · N = {circumferential_stress.get('axial_force_N',0.0):.6g} N · My = {circumferential_stress.get('My_Nm',0.0):.6g} Nm · Mz = {circumferential_stress.get('Mz_Nm',0.0):.6g} Nm · angular samples = {circumferential_stress.get('station_count')}")
+        doc.add_paragraph("Signed elastic beam-section longitudinal stress and thin-wall hoop membrane estimate only; not shell/solid stress, local stress concentration, external-pressure collapse, or code resistance.")
+        angular_rows=circumferential_stress.get("stations",[])
+        stride=max(1,(len(angular_rows)+71)//72)
+        table=doc.add_table(rows=1,cols=5); table.style="Light Shading Accent 1"
+        for cell,value in zip(table.rows[0].cells,["theta (deg)","y (m)","z (m)","sigma longitudinal (MPa)","sigma hoop (MPa)"]): cell.text=value
+        for row in angular_rows[::stride]:
+            values=[f'{row["theta_rad"]*180.0/3.141592653589793:.2f}',f'{row["y_m"]:.5g}',f'{row["z_m"]:.5g}',f'{row["sigma_longitudinal_Pa"]/1e6:.5g}',f'{row["sigma_hoop_Pa"]/1e6:.5g}']
+            for cell,value in zip(table.add_row().cells,values): cell.text=value
+        doc.add_paragraph(f"Displayed {len(angular_rows[::stride])} of {len(angular_rows)} angular samples. Excel contains the complete selected-section distribution.")
     if combination:
         doc.add_heading("User-defined linear combination",1)
         doc.add_paragraph(json.dumps(combination.get("combination_factors",[])))
     bio=BytesIO(); doc.save(bio); return bio.getvalue()
 
 
-def export_fem_pdf(model, results, diagrams, stresses, combination=None) -> bytes:
+def export_fem_pdf(model, results, diagrams, stresses, combination=None, circumferential_stress=None) -> bytes:
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.styles import getSampleStyleSheet
@@ -141,6 +172,17 @@ def export_fem_pdf(model, results, diagrams, stresses, combination=None) -> byte
             ("TEXTCOLOR",(0,0),(-1,0),colors.white),("GRID",(0,0),(-1,-1),0.25,colors.grey),
             ("FONTSIZE",(0,0),(-1,-1),7),("VALIGN",(0,0),(-1,-1),"MIDDLE")]))
         story.extend([end_table,Spacer(1,12)])
+    if circumferential_stress:
+        story.extend([Paragraph("Selected PIPE circumferential stress · REVIEW REQUIRED",styles["Heading2"]),
+            Paragraph(f"Case {circumferential_stress.get('case_id')} · Member {circumferential_stress.get('member_id')} · station {circumferential_stress.get('station_index')} · x = {circumferential_stress.get('x_m',0.0):.6g} m · N = {circumferential_stress.get('axial_force_N',0.0):.6g} N · My = {circumferential_stress.get('My_Nm',0.0):.6g} Nm · Mz = {circumferential_stress.get('Mz_Nm',0.0):.6g} Nm · samples = {circumferential_stress.get('station_count')}",styles["BodyText"]),
+            Paragraph("Elastic beam-section longitudinal stress and thin-wall hoop membrane estimate only; not shell/solid stress, external-pressure collapse, or code resistance.",styles["BodyText"])])
+        angular_rows=circumferential_stress.get("stations",[])
+        stride=max(1,(len(angular_rows)+35)//36)
+        data=[["theta (deg)","y (m)","z (m)","sigma longitudinal (MPa)","sigma hoop (MPa)"]]
+        for row in angular_rows[::stride]: data.append([f'{row["theta_rad"]*180.0/3.141592653589793:.2f}',f'{row["y_m"]:.5g}',f'{row["z_m"]:.5g}',f'{row["sigma_longitudinal_Pa"]/1e6:.5g}',f'{row["sigma_hoop_Pa"]/1e6:.5g}'])
+        table=Table(data,repeatRows=1)
+        table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#26364A")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("GRID",(0,0),(-1,-1),0.25,colors.grey),("FONTSIZE",(0,0),(-1,-1),7)]))
+        story.extend([table,Paragraph(f"Displayed {len(data)-1} of {len(angular_rows)} angular samples.",styles["BodyText"]),Spacer(1,10)])
     if combination:
         story.append(Paragraph("User-defined linear combination",styles["Heading2"]))
         story.append(Paragraph(json.dumps(combination.get("combination_factors",[])),styles["BodyText"]))
