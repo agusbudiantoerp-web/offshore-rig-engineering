@@ -2359,6 +2359,20 @@ class FEMLoadCaseTests(unittest.TestCase):
             self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
             self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
             self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+            recovered = recover_member_force_diagrams(
+                model, assembly, result, case, stations=31
+            )
+            stress_by_member = {
+                row["member_id"]: {
+                    field: np.asarray(row[field], dtype=float)
+                    for field in (
+                        "max_abs_normal_stress_Pa",
+                        "estimated_max_shear_stress_Pa",
+                        "max_von_mises_Pa",
+                    )
+                }
+                for row in recovered
+            }
             responses.append((displacement, reactions))
             stress_responses.append(stress_by_member)
 
