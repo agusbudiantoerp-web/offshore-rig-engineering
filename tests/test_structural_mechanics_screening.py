@@ -267,6 +267,20 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
         )
         self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
         self.assertIn("NOT_CODE_CHECK", result["classification"])
+        self.assertAlmostEqual(
+            result["bending_normal_stress_envelope_sum_Pa"],
+            result["bending_normal_stress_about_y_envelope_Pa"]
+            + result["bending_normal_stress_about_z_envelope_Pa"],
+            delta=1e-9,
+        )
+        self.assertEqual(
+            result["bending_superposition_basis"],
+            "SUM_OF_ABSOLUTE_EXTREME_FIBRE_CONTRIBUTIONS_NOT_SIGNED_POINTWISE_STRESS",
+        )
+        self.assertTrue(any(
+            "signed pointwise stress" in item
+            for item in result["limitations"]
+        ))
 
     def test_pipe_combined_screen_reports_external_pressure_as_negative_net_pressure(self):
         # Pressures are entered as non-negative magnitudes; external pressure
