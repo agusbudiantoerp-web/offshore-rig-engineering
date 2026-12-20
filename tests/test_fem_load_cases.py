@@ -2901,6 +2901,49 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
 
 
+    def test_recovery_captures_interior_bending_moment_extremum_under_sign_changing_linear_load(self):
+        # q_y(x)=q0*(1-1.5*x/L) changes sign. The recovered shear is
+        # q0*L*(1/4-r+3*r**2/4), so V=0 at r=x/L=1/3 and the
+        # bending-moment magnitude has an interior maximum q0*L**2/27.
+        q0 = 100.0
+        length = 10.0
+        sample_x = np.linspace(0.0, 1.0, 101)
+        samples = [
+            {
+                "x_over_L": float(r),
+                "q_local_N_per_m": [0.0, float(q0 * (1.0 - 1.5 * r)), 0.0],
+            }
+            for r in sample_x
+        ]
+        # End actions are selected to satisfy the exact fixed-end shear and
+        # zero fixed-end moment for this self-equilibrating signed load field.
+        end_actions = np.zeros(12)
+        end_actions[1] = -q0 * length / 4.0
+        response = {
+            "member_responses": [{
+                "member_id": "M1",
+                "end_actions_local_N_Nm": end_actions.tolist(),
+            }],
+        }
+        load_case = {"element_distributed_load_local": {"M1": samples}}
+        expected_peak = q0 * length**2 / 27.0
+        for count in (31, 61, 121, 241, 481):
+            with self.subTest(stations=count):
+                diagram = recover_member_force_diagrams(
+                    self.model, self.assembly, response, load_case, stations=count
+                )[0]
+                x = np.asarray(diagram["x_m"], dtype=float)
+                moment = np.asarray(diagram["Mz_Nm"], dtype=float)
+                peak_index = int(np.argmax(np.abs(moment)))
+                self.assertAlmostEqual(x[peak_index], length / 3.0, places=10)
+                self.assertAlmostEqual(
+                    abs(moment[peak_index]), expected_peak, delta=2e-8
+                )
+                self.assertAlmostEqual(moment[-1], 0.0, delta=2e-8)
+                self.assertTrue(np.all(np.isfinite(diagram["max_von_mises_Pa"])))
+                self.assertEqual(diagram["engineering_status"], "REVIEW REQUIRED")
+
+
 if __name__=="__main__":
     unittest.main()
 
