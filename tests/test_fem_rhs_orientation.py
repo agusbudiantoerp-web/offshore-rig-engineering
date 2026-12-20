@@ -63,11 +63,13 @@ class RHSSectionRollBenchmarkTests(unittest.TestCase):
                     0.0,
                     local_load[1] * length**4 / (8.0 * E * props["Iz_m4"]),
                     local_load[2] * length**4 / (8.0 * E * props["Iy_m4"]),
-                    0.0, 0.0, 0.0,
+                    0.0,
+                    -local_load[2] * length**3 / (6.0 * E * props["Iy_m4"]),
+                    local_load[1] * length**3 / (6.0 * E * props["Iz_m4"]),
                 ])
                 expected_global_tip = np.concatenate((
                     rotation.T @ expected_local_tip[:3],
-                    np.zeros(3),
+                    rotation.T @ expected_local_tip[3:],
                 ))
 
                 case = build_load_case(model, assembly, {
