@@ -199,6 +199,87 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
         )
         self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
 
+    def test_pipe_combined_pressure_axial_bending_shear_and_torsion_matches_closed_form(self):
+        import math
+        do = self.profile["outer_diameter_m"]
+        t = self.profile["wall_thickness_m"]
+        di = do - 2.0 * t
+        area = math.pi / 4.0 * (do**2 - di**2)
+        inertia = math.pi / 64.0 * (do**4 - di**4)
+        polar = 2.0 * inertia
+        c = do / 2.0
+        fy = self.profile["fy_mpa"] * 1e6
+        axial = 90000.0
+        my, mz = 11000.0, 6500.0
+        shear, torque = 18000.0, 900.0
+        p_int, p_ext = 1.2e6, 0.25e6
+        mean_diameter = do - t
+        pressure_net = p_int - p_ext
+        hoop = pressure_net * mean_diameter / (2.0 * t)
+        pressure_long = pressure_net * mean_diameter / (4.0 * t)
+        sigma = (
+            axial / area
+            + my / (inertia / c)
+            + mz / (inertia / c)
+            + pressure_long
+        )
+        tau_torsion = torque * c / polar
+        tau_transverse = shear / area
+        tau = math.hypot(tau_torsion, tau_transverse)
+        expected_vm = math.sqrt(
+            sigma**2 + hoop**2 - sigma * hoop + 3.0 * tau**2
+        )
+        result = combined_load_interaction_screen(
+            self.profile, self.member["material_properties"],
+            {
+                "axial_tension_N": axial,
+                "My_Nm": my,
+                "Mz_Nm": mz,
+                "shear_N": shear,
+                "torque_Nm": torque,
+                "internal_pressure_pa": p_int,
+                "external_pressure_pa": p_ext,
+            },
+        )
+        self.assertAlmostEqual(
+            result["longitudinal_normal_stress_Pa"], sigma,
+            delta=abs(sigma) * 1e-12,
+        )
+        self.assertAlmostEqual(
+            result["hoop_normal_stress_Pa"], hoop,
+            delta=abs(hoop) * 1e-12,
+        )
+        self.assertAlmostEqual(
+            result["torsional_shear_stress_Pa"], tau_torsion,
+            delta=abs(tau_torsion) * 1e-12,
+        )
+        self.assertAlmostEqual(
+            result["average_transverse_shear_stress_Pa"], tau_transverse,
+            delta=abs(tau_transverse) * 1e-12,
+        )
+        self.assertAlmostEqual(
+            result["von_mises_estimate_Pa"], expected_vm,
+            delta=abs(expected_vm) * 1e-12,
+        )
+        self.assertAlmostEqual(
+            result["von_mises_to_fy_ratio"], expected_vm / fy,
+            delta=1e-12,
+        )
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+        self.assertIn("NOT_CODE_CHECK", result["classification"])
+
+    def test_pipe_combined_screen_rejects_external_pressure_only_as_invalid_sign_convention(self):
+        # Pressures are entered as non-negative magnitudes; external pressure
+        # is carried separately and subtracted from internal pressure.
+        result = combined_load_interaction_screen(
+            self.profile, self.member["material_properties"],
+            {"external_pressure_pa": 2.0e6},
+        )
+        self.assertLess(result["net_internal_pressure_Pa"], 0.0)
+        self.assertLess(result["hoop_normal_stress_Pa"], 0.0)
+        self.assertLess(result["longitudinal_normal_stress_Pa"], 0.0)
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
     def test_effective_length_factor_must_be_finite_and_positive(self):
         for factor in (0.0, -1.0, float("inf"), float("nan")):
             with self.subTest(factor=factor):
