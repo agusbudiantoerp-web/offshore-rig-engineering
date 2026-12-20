@@ -2957,6 +2957,72 @@ class FEMLoadCaseTests(unittest.TestCase):
                 self.assertEqual(diagram["engineering_status"], "REVIEW REQUIRED")
 
 
+    def test_combined_axial_biaxial_bending_and_shear_stress_recovery_matches_independent_section_calculation(self):
+        # Exercise the solver-generated response under simultaneous axial,
+        # two-plane bending and transverse shear. Recompute the section stress
+        # envelope independently from the recovered resultants.
+        q_global = np.asarray([120.0, -80.0, 45.0])
+        case = build_load_case(self.model, self.assembly, {
+            "case_id": "COMBINED_AXIAL_BIAXIAL_SHEAR",
+            "type": "LIVE",
+            "member_load_global_N_per_m": q_global.tolist(),
+        })
+        result = solve_load_case(self.assembly, case, self.restraints)
+        diagram = recover_member_force_diagrams(
+            self.model, self.assembly, result, case, stations=121
+        )[0]
+
+        section = self.assembly["element_data"][0]["section_properties"]
+        area = float(section["area_m2"])
+        iy = float(section["Iy_m4"])
+        iz = float(section["Iz_m4"])
+        do = float(self.profile["outer_diameter_m"])
+        thickness = float(self.profile["wall_thickness_m"])
+        c = do / 2.0
+        shear_area = 2.0 * thickness * (do - thickness)
+
+        n = np.asarray(diagram["N_N"], dtype=float)
+        vy = np.asarray(diagram["Vy_N"], dtype=float)
+        vz = np.asarray(diagram["Vz_N"], dtype=float)
+        torque = np.asarray(diagram["T_Nm"], dtype=float)
+        my = np.asarray(diagram["My_Nm"], dtype=float)
+        mz = np.asarray(diagram["Mz_Nm"], dtype=float)
+
+        bending = np.hypot(my * c / iy, mz * c / iz)
+        axial = n / area
+        expected_normal = np.maximum(
+            np.abs(axial + bending), np.abs(axial - bending)
+        )
+        transverse_shear = 1.5 * np.maximum(
+            np.abs(vy) / shear_area, np.abs(vz) / shear_area
+        )
+        torsional_shear = np.abs(torque) * c / float(section["J_m4"])
+        combined_shear = np.hypot(transverse_shear, torsional_shear)
+        expected_vm = np.sqrt(expected_normal**2 + 3.0 * combined_shear**2)
+
+        np.testing.assert_allclose(
+            diagram["max_abs_normal_stress_Pa"], expected_normal,
+            rtol=2e-12, atol=1e-8,
+        )
+        np.testing.assert_allclose(
+            diagram["estimated_max_shear_stress_Pa"], combined_shear,
+            rtol=2e-12, atol=1e-8,
+        )
+        np.testing.assert_allclose(
+            diagram["max_von_mises_Pa"], expected_vm,
+            rtol=2e-12, atol=1e-8,
+        )
+        self.assertGreater(float(np.max(np.abs(n))), 0.0)
+        self.assertGreater(float(np.max(np.abs(my))), 0.0)
+        self.assertGreater(float(np.max(np.abs(mz))), 0.0)
+        self.assertGreater(float(np.max(np.abs(vy))), 0.0)
+        self.assertGreater(float(np.max(np.abs(vz))), 0.0)
+        self.assertTrue(np.all(np.isfinite(expected_vm)))
+        self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
+        self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
+        self.assertEqual(diagram["engineering_status"], "REVIEW REQUIRED")
+
+
 if __name__=="__main__":
     unittest.main()
 
