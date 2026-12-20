@@ -118,6 +118,7 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
             mechanics_member_screen(self.member,self.profile,{"tension_N":-1})
 
     def test_euler_buckling_screen_scales_with_effective_length_factor_squared(self):
+        import math
         from engineering_validation.geometry.fem_frame import section_properties
         props = section_properties(self.profile)
         E = self.member["material_properties"]["elastic_modulus_mpa"] * 1e6
@@ -125,7 +126,6 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
         expected_y = math.pi**2 * E * props["Iy_m4"] / L**2
         expected_z = math.pi**2 * E * props["Iz_m4"] / L**2
 
-        import math
         base = mechanics_member_screen(
             self.member, self.profile, {"compression_N": 10000.0},
             effective_length_factor=1.0,
