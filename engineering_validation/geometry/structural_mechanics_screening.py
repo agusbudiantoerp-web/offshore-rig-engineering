@@ -344,7 +344,12 @@ def combined_load_interaction_screen(profile, material, actions, poisson_ratio=0
     else:
         raise ValueError(f"Unsupported section shape {shape!r}.")
     sigma_axial=N/A
-    sigma_bending=My/Sy+Mz/Sz
+    # My and Mz are supplied as non-negative magnitudes. Their absolute
+    # extreme-fibre contributions are added to form an envelope indicator;
+    # this is not a signed pointwise circumferential stress distribution.
+    sigma_bending_y=My/Sy
+    sigma_bending_z=Mz/Sz
+    sigma_bending=sigma_bending_y+sigma_bending_z
     sigma_long=sigma_axial+sigma_bending+pressure_long
     tau_transverse=V/shear_area
     tau_combined=math.hypot(tau_t,tau_transverse)
@@ -353,12 +358,18 @@ def combined_load_interaction_screen(profile, material, actions, poisson_ratio=0
     fy_pa=fy*1e6
     return {"classification":"ELASTIC_COMBINED_ACTION_SCREEN_NOT_CODE_CHECK",
       "longitudinal_normal_stress_Pa":sigma_long,"hoop_normal_stress_Pa":hoop,
+      "axial_normal_stress_component_Pa":sigma_axial,
+      "bending_normal_stress_about_y_envelope_Pa":sigma_bending_y,
+      "bending_normal_stress_about_z_envelope_Pa":sigma_bending_z,
+      "bending_normal_stress_envelope_sum_Pa":sigma_bending,
+      "bending_superposition_basis":"SUM_OF_ABSOLUTE_EXTREME_FIBRE_CONTRIBUTIONS_NOT_SIGNED_POINTWISE_STRESS",
       "torsional_shear_stress_Pa":tau_t,"average_transverse_shear_stress_Pa":tau_transverse,
       "combined_shear_stress_Pa":tau_combined,"von_mises_estimate_Pa":vm,
       "von_mises_to_fy_ratio":vm/fy_pa,
       "pressure_model":pressure_scope,"net_internal_pressure_Pa":(nz("internal_pressure_pa")-nz("external_pressure_pa")) if shape=="PIPE" else None,
       "engineering_status":"REVIEW REQUIRED",
       "limitations":["Elastic stress superposition only; no resistance factors or code interaction equation.",
+        "Bending My and Mz contributions are added by absolute magnitude as an envelope indicator; signed pointwise stress around the section is not calculated.",
         "Beam stress assumes gross section and ideal elastic section moduli; no local stress concentration.",
         "Thin-wall pressure membrane approximation for PIPE only; no external-pressure collapse or thick-wall solution.",
         "Transverse shear uses explicitly entered area or gross-area average; no section shear distribution.",
