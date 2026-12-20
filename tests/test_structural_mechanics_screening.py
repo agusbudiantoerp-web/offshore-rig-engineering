@@ -3,7 +3,7 @@ from engineering_validation.geometry.structural_mechanics_screening import (
     mechanics_member_screen, tubular_member_diagnostics,
     tubular_joint_geometry_diagnostics, API_RP_2A_CLAUSE_TRACEABILITY,
     local_buckling_descriptors, tubular_joint_action_distribution,
-    combined_load_interaction_screen,
+    combined_load_interaction_screen, pipe_circumferential_stress_distribution,
 )
 
 class StructuralMechanicsScreeningTests(unittest.TestCase):
@@ -281,6 +281,63 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
             "signed pointwise stress" in item
             for item in result["limitations"]
         ))
+
+    def test_pipe_circumferential_stress_distribution_matches_signed_closed_form(self):
+        import math
+        do = self.profile["outer_diameter_m"]
+        t = self.profile["wall_thickness_m"]
+        di = do - 2.0 * t
+        area = math.pi / 4.0 * (do**2 - di**2)
+        inertia = math.pi / 64.0 * (do**4 - di**4)
+        axial, my, mz = 42000.0, 8500.0, -6300.0
+        p_int, p_ext = 1.1e6, 0.2e6
+        count = 720
+        result = pipe_circumferential_stress_distribution(
+            self.profile, axial, my, mz, p_int, p_ext, count
+        )
+        self.assertEqual(len(result["stations"]), count)
+        for row in result["stations"]:
+            expected = (
+                axial / area
+                + my * row["z_m"] / inertia
+                + mz * row["y_m"] / inertia
+                + (p_int - p_ext) * (do - t) / (4.0 * t)
+            )
+            self.assertAlmostEqual(
+                row["sigma_longitudinal_Pa"], expected,
+                delta=max(1.0, abs(expected) * 1e-12),
+            )
+        self.assertGreater(result["max_tensile_longitudinal_stress_Pa"], 0.0)
+        self.assertLess(result["max_compressive_longitudinal_stress_Pa"], 0.0)
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+        self.assertIn("NOT_CODE_CHECK", result["classification"])
+
+    def test_pipe_circumferential_stress_distribution_reverses_bending_when_moment_sign_reverses(self):
+        positive = pipe_circumferential_stress_distribution(
+            self.profile, My_Nm=5000.0, station_count=360
+        )
+        negative = pipe_circumferential_stress_distribution(
+            self.profile, My_Nm=-5000.0, station_count=360
+        )
+        for a, b in zip(positive["stations"], negative["stations"]):
+            self.assertAlmostEqual(
+                a["sigma_longitudinal_Pa"], -b["sigma_longitudinal_Pa"],
+                delta=1e-6,
+            )
+
+    def test_pipe_circumferential_stress_distribution_rejects_invalid_inputs(self):
+        with self.assertRaises(ValueError):
+            pipe_circumferential_stress_distribution(
+                {"section_shape": "BOX"}, station_count=72
+            )
+        with self.assertRaises(ValueError):
+            pipe_circumferential_stress_distribution(
+                self.profile, station_count=7
+            )
+        with self.assertRaises(ValueError):
+            pipe_circumferential_stress_distribution(
+                self.profile, My_Nm=float("nan")
+            )
 
     def test_pipe_combined_screen_reports_external_pressure_as_negative_net_pressure(self):
         # Pressures are entered as non-negative magnitudes; external pressure
