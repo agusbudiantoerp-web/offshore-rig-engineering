@@ -2432,6 +2432,87 @@ class FEMLoadCaseTests(unittest.TestCase):
         self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
 
 
+    def test_fixed_jacket_member_end_actions_assemble_to_support_reactions(self):
+        # Transform each member's local end actions to global coordinates and
+        # assemble them at joints. At restrained base joints, the assembled
+        # member-end actions must match the solver's support reaction vector.
+        profile = {
+            "profile_id": "JACKET_END_ACTION_CHECK_PIPE",
+            "section_shape": "PIPE",
+            "outer_diameter_m": 0.8,
+            "wall_thickness_m": 0.035,
+            "elastic_modulus_mpa": 200000.0,
+            "density_kg_m3": 7850.0,
+        }
+        joints, members = build_template(
+            "Fixed jacket (4-leg, tapered)",
+            bay_x_m=12.0, bay_y_m=10.0,
+            top_bay_x_m=8.0, top_bay_y_m=6.0,
+            height_m=24.0, bays_z=3,
+            profile=profile,
+        )
+        coordinates = {
+            row["joint_id"]: np.asarray(
+                [row["x_m"], row["y_m"], row["z_m"]], dtype=float
+            )
+            for row in joints
+        }
+        supports = {
+            jid: [True] * 6 for jid, xyz in coordinates.items()
+            if abs(xyz[2]) < 1e-12
+        }
+        model = {
+            "schema_version": "2.1",
+            "joints": [dict(row) for row in joints],
+            "members": [dict(row) for row in members],
+            "profile_catalog": [profile],
+        }
+        assembly = assemble_global_stiffness(model)
+        q_global = np.asarray([650.0, -275.0, 180.0])
+        case = build_load_case(model, assembly, {
+            "case_id": "JACKET_END_ACTION_DISTRIBUTED",
+            "type": "LIVE",
+            "member_load_global_N_per_m": q_global.tolist(),
+        })
+        result = solve_load_case(assembly, case, supports)
+
+        assembled_joint_actions = {
+            jid: np.zeros(6, dtype=float) for jid in coordinates
+        }
+        element_by_id = {
+            row["member_id"]: row for row in assembly["element_data"]
+        }
+        member_by_id = {row["member_id"]: row for row in members}
+        for response in result["member_responses"]:
+            mid = response["member_id"]
+            member = member_by_id[mid]
+            rotation = np.asarray(
+                element_by_id[mid]["rotation_local_from_global"], dtype=float
+            )
+            local_ends = np.asarray(
+                response["end_actions_local_N_Nm"], dtype=float
+            ).reshape(2, 6)
+            for joint_id, local_action in zip(
+                (member["start_joint"], member["end_joint"]), local_ends
+            ):
+                global_action = np.concatenate((
+                    rotation.T @ local_action[:3],
+                    rotation.T @ local_action[3:],
+                ))
+                assembled_joint_actions[joint_id] += global_action
+
+        for joint_id in supports:
+            np.testing.assert_allclose(
+                assembled_joint_actions[joint_id],
+                np.asarray(result["support_reactions"][joint_id], dtype=float),
+                rtol=2e-8, atol=2e-5,
+                err_msg=f"Member-end action assembly mismatch at support {joint_id}",
+            )
+        self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
+        self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
+
 if __name__=="__main__":
     unittest.main()
 
