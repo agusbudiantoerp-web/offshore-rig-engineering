@@ -2576,7 +2576,7 @@ class FEMLoadCaseTests(unittest.TestCase):
             length = float(np.linalg.norm(end - start))
             direction = (end - start) / length
             orientation = (
-                "vertical" if abs(direction[2]) > 1.0 - 1e-10
+                "vertical" if abs(direction[2]) > 0.95
                 else "horizontal" if abs(direction[2]) < 1e-10
                 else "diagonal"
             )
