@@ -1813,6 +1813,103 @@ class FEMLoadCaseTests(unittest.TestCase):
                     )
 
 
+
+    def test_custom_pipe_rack_response_is_invariant_to_member_mesh_subdivision(self):
+        # Generated multi-bay, multi-tier rack: subdivide every physical
+        # member while preserving geometry, section, material and loading.
+        # This is a linear beam mesh-invariance benchmark, not a continuum
+        # convergence or design-code compliance assessment.
+        profile = {
+            "profile_id": "RACK_MESH_PIPE", "section_shape": "PIPE",
+            "outer_diameter_m": 0.35, "wall_thickness_m": 0.018,
+            "elastic_modulus_mpa": 200000.0, "density_kg_m3": 7850.0,
+        }
+        base_joints, base_members = build_custom_pipe_rack(
+            x_bay_spacings_m=[4.0, 5.0],
+            y_bay_spacings_m=[3.0],
+            tier_elevations_m=[0.0, 4.0, 8.0],
+            profile=profile,
+            add_longitudinal_bracing=True,
+            add_transverse_bracing=True,
+        )
+        coordinates = {
+            row["joint_id"]: np.asarray(
+                [row["x_m"], row["y_m"], row["z_m"]], dtype=float
+            )
+            for row in base_joints
+        }
+        base_supports = {
+            jid: [True] * 6 for jid, xyz in coordinates.items()
+            if abs(xyz[2]) < 1e-12
+        }
+        top_ids = sorted(
+            jid for jid, xyz in coordinates.items()
+            if abs(xyz[2] - 8.0) < 1e-12
+        )
+        applied = {
+            jid: [1000.0, 500.0, -2000.0, 0.0, 0.0, 0.0]
+            for jid in top_ids
+        }
+
+        reference = None
+        for subdivisions in (1, 2, 4):
+            joints = [dict(row) for row in base_joints]
+            members = []
+            for member_index, member in enumerate(base_members):
+                p0 = coordinates[member["start_joint"]]
+                p1 = coordinates[member["end_joint"]]
+                previous = member["start_joint"]
+                for segment in range(1, subdivisions + 1):
+                    if segment == subdivisions:
+                        current = member["end_joint"]
+                    else:
+                        current = f"MESH_{subdivisions}_{member_index}_{segment}"
+                        xyz = p0 + (p1 - p0) * (segment / subdivisions)
+                        joints.append({
+                            "joint_id": current,
+                            "x_m": float(xyz[0]),
+                            "y_m": float(xyz[1]),
+                            "z_m": float(xyz[2]),
+                        })
+                    row = dict(member)
+                    row["member_id"] = f"{member['member_id']}_S{segment}"
+                    row["start_joint"] = previous
+                    row["end_joint"] = current
+                    members.append(row)
+                    previous = current
+
+            model = {
+                "schema_version": "2.1",
+                "joints": joints,
+                "members": members,
+                "profile_catalog": [profile],
+            }
+            assembly = assemble_global_stiffness(model)
+            case = build_load_case(model, assembly, {
+                "case_id": f"PIPE_RACK_MESH_{subdivisions}",
+                "type": "NODAL",
+                "manual_nodal_loads": applied,
+            })
+            result = solve_load_case(assembly, case, base_supports)
+            roof = np.concatenate([
+                np.asarray(result["joint_displacements"][jid], dtype=float)
+                for jid in top_ids
+            ])
+            reactions = np.concatenate([
+                np.asarray(result["support_reactions"][jid], dtype=float)
+                for jid in sorted(base_supports)
+            ])
+            self.assertTrue(np.all(np.isfinite(roof)))
+            self.assertTrue(np.all(np.isfinite(reactions)))
+            self.assertLess(result["global_equilibrium"]["force_residual_N"], 1e-5)
+            self.assertLess(result["global_equilibrium"]["moment_residual_Nm"], 1e-4)
+            self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+            if reference is None:
+                reference = (roof, reactions)
+            else:
+                np.testing.assert_allclose(roof, reference[0], rtol=5e-8, atol=1e-10)
+                np.testing.assert_allclose(reactions, reference[1], rtol=5e-8, atol=1e-5)
+
 if __name__=="__main__":
     unittest.main()
 
