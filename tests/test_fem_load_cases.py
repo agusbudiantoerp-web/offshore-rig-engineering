@@ -1350,6 +1350,71 @@ class FEMLoadCaseTests(unittest.TestCase):
                         "recovery_sample_count":value,
                     })
 
+    def test_morison_recovery_sampling_converges_for_inclined_member_end_actions(self):
+        # The solver load vector is integrated from the continuous Morison
+        # callback. The recovered diagram uses the exported sampled load field;
+        # increasing its sample density should converge the recovered far-end
+        # section actions toward a high-resolution sampled reference.
+        depth, height, period = 10.0, 2.4, 8.5
+        p0 = np.array([0.0, 0.0, -depth-2.0])
+        delta = np.array([6.0, 0.0, depth+4.0])
+        p1 = p0 + delta
+        profile = {**self.profile, "outer_diameter_m": 0.4}
+        model = {**self.model, "joints": [
+            {"joint_id": "A", "x_m": float(p0[0]), "y_m": float(p0[1]), "z_m": float(p0[2])},
+            {"joint_id": "B", "x_m": float(p1[0]), "y_m": float(p1[1]), "z_m": float(p1[2])},
+        ], "profile_catalog": [profile]}
+        assembly = assemble_global_stiffness(model)
+        params = {
+            "case_id": "WAVE_RECOVERY_CONVERGENCE", "type": "WAVE_MORISON",
+            "water_density_kg_m3": 1025.0, "Cd": 1.1, "Cm": 1.8,
+            "water_depth_m": depth, "wave_height_m": height,
+            "wave_period_s": period, "still_water_level_m": 0.0,
+            "current_speed_m_s": 0.55, "phase_rad": 0.37,
+            "direction_global": [0.0, 1.0, 0.0],
+        }
+
+        recovered = {}
+        solver_end = None
+        for sample_count in (81, 161, 321, 641, 4097):
+            case = build_load_case(
+                model, assembly,
+                {**params, "recovery_sample_count": sample_count},
+            )
+            result = solve_load_case(assembly, case, {"A": [True] * 6})
+            if solver_end is None:
+                solver_end = np.asarray(
+                    result["member_responses"][0]["end_actions_local_N_Nm"],
+                    dtype=float,
+                ).reshape(2, 6)[1]
+            diagram = recover_member_force_diagrams(
+                model, assembly, result, case, stations=101
+            )[0]
+            recovered[sample_count] = np.asarray([
+                diagram["N_N"][-1], diagram["Vy_N"][-1],
+                diagram["Vz_N"][-1], diagram["T_Nm"][-1],
+                diagram["My_Nm"][-1], diagram["Mz_Nm"][-1],
+            ], dtype=float)
+
+        reference = recovered[4097]
+        errors = {
+            count: float(
+                np.linalg.norm(values-reference)
+                / max(1.0, np.linalg.norm(reference))
+            )
+            for count, values in recovered.items() if count != 4097
+        }
+        self.assertTrue(all(np.all(np.isfinite(v)) for v in recovered.values()))
+        self.assertLess(errors[161], errors[81])
+        self.assertLess(errors[321], errors[161])
+        self.assertLess(errors[641], errors[321])
+        # The highest-resolution recovered result must also close closely to
+        # the independently integrated solver end action vector.
+        np.testing.assert_allclose(
+            reference, solver_end, rtol=2e-7, atol=0.1,
+            err_msg="High-resolution Morison recovery does not close to solver end actions.",
+        )
+
     def test_morison_inclined_member_cut_section_equilibrium_at_seabed_and_swl(self):
         # Exercise stations aligned with and deliberately offset from both
         # wet/dry crossings. References integrate the sampled piecewise-linear
