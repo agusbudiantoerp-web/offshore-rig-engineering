@@ -55,6 +55,10 @@ def _fixture():
         "hoop_normal_stress_Pa": 3e6,
         "max_von_mises_normal_stress_only_Pa": 3.2e6,
         "max_von_mises_normal_stress_only_station_index": 3,
+        "max_von_mises_with_pipe_shear_Pa": 3.8e6,
+        "max_von_mises_with_pipe_shear_station_index": 5,
+        "max_abs_transverse_shear_Pa": 0.4e6,
+        "torsional_shear_Pa": 0.2e6,
         "classification": "SIGNED_ELASTIC_PIPE_SECTION_NORMAL_STRESS",
         "engineering_status": "REVIEW REQUIRED",
         "stations": [{
@@ -68,6 +72,10 @@ def _fixture():
             "sigma_longitudinal_Pa": 1.1e6,
             "sigma_hoop_Pa": 3e6,
             "von_mises_normal_stress_only_Pa": 3.2e6,
+            "tau_transverse_Pa": 0.3e6,
+            "tau_torsion_Pa": 0.2e6,
+            "tau_total_Pa": 0.5e6,
+            "von_mises_with_pipe_shear_Pa": 3.8e6,
         } for i in range(8)],
     }
     return model, results, diagrams, {}, section
@@ -94,6 +102,9 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("max_von_mises_normal_stress_only_Pa", values)
         self.assertIn(3.2e6, values)
         self.assertIn("von_mises_normal_stress_only_Pa", values)
+        self.assertIn("max_von_mises_with_pipe_shear_Pa", values)
+        self.assertIn(3.8e6, values)
+        self.assertIn("tau_total_Pa", values)
         self.assertIn(-0.4e6, values)
 
     def test_docx_contains_selected_pipe_metadata_and_limitation(self):
@@ -110,7 +121,8 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("do not create additional", text)
         self.assertIn("hoop = 3 MPa", text)
         self.assertIn("Maximum normal-stress-only von Mises = 3.2 MPa", text)
-        self.assertTrue(any("VM normal-only" in cell.text
+        self.assertIn("Maximum shear-inclusive PIPE von Mises estimate = 3.8 MPa", text)
+        self.assertTrue(any("VM with shear" in cell.text
                             for table in document.tables for row in table.rows
                             for cell in row.cells))
         self.assertTrue(any("sigma longitudinal" in cell.text
@@ -134,7 +146,8 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("do not", text)
         self.assertIn("hoop = 3 MPa", text)
         self.assertIn("Maximum normal-stress-only von Mises = 3.2 MPa", text)
-        self.assertIn("VM normal-only", text)
+        self.assertIn("Maximum shear-inclusive PIPE von Mises estimate = 3.8 MPa", text)
+        self.assertIn("VM with shear", text)
 
 
 if __name__ == "__main__":
