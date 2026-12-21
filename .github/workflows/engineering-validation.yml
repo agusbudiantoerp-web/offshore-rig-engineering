@@ -115,6 +115,9 @@ jobs:
           python-version: "3.11"
       - name: Install OpenSCAD reference engine
         run: |
+          # The hosted image may contain a Microsoft package feed that returns 403;
+          # OpenSCAD is provided by Ubuntu, so disable only that unrelated feed.
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
           sudo apt-get update
           sudo apt-get install -y openscad
       - name: Install geometry validation dependencies
