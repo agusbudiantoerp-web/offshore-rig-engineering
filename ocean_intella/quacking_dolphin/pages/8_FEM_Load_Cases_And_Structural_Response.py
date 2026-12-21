@@ -339,6 +339,9 @@ if (solved and ass is not None
                 axial_force_N=float(d["N_N"][station_index]),
                 My_Nm=float(d["My_Nm"][station_index]),
                 Mz_Nm=float(d["Mz_Nm"][station_index]),
+                Vy_N=float(d["Vy_N"][station_index]),
+                Vz_N=float(d["Vz_N"][station_index]),
+                T_Nm=float(d["T_Nm"][station_index]),
                 internal_pressure_pa=float(internal_pressure_mpa) * 1e6,
                 external_pressure_pa=float(effective_external_pressure_mpa) * 1e6,
                 station_count=int(angular_count),
@@ -367,11 +370,19 @@ if (solved and ass is not None
                 f'{circumferential["max_von_mises_normal_stress_only_Pa"]/1e6:.3f} MPa',
                 help="Uses longitudinal and hoop normal stress only; excludes transverse and torsional shear.",
             )
+            st.metric(
+                "Maximum shear-inclusive PIPE von Mises estimate",
+                f'{circumferential["max_von_mises_with_pipe_shear_Pa"]/1e6:.3f} MPa',
+                help="Adds ideal thin-wall circular shear flow from Vy, Vz and Bredt torsion. Not a shell/solid stress field or code check.",
+            )
             st.caption(
                 f'Station x = {float(d["x_m"][station_index]):.4f} m · '
                 f'N = {float(d["N_N"][station_index]):.4g} N · '
                 f'My = {float(d["My_Nm"][station_index]):.4g} Nm · '
                 f'Mz = {float(d["Mz_Nm"][station_index]):.4g} Nm · '
+                f'Vy = {float(d["Vy_N"][station_index]):.4g} N · '
+                f'Vz = {float(d["Vz_N"][station_index]):.4g} N · '
+                f'T = {float(d["T_Nm"][station_index]):.4g} Nm · '
                 f'Status: {circumferential["engineering_status"]}'
             )
             circumferential_frame = pd.DataFrame(circumferential["stations"])
@@ -392,16 +403,30 @@ if (solved and ass is not None
                 y=circumferential_frame["von_mises_normal_stress_only_Pa"] / 1e6,
                 mode="lines", name="Normal-stress-only von Mises",
             ))
+            circumferential_fig.add_trace(go.Scatter(
+                x=circumferential_frame["theta_deg"],
+                y=circumferential_frame["von_mises_with_pipe_shear_Pa"] / 1e6,
+                mode="lines", name="Shear-inclusive PIPE von Mises estimate",
+            ))
+            circumferential_fig.add_trace(go.Scatter(
+                x=circumferential_frame["theta_deg"],
+                y=circumferential_frame["tau_total_Pa"] / 1e6,
+                mode="lines", name="Total circumferential shear",
+                yaxis="y2",
+            ))
             circumferential_fig.update_layout(
                 height=380, xaxis_title="Circumferential angle θ (degrees)",
-                yaxis_title="Normal stress (MPa)", hovermode="x unified",
+                yaxis_title="Stress (MPa)", hovermode="x unified",
+                yaxis2={"title":"Shear stress (MPa)","overlaying":"y","side":"right","showgrid":False},
             )
             st.plotly_chart(circumferential_fig, use_container_width=True)
             st.dataframe(circumferential_frame[[
                 "station_index", "theta_deg", "y_m", "z_m",
                 "sigma_axial_Pa", "sigma_bending_My_Pa",
                 "sigma_bending_Mz_Pa", "sigma_longitudinal_Pa",
-                "sigma_hoop_Pa", "von_mises_normal_stress_only_Pa",
+                "sigma_hoop_Pa", "tau_transverse_Pa", "tau_torsion_Pa",
+                "tau_total_Pa", "von_mises_normal_stress_only_Pa",
+                "von_mises_with_pipe_shear_Pa",
             ]], use_container_width=True, hide_index=True)
             with st.expander("Circumferential stress assumptions and limitations"):
                 st.json({
