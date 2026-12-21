@@ -393,6 +393,55 @@ class FrameFEMFoundationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not symmetric"):
             stiffness_condition_diagnostic(np.array([[2.0, 0.0], [1.0, 2.0]]))
 
+    def test_circular_pipe_global_response_and_reactions_are_invariant_to_local_frame_rotation(self):
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "B", "x_m": 2.0, "y_m": 3.0, "z_m": 4.0},
+        ]
+        profile = {
+            "profile_id": "CIRCULAR_PIPE", "section_shape": "PIPE",
+            "outer_diameter_m": 0.5, "wall_thickness_m": 0.02,
+            "elastic_modulus_mpa": 200000.0,
+        }
+        load = {"B": [12000.0, -8300.0, 4700.0, 2100.0, -1600.0, 900.0]}
+        restraints = {"A": [True] * 6}
+        reference_displacements = None
+        reference_reactions = None
+        configurations = [
+            ("GLOBAL_X", 0.0), ("GLOBAL_Y", 17.0),
+            ("GLOBAL_Z", 73.0), ("GLOBAL_X", 121.0),
+            ("GLOBAL_Y", 251.0),
+        ]
+        for local_y_reference, roll_deg in configurations:
+            with self.subTest(reference=local_y_reference, roll=roll_deg):
+                assembly = assemble_global_stiffness({
+                    "joints": joints,
+                    "members": [{
+                        "member_id": "PIPE_1", "start_joint": "A",
+                        "end_joint": "B", "profile_id": "CIRCULAR_PIPE",
+                        "local_y_reference": local_y_reference,
+                        "section_roll_deg": roll_deg,
+                    }],
+                    "profile_catalog": [profile],
+                })
+                result = solve_displacements(assembly, load, restraints)
+                displacement = np.asarray(result["joint_displacements"]["B"], dtype=float)
+                reaction = np.asarray(result["reactions"]["A"], dtype=float)
+                self.assertTrue(np.all(np.isfinite(displacement)))
+                self.assertTrue(np.all(np.isfinite(reaction)))
+                if reference_displacements is None:
+                    reference_displacements = displacement
+                    reference_reactions = reaction
+                else:
+                    np.testing.assert_allclose(
+                        displacement, reference_displacements, rtol=2e-11, atol=1e-12,
+                        err_msg="Circular PIPE global displacement changed with local-frame choice.",
+                    )
+                    np.testing.assert_allclose(
+                        reaction, reference_reactions, rtol=2e-11, atol=1e-7,
+                        err_msg="Circular PIPE global reactions changed with local-frame choice.",
+                    )
+
     def test_circular_pipe_global_stiffness_is_invariant_to_local_frame_rotation(self):
         joints = [
             {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
