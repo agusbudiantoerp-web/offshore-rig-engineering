@@ -45,6 +45,9 @@ def _fixture():
         "axial_force_N": 100000.0,
         "My_Nm": 20000.0,
         "Mz_Nm": -15000.0,
+        "Vy_N": 1200.0,
+        "Vz_N": -800.0,
+        "T_Nm": 500.0,
         "station_count": 8,
         "internal_pressure_pa": 1.2e6,
         "external_pressure_pa": 0.3e6,
@@ -103,6 +106,10 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn(3.2e6, values)
         self.assertIn("von_mises_normal_stress_only_Pa", values)
         self.assertIn("max_von_mises_with_pipe_shear_Pa", values)
+        self.assertIn("Vy_N", values)
+        self.assertIn(1200.0, values)
+        self.assertIn("T_Nm", values)
+        self.assertIn(500.0, values)
         self.assertIn(3.8e6, values)
         self.assertIn("tau_total_Pa", values)
         self.assertIn(-0.4e6, values)
@@ -122,6 +129,7 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("hoop = 3 MPa", text)
         self.assertIn("Maximum normal-stress-only von Mises = 3.2 MPa", text)
         self.assertIn("Maximum shear-inclusive PIPE von Mises estimate = 3.8 MPa", text)
+        self.assertIn("Vy = 1200 N", text)
         self.assertTrue(any("VM with shear" in cell.text
                             for table in document.tables for row in table.rows
                             for cell in row.cells))
@@ -147,6 +155,7 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("hoop = 3 MPa", text)
         self.assertIn("Maximum normal-stress-only von Mises = 3.2 MPa", text)
         self.assertIn("Maximum shear-inclusive PIPE von Mises estimate = 3.8 MPa", text)
+        self.assertIn("Vy = 1200 N", text)
         self.assertIn("VM with shear", text)
 
 
