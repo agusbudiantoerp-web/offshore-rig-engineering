@@ -572,5 +572,117 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
             self.assertLessEqual(current, previous + 1e-10)
         self.assertLess(errors[-1] / exact_peak, 1e-4)
 
+    def test_pipe_combined_actions_match_independent_circumferential_benchmark(self):
+        import math
+
+        # Independent thin-wall/annulus reference calculation. Inputs exercise
+        # axial force, biaxial bending, both transverse shears, torsion and
+        # differential internal/external pressure simultaneously.
+        do = self.profile["outer_diameter_m"]
+        thickness = self.profile["wall_thickness_m"]
+        di = do - 2.0 * thickness
+        area = math.pi * (do**2 - di**2) / 4.0
+        inertia = math.pi * (do**4 - di**4) / 64.0
+        mean_radius = (do - thickness) / 2.0
+        mean_diameter = 2.0 * mean_radius
+        enclosed_area = math.pi * mean_radius**2
+
+        axial = 35000.0
+        my = 22000.0
+        mz = -16000.0
+        vy = 12000.0
+        vz = -9000.0
+        torque = 8000.0
+        pressure_internal = 1.4e6
+        pressure_external = 0.35e6
+        net_pressure = pressure_internal - pressure_external
+        count = 720
+
+        result = pipe_circumferential_stress_distribution(
+            self.profile,
+            axial_force_N=axial,
+            My_Nm=my,
+            Mz_Nm=mz,
+            Vy_N=vy,
+            Vz_N=vz,
+            T_Nm=torque,
+            internal_pressure_pa=pressure_internal,
+            external_pressure_pa=pressure_external,
+            station_count=count,
+        )
+
+        pressure_longitudinal = net_pressure * mean_diameter / (4.0 * thickness)
+        hoop = net_pressure * mean_diameter / (2.0 * thickness)
+        torsion_shear = torque / (2.0 * enclosed_area * thickness)
+        reference_vm = []
+        reference_longitudinal = []
+        for index in range(count):
+            theta = 2.0 * math.pi * index / count
+            y = do / 2.0 * math.cos(theta)
+            z = do / 2.0 * math.sin(theta)
+            sigma_x = (
+                axial / area + my * z / inertia + mz * y / inertia
+                + pressure_longitudinal
+            )
+            tau_v = (vz * math.cos(theta) - vy * math.sin(theta)) / (
+                math.pi * mean_radius * thickness
+            )
+            tau = tau_v + torsion_shear
+            vm = math.sqrt(
+                sigma_x**2 + hoop**2 - sigma_x * hoop + 3.0 * tau**2
+            )
+            row = result["stations"][index]
+            self.assertAlmostEqual(row["sigma_longitudinal_Pa"], sigma_x, delta=1e-7)
+            self.assertAlmostEqual(row["sigma_hoop_Pa"], hoop, delta=1e-7)
+            self.assertAlmostEqual(row["tau_transverse_Pa"], tau_v, delta=1e-7)
+            self.assertAlmostEqual(row["tau_torsion_Pa"], torsion_shear, delta=1e-7)
+            self.assertAlmostEqual(row["tau_total_Pa"], tau, delta=1e-7)
+            self.assertAlmostEqual(
+                row["von_mises_with_pipe_shear_Pa"], vm, delta=1e-6
+            )
+            reference_vm.append(vm)
+            reference_longitudinal.append(sigma_x)
+
+        self.assertAlmostEqual(
+            result["max_von_mises_with_pipe_shear_Pa"],
+            max(reference_vm),
+            delta=1e-6,
+        )
+        self.assertAlmostEqual(
+            result["max_tensile_longitudinal_stress_Pa"],
+            max(reference_longitudinal),
+            delta=1e-7,
+        )
+        self.assertAlmostEqual(
+            result["max_compressive_longitudinal_stress_Pa"],
+            min(reference_longitudinal),
+            delta=1e-7,
+        )
+
+        # Dense angular reference independently bounds the discretized peak.
+        dense_peak = 0.0
+        dense_count = 20000
+        for index in range(dense_count):
+            theta = 2.0 * math.pi * (index + 0.5) / dense_count
+            y = do / 2.0 * math.cos(theta)
+            z = do / 2.0 * math.sin(theta)
+            sigma_x = (
+                axial / area + my * z / inertia + mz * y / inertia
+                + pressure_longitudinal
+            )
+            tau = (
+                (vz * math.cos(theta) - vy * math.sin(theta))
+                / (math.pi * mean_radius * thickness)
+                + torsion_shear
+            )
+            dense_vm = math.sqrt(
+                sigma_x**2 + hoop**2 - sigma_x * hoop + 3.0 * tau**2
+            )
+            dense_peak = max(dense_peak, dense_vm)
+        sampled_peak = result["max_von_mises_with_pipe_shear_Pa"]
+        self.assertLessEqual(sampled_peak, dense_peak * (1.0 + 1e-12))
+        self.assertLess((dense_peak - sampled_peak) / dense_peak, 2e-4)
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
 if __name__ == "__main__":
     unittest.main()
