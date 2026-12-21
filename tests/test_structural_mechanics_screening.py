@@ -294,6 +294,13 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
         self.assertEqual(hydrostatic_external_pressure_pa(0.0, 0.0), 0.0)
         self.assertEqual(hydrostatic_external_pressure_pa(3.0, 0.0), 0.0)
 
+    def test_hydrostatic_external_pressure_caps_head_at_seabed_depth(self):
+        pressure = hydrostatic_external_pressure_pa(
+            elevation_m=-80.0, still_water_level_m=0.0,
+            water_density_kg_m3=1025.0, water_depth_m=60.0,
+        )
+        self.assertAlmostEqual(pressure, 1025.0 * 9.80665 * 60.0)
+
     def test_hydrostatic_external_pressure_rejects_invalid_inputs(self):
         for rho in (0.0, -1.0, float("nan"), float("inf")):
             with self.subTest(rho=rho), self.assertRaises(ValueError):
