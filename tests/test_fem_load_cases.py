@@ -3186,6 +3186,70 @@ class FEMLoadCaseTests(unittest.TestCase):
         ))
 
 
+    def test_circular_pipe_recovered_global_section_actions_are_invariant_to_member_end_reversal(self):
+        # Local section axes and the positive cut-face convention reverse with
+        # the member direction. Compare global section resultants at the same
+        # physical locations after reversing both station order and cut-face sign.
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": -10.0},
+            {"joint_id": "B", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+        ]
+        profile = {
+            "profile_id": "PIPE_REVERSAL", "section_shape": "PIPE",
+            "outer_diameter_m": 0.4, "wall_thickness_m": 0.02,
+            "elastic_modulus_mpa": 200000.0, "density_kg_m3": 7850.0,
+        }
+        global_q = [120.0, -80.0, 45.0]
+        recovered = []
+        for start_joint, end_joint in (("A", "B"), ("B", "A")):
+            model = {
+                "schema_version": "2.1", "joints": joints,
+                "members": [{
+                    "member_id": "PIPE", "start_joint": start_joint,
+                    "end_joint": end_joint, "profile_id": "PIPE_REVERSAL",
+                    "local_y_reference": "GLOBAL_X",
+                }],
+                "profile_catalog": [profile],
+            }
+            assembly = assemble_global_stiffness(model)
+            case = build_load_case(model, assembly, {
+                "case_id": "PIPE_REVERSAL_LIVE", "type": "LIVE",
+                "member_load_global_N_per_m": global_q,
+            })
+            result = solve_load_case(assembly, case, {"A": [True] * 6})
+            diagram = recover_member_force_diagrams(
+                model, assembly, result, case, stations=81
+            )[0]
+            rotation = assembly["element_data"][0]["rotation_local_from_global"]
+            local_forces = np.column_stack((
+                diagram["N_N"], diagram["Vy_N"], diagram["Vz_N"],
+            ))
+            local_moments = np.column_stack((
+                diagram["T_Nm"], diagram["My_Nm"], diagram["Mz_Nm"],
+            ))
+            global_forces = (rotation.T @ local_forces.T).T
+            global_moments = (rotation.T @ local_moments.T).T
+            recovered.append((global_forces, global_moments, diagram))
+
+        # The two diagrams traverse the same physical member in opposite
+        # directions, so corresponding cut-face resultants have opposite signs.
+        np.testing.assert_allclose(
+            recovered[0][0], -recovered[1][0][::-1],
+            rtol=2e-9, atol=2e-6,
+            err_msg="Global section forces changed under member-end reversal.",
+        )
+        np.testing.assert_allclose(
+            recovered[0][1], -recovered[1][1][::-1],
+            rtol=2e-9, atol=2e-5,
+            err_msg="Global section moments changed under member-end reversal.",
+        )
+        for forces, moments, diagram in recovered:
+            self.assertEqual(len(diagram["x_over_L"]), 81)
+            self.assertTrue(np.all(np.isfinite(forces)))
+            self.assertTrue(np.all(np.isfinite(moments)))
+            self.assertEqual(diagram["engineering_status"], "REVIEW REQUIRED")
+
+
 if __name__=="__main__":
     unittest.main()
 
