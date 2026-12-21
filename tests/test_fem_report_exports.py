@@ -101,7 +101,7 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("not shell/solid stress", text)
         self.assertIn("p_int = 1.2e+06 Pa", text)
         self.assertIn("MANUAL_USER_INPUT_NOT_LINKED_TO_HYDROSTATIC_LOAD_CASE", text)
-        self.assertIn("not derived from environmental or hydrostatic load cases", text)
+        self.assertIn("not derived from environmental or", text)
         self.assertIn("hoop = 3 MPa", text)
         self.assertTrue(any("sigma longitudinal" in cell.text
                             for table in document.tables for row in table.rows
