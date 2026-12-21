@@ -119,8 +119,9 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("external-pressure collapse", text)
         self.assertIn("p_int = 1.2e+06 Pa", text)
         self.assertIn("MANUAL_USER_INPUT_NOT_LINKED_TO_HYDROSTATIC_LOAD_CASE", text)
-        self.assertIn("Manually entered screening inputs", text)
-        self.assertIn("hydrostatic load cases.", text)
+        self.assertIn("MANUAL_USER_INPUT_NOT_LINKED_TO_HYDROSTATIC_LOAD_CASE", text)
+        self.assertIn("Pressure inputs are used only for section membrane stress", text)
+        self.assertIn("do not", text)
         self.assertIn("hoop = 3 MPa", text)
 
 
