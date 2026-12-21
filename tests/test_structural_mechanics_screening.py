@@ -517,3 +517,59 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+    def test_pipe_circumferential_shear_sign_reversal_preserves_vm_and_reverses_shear(self):
+        base = pipe_circumferential_stress_distribution(
+            self.profile, axial_force_N=25000.0, My_Nm=12000.0, Mz_Nm=-9000.0,
+            internal_pressure_pa=0.8e6, external_pressure_pa=0.1e6,
+            station_count=144, Vy_N=12345.0, Vz_N=-6789.0, T_Nm=4567.0,
+        )
+        reversed_result = pipe_circumferential_stress_distribution(
+            self.profile, axial_force_N=25000.0, My_Nm=12000.0, Mz_Nm=-9000.0,
+            internal_pressure_pa=0.8e6, external_pressure_pa=0.1e6,
+            station_count=144, Vy_N=-12345.0, Vz_N=6789.0, T_Nm=-4567.0,
+        )
+        for original, reversed_row in zip(base["stations"], reversed_result["stations"]):
+            self.assertAlmostEqual(
+                reversed_row["tau_transverse_Pa"], -original["tau_transverse_Pa"],
+                delta=max(1e-10, abs(original["tau_transverse_Pa"]) * 1e-12),
+            )
+            self.assertAlmostEqual(
+                reversed_row["tau_torsion_Pa"], -original["tau_torsion_Pa"],
+                delta=max(1e-10, abs(original["tau_torsion_Pa"]) * 1e-12),
+            )
+            self.assertAlmostEqual(
+                reversed_row["tau_total_Pa"], -original["tau_total_Pa"],
+                delta=max(1e-10, abs(original["tau_total_Pa"]) * 1e-12),
+            )
+            self.assertAlmostEqual(
+                reversed_row["von_mises_with_pipe_shear_Pa"],
+                original["von_mises_with_pipe_shear_Pa"],
+                delta=max(1e-8, original["von_mises_with_pipe_shear_Pa"] * 1e-12),
+            )
+        self.assertAlmostEqual(
+            reversed_result["max_von_mises_with_pipe_shear_Pa"],
+            base["max_von_mises_with_pipe_shear_Pa"],
+            delta=base["max_von_mises_with_pipe_shear_Pa"] * 1e-12,
+        )
+        self.assertEqual(base["engineering_status"], "REVIEW REQUIRED")
+
+    def test_pipe_transverse_shear_angular_sampling_converges_to_closed_form(self):
+        import math
+        vy, vz = 12345.0, -6789.0
+        mean_radius = (self.profile["outer_diameter_m"] - self.profile["wall_thickness_m"]) / 2.0
+        thickness = self.profile["wall_thickness_m"]
+        exact_peak = math.hypot(vy, vz) / (math.pi * mean_radius * thickness)
+        errors = []
+        for count in (16, 32, 64, 128, 256):
+            result = pipe_circumferential_stress_distribution(
+                self.profile, station_count=count, Vy_N=vy, Vz_N=vz,
+            )
+            sampled_peak = result["max_abs_transverse_shear_Pa"]
+            errors.append(exact_peak - sampled_peak)
+            self.assertLessEqual(sampled_peak, exact_peak * (1.0 + 1e-12))
+            self.assertGreaterEqual(sampled_peak, 0.0)
+        for previous, current in zip(errors, errors[1:]):
+            self.assertLessEqual(current, previous + 1e-10)
+        self.assertLess(errors[-1] / exact_peak, 1e-4)
