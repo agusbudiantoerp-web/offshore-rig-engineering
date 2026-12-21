@@ -310,6 +310,29 @@ def tubular_joint_action_distribution(model, assembly, response, joint_id, chord
 
 
 
+
+def hydrostatic_external_pressure_pa(
+    elevation_m: float,
+    still_water_level_m: float,
+    water_density_kg_m3: float = 1025.0,
+    gravity_m_s2: float = 9.80665,
+) -> float:
+    """Return gauge hydrostatic pressure at an elevation below still water level.
+
+    The water column is measured vertically from the supplied still-water level.
+    Pressure is zero at/above that level. This is an external-pressure input
+    estimate only; it does not model seabed surcharge, internal fluid, dynamics,
+    trapped air, marine growth, or external-pressure collapse resistance.
+    """
+    z = float(elevation_m)
+    swl = float(still_water_level_m)
+    rho = _positive(water_density_kg_m3, "water_density_kg_m3")
+    gravity = _positive(gravity_m_s2, "gravity_m_s2")
+    if not math.isfinite(z) or not math.isfinite(swl):
+        raise ValueError("Elevation and still-water level must be finite.")
+    return rho * gravity * max(0.0, swl - z)
+
+
 def pipe_circumferential_stress_distribution(
     profile, axial_force_N=0.0, My_Nm=0.0, Mz_Nm=0.0,
     internal_pressure_pa=0.0, external_pressure_pa=0.0, station_count=72,
