@@ -338,6 +338,43 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
         self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
         self.assertIn("NOT_CODE_CHECK", result["classification"])
 
+    def test_pipe_circumferential_normal_stress_only_von_mises_matches_closed_form(self):
+        import math
+        axial, my, mz = 42000.0, 85000.0, -63000.0
+        p_int, p_ext = 1.1e6, 0.2e6
+        result = pipe_circumferential_stress_distribution(
+            self.profile, axial, my, mz, p_int, p_ext, station_count=360
+        )
+        do = self.profile["outer_diameter_m"]
+        t = self.profile["wall_thickness_m"]
+        di = do - 2.0 * t
+        area = math.pi / 4.0 * (do**2 - di**2)
+        inertia = math.pi / 64.0 * (do**4 - di**4)
+        hoop = (p_int - p_ext) * (do - t) / (2.0 * t)
+        values = []
+        for row in result["stations"]:
+            sigma_x = (
+                axial / area
+                + my * row["z_m"] / inertia
+                + mz * row["y_m"] / inertia
+                + (p_int - p_ext) * (do - t) / (4.0 * t)
+            )
+            expected = math.sqrt(sigma_x**2 + hoop**2 - sigma_x * hoop)
+            self.assertAlmostEqual(
+                row["von_mises_normal_stress_only_Pa"], expected,
+                delta=max(1.0, expected * 1e-12),
+            )
+            values.append(expected)
+        self.assertAlmostEqual(
+            result["max_von_mises_normal_stress_only_Pa"], max(values),
+            delta=1e-8,
+        )
+        self.assertIn(
+            "excludes transverse and torsional shear",
+            " ".join(result["limitations"]),
+        )
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
     def test_pipe_circumferential_stress_extrema_converge_with_station_count(self):
         import math
         from engineering_validation.geometry.fem_frame import section_properties
