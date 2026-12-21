@@ -370,7 +370,7 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
             delta=1e-8,
         )
         self.assertIn(
-            "excludes transverse and torsional shear",
+            "local shear concentrations",
             " ".join(result["limitations"]),
         )
         self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
