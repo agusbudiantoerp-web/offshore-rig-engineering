@@ -515,8 +515,6 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
         )
         self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
 
-if __name__=="__main__":
-    unittest.main()
 
 
     def test_pipe_circumferential_shear_sign_reversal_preserves_vm_and_reverses_shear(self):
@@ -573,3 +571,6 @@ if __name__=="__main__":
         for previous, current in zip(errors, errors[1:]):
             self.assertLessEqual(current, previous + 1e-10)
         self.assertLess(errors[-1] / exact_peak, 1e-4)
+
+if __name__ == "__main__":
+    unittest.main()
