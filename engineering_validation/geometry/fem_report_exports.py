@@ -84,6 +84,9 @@ def export_fem_xlsx(model, results, diagrams, stresses, combination=None, circum
             ("axial_force_N",circumferential_stress.get("axial_force_N")),
             ("My_Nm",circumferential_stress.get("My_Nm")),
             ("Mz_Nm",circumferential_stress.get("Mz_Nm")),
+            ("Vy_N",circumferential_stress.get("Vy_N")),
+            ("Vz_N",circumferential_stress.get("Vz_N")),
+            ("T_Nm",circumferential_stress.get("T_Nm")),
             ("internal_pressure_Pa",circumferential_stress.get("internal_pressure_pa",0.0)),
             ("external_pressure_Pa",circumferential_stress.get("external_pressure_pa",0.0)),
             ("pressure_input_basis",circumferential_stress.get("pressure_input_basis","UNSPECIFIED")),
@@ -144,7 +147,7 @@ def export_fem_docx(model, results, diagrams, stresses, combination=None, circum
             for cell,val in zip(end_table.add_row().cells,vals): cell.text=val
     if circumferential_stress:
         doc.add_heading("Selected PIPE circumferential stress · REVIEW REQUIRED",1)
-        doc.add_paragraph(f"Case {circumferential_stress.get('case_id')} · Member {circumferential_stress.get('member_id')} · station {circumferential_stress.get('station_index')} · x = {circumferential_stress.get('x_m',0.0):.6g} m · N = {circumferential_stress.get('axial_force_N',0.0):.6g} N · My = {circumferential_stress.get('My_Nm',0.0):.6g} Nm · Mz = {circumferential_stress.get('Mz_Nm',0.0):.6g} Nm · p_int = {circumferential_stress.get('internal_pressure_pa',0.0):.6g} Pa · p_ext = {circumferential_stress.get('external_pressure_pa',0.0):.6g} Pa · hoop = {circumferential_stress.get('hoop_normal_stress_Pa',0.0)/1e6:.6g} MPa · angular samples = {circumferential_stress.get('station_count')}")
+        doc.add_paragraph(f"Case {circumferential_stress.get('case_id')} · Member {circumferential_stress.get('member_id')} · station {circumferential_stress.get('station_index')} · x = {circumferential_stress.get('x_m',0.0):.6g} m · N = {circumferential_stress.get('axial_force_N',0.0):.6g} N · My = {circumferential_stress.get('My_Nm',0.0):.6g} Nm · Mz = {circumferential_stress.get('Mz_Nm',0.0):.6g} Nm · Vy = {circumferential_stress.get('Vy_N',0.0):.6g} N · Vz = {circumferential_stress.get('Vz_N',0.0):.6g} N · T = {circumferential_stress.get('T_Nm',0.0):.6g} Nm · p_int = {circumferential_stress.get('internal_pressure_pa',0.0):.6g} Pa · p_ext = {circumferential_stress.get('external_pressure_pa',0.0):.6g} Pa · hoop = {circumferential_stress.get('hoop_normal_stress_Pa',0.0)/1e6:.6g} MPa · angular samples = {circumferential_stress.get('station_count')}")
         doc.add_paragraph(f"Pressure input basis: {circumferential_stress.get('pressure_input_basis','UNSPECIFIED')}. Pressure inputs are used only for section membrane stress and do not create additional FEM load effects.")
         doc.add_paragraph(f"Maximum normal-stress-only von Mises = {circumferential_stress.get('max_von_mises_normal_stress_only_Pa',0.0)/1e6:.6g} MPa at angular station {circumferential_stress.get('max_von_mises_normal_stress_only_station_index')}.")
         doc.add_paragraph(f"Maximum shear-inclusive PIPE von Mises estimate = {circumferential_stress.get('max_von_mises_with_pipe_shear_Pa',0.0)/1e6:.6g} MPa at angular station {circumferential_stress.get('max_von_mises_with_pipe_shear_station_index')}; maximum transverse shear = {circumferential_stress.get('max_abs_transverse_shear_Pa',0.0)/1e6:.6g} MPa; torsional shear = {circumferential_stress.get('torsional_shear_Pa',0.0)/1e6:.6g} MPa.")
