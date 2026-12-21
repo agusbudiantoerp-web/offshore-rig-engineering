@@ -532,5 +532,52 @@ class FrameFEMFoundationTests(unittest.TestCase):
                     ),
                 )
 
+
+    def test_rectangular_rhs_member_end_reversal_preserves_global_stiffness_with_physical_roll_adjustment(self):
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "B", "x_m": 2.0, "y_m": 3.0, "z_m": 4.0},
+        ]
+        profile = {
+            "profile_id": "RHS_REVERSAL", "section_shape": "RHS",
+            "section_width_m": 0.6, "section_depth_m": 0.3,
+            "wall_thickness_m": 0.02, "elastic_modulus_mpa": 200000.0,
+        }
+        assemblies = []
+        # Reversing the member x-axis requires a 180-degree roll adjustment
+        # to preserve the same physical local-y/local-z section directions.
+        for start_joint, end_joint, roll in (
+            ("A", "B", 23.0),
+            ("B", "A", 203.0),
+        ):
+            model = {
+                "joints": joints,
+                "members": [{
+                    "member_id": "RHS_1",
+                    "start_joint": start_joint,
+                    "end_joint": end_joint,
+                    "profile_id": "RHS_REVERSAL",
+                    "local_y_reference": "GLOBAL_Y",
+                    "section_roll_deg": roll,
+                }],
+                "profile_catalog": [profile],
+            }
+            assemblies.append(assemble_global_stiffness(model))
+
+        np.testing.assert_allclose(
+            assemblies[1]["K_global_N_per_m"],
+            assemblies[0]["K_global_N_per_m"],
+            rtol=2e-11, atol=1e-5,
+            err_msg=(
+                "RHS global stiffness changed after member-end reversal "
+                "despite preserving the physical section orientation."
+            ),
+        )
+        for assembly in assemblies:
+            matrix = assembly["K_global_N_per_m"]
+            self.assertEqual(matrix.shape, (12, 12))
+            self.assertTrue(np.all(np.isfinite(matrix)))
+            np.testing.assert_allclose(matrix, matrix.T, rtol=1e-12, atol=1e-5)
+
 if __name__ == "__main__":
     unittest.main()
