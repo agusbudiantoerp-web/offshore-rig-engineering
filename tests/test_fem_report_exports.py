@@ -62,7 +62,7 @@ def _fixture():
         "max_von_mises_with_pipe_shear_station_index": 5,
         "max_abs_transverse_shear_Pa": 0.4e6,
         "torsional_shear_Pa": 0.2e6,
-        "classification": "SIGNED_ELASTIC_PIPE_SECTION_NORMAL_STRESS",
+        "classification": "SIGNED_PIPE_SECTION_NORMAL_STRESS_DISTRIBUTION_NOT_CODE_CHECK",
         "engineering_status": "REVIEW REQUIRED",
         "stations": [{
             "station_index": i,
@@ -108,6 +108,8 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("max_von_mises_with_pipe_shear_Pa", values)
         self.assertIn("Vy_N", values)
         self.assertIn(1200.0, values)
+        self.assertIn("Vz_N", values)
+        self.assertIn(-800.0, values)
         self.assertIn("T_Nm", values)
         self.assertIn(500.0, values)
         self.assertIn(3.8e6, values)
@@ -156,6 +158,8 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("Maximum normal-stress-only von Mises = 3.2 MPa", text)
         self.assertIn("Maximum shear-inclusive PIPE von Mises estimate = 3.8 MPa", text)
         self.assertIn("Vy = 1200 N", text)
+        self.assertIn("Vz = -800 N", text)
+        self.assertIn("T = 500 Nm", text)
         self.assertIn("VM with shear", text)
 
 
