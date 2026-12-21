@@ -137,7 +137,7 @@ def export_fem_docx(model, results, diagrams, stresses, combination=None, circum
     if circumferential_stress:
         doc.add_heading("Selected PIPE circumferential stress · REVIEW REQUIRED",1)
         doc.add_paragraph(f"Case {circumferential_stress.get('case_id')} · Member {circumferential_stress.get('member_id')} · station {circumferential_stress.get('station_index')} · x = {circumferential_stress.get('x_m',0.0):.6g} m · N = {circumferential_stress.get('axial_force_N',0.0):.6g} N · My = {circumferential_stress.get('My_Nm',0.0):.6g} Nm · Mz = {circumferential_stress.get('Mz_Nm',0.0):.6g} Nm · p_int = {circumferential_stress.get('internal_pressure_pa',0.0):.6g} Pa · p_ext = {circumferential_stress.get('external_pressure_pa',0.0):.6g} Pa · hoop = {circumferential_stress.get('hoop_normal_stress_Pa',0.0)/1e6:.6g} MPa · angular samples = {circumferential_stress.get('station_count')}")
-        doc.add_paragraph(f"Pressure input basis: {circumferential_stress.get('pressure_input_basis','UNSPECIFIED')}. Manually entered screening inputs are not derived from environmental or hydrostatic load cases.")
+        doc.add_paragraph(f"Pressure input basis: {circumferential_stress.get('pressure_input_basis','UNSPECIFIED')}. Pressure inputs are used only for section membrane stress and do not create additional FEM load effects.")
         doc.add_paragraph("Signed elastic beam-section longitudinal stress and thin-wall hoop membrane estimate only; not shell/solid stress, local stress concentration, external-pressure collapse, or code resistance.")
         angular_rows=circumferential_stress.get("stations",[])
         stride=max(1,(len(angular_rows)+71)//72)
@@ -183,7 +183,7 @@ def export_fem_pdf(model, results, diagrams, stresses, combination=None, circumf
     if circumferential_stress:
         story.extend([Paragraph("Selected PIPE circumferential stress · REVIEW REQUIRED",styles["Heading2"]),
             Paragraph(f"Case {circumferential_stress.get('case_id')} · Member {circumferential_stress.get('member_id')} · station {circumferential_stress.get('station_index')} · x = {circumferential_stress.get('x_m',0.0):.6g} m · N = {circumferential_stress.get('axial_force_N',0.0):.6g} N · My = {circumferential_stress.get('My_Nm',0.0):.6g} Nm · Mz = {circumferential_stress.get('Mz_Nm',0.0):.6g} Nm · p_int = {circumferential_stress.get('internal_pressure_pa',0.0):.6g} Pa · p_ext = {circumferential_stress.get('external_pressure_pa',0.0):.6g} Pa · hoop = {circumferential_stress.get('hoop_normal_stress_Pa',0.0)/1e6:.6g} MPa · samples = {circumferential_stress.get('station_count')}",styles["BodyText"]),
-            Paragraph(f"Pressure input basis: {circumferential_stress.get('pressure_input_basis','UNSPECIFIED')}. Manually entered screening inputs are not derived from environmental or hydrostatic load cases.",styles["BodyText"]),
+            Paragraph(f"Pressure input basis: {circumferential_stress.get('pressure_input_basis','UNSPECIFIED')}. Pressure inputs are used only for section membrane stress and do not create additional FEM load effects.",styles["BodyText"]),
             Paragraph("Elastic beam-section longitudinal stress and thin-wall hoop membrane estimate only; not shell/solid stress, external-pressure collapse, or code resistance.",styles["BodyText"])])
         angular_rows=circumferential_stress.get("stations",[])
         stride=max(1,(len(angular_rows)+35)//36)
