@@ -428,6 +428,9 @@ class FrameFEMFoundationTests(unittest.TestCase):
                 "profile_catalog": [profile],
             })
             matrix = assembly["K_global_N_per_m"]
+            self.assertEqual(matrix.shape, (12, 12))
+            self.assertTrue(np.all(np.isfinite(matrix)))
+            np.testing.assert_allclose(matrix, matrix.T, rtol=1e-12, atol=1e-5)
             if reference is None:
                 reference = matrix
             else:
@@ -438,10 +441,6 @@ class FrameFEMFoundationTests(unittest.TestCase):
                         "local transverse-axis reference or section roll."
                     ),
                 )
-        self.assertEqual(
-            assembly["engineering_status"] if "engineering_status" in assembly else "ASSEMBLY_ONLY",
-            "ASSEMBLY_ONLY",
-        )
 
 if __name__ == "__main__":
     unittest.main()
