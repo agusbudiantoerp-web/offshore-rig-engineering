@@ -393,6 +393,47 @@ class FrameFEMFoundationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not symmetric"):
             stiffness_condition_diagnostic(np.array([[2.0, 0.0], [1.0, 2.0]]))
 
+    def test_circular_pipe_member_end_reversal_preserves_global_stiffness_response_and_reactions(self):
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "B", "x_m": 2.0, "y_m": 3.0, "z_m": 4.0},
+        ]
+        profile = {
+            "profile_id": "CIRCULAR_PIPE", "section_shape": "PIPE",
+            "outer_diameter_m": 0.5, "wall_thickness_m": 0.02,
+            "elastic_modulus_mpa": 200000.0,
+        }
+        load = {"B": [12000.0, -8300.0, 4700.0, 2100.0, -1600.0, 900.0]}
+        restraints = {"A": [True] * 6}
+        outputs = []
+        for start_joint, end_joint in (("A", "B"), ("B", "A")):
+            member = {
+                "member_id": "PIPE_1", "start_joint": start_joint,
+                "end_joint": end_joint, "profile_id": "CIRCULAR_PIPE",
+                "local_y_reference": "GLOBAL_Y", "section_roll_deg": 23.0,
+            }
+            assembly = assemble_global_stiffness({
+                "joints": joints, "members": [member],
+                "profile_catalog": [profile],
+            })
+            result = solve_displacements(assembly, load, restraints)
+            outputs.append((assembly["K_global_N_per_m"], result))
+        np.testing.assert_allclose(
+            outputs[1][0], outputs[0][0], rtol=2e-11, atol=1e-5,
+            err_msg="Reversing circular PIPE member ends changed global stiffness.",
+        )
+        for joint_id in ("A", "B"):
+            np.testing.assert_allclose(
+                outputs[1][1]["joint_displacements"][joint_id],
+                outputs[0][1]["joint_displacements"][joint_id],
+                rtol=2e-11, atol=1e-12,
+            )
+        np.testing.assert_allclose(
+            outputs[1][1]["reactions"]["A"],
+            outputs[0][1]["reactions"]["A"],
+            rtol=2e-11, atol=1e-7,
+        )
+
     def test_circular_pipe_global_response_and_reactions_are_invariant_to_local_frame_rotation(self):
         joints = [
             {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
