@@ -393,5 +393,55 @@ class FrameFEMFoundationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not symmetric"):
             stiffness_condition_diagnostic(np.array([[2.0, 0.0], [1.0, 2.0]]))
 
+    def test_circular_pipe_global_stiffness_is_invariant_to_local_frame_rotation(self):
+        joints = [
+            {"joint_id": "A", "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"joint_id": "B", "x_m": 2.0, "y_m": 3.0, "z_m": 4.0},
+        ]
+        profile = {
+            "profile_id": "CIRCULAR_PIPE",
+            "section_shape": "PIPE",
+            "outer_diameter_m": 0.5,
+            "wall_thickness_m": 0.02,
+            "elastic_modulus_mpa": 200000.0,
+        }
+        reference = None
+        configurations = [
+            ("GLOBAL_X", 0.0),
+            ("GLOBAL_Y", 17.0),
+            ("GLOBAL_Z", 73.0),
+            ("GLOBAL_X", 121.0),
+            ("GLOBAL_Y", 251.0),
+        ]
+        for local_y_reference, roll_deg in configurations:
+            member = {
+                "member_id": "PIPE_1",
+                "start_joint": "A",
+                "end_joint": "B",
+                "profile_id": "CIRCULAR_PIPE",
+                "local_y_reference": local_y_reference,
+                "section_roll_deg": roll_deg,
+            }
+            assembly = assemble_global_stiffness({
+                "joints": joints,
+                "members": [member],
+                "profile_catalog": [profile],
+            })
+            matrix = assembly["K_global_N_per_m"]
+            if reference is None:
+                reference = matrix
+            else:
+                np.testing.assert_allclose(
+                    matrix, reference, rtol=2e-12, atol=1e-5,
+                    err_msg=(
+                        "Circular PIPE stiffness must not depend on arbitrary "
+                        "local transverse-axis reference or section roll."
+                    ),
+                )
+        self.assertEqual(
+            assembly["engineering_status"] if "engineering_status" in assembly else "ASSEMBLY_ONLY",
+            "ASSEMBLY_ONLY",
+        )
+
 if __name__ == "__main__":
     unittest.main()
