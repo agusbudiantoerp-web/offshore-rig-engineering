@@ -312,6 +312,7 @@ if (solved and ass is not None
                 "Mz_Nm": float(d["Mz_Nm"][station_index]),
                 "internal_pressure_pa": float(internal_pressure_mpa) * 1e6,
                 "external_pressure_pa": float(external_pressure_mpa) * 1e6,
+                "pressure_input_basis": "MANUAL_USER_INPUT_NOT_LINKED_TO_HYDROSTATIC_LOAD_CASE",
                 "station_count": int(angular_count),
             }
             c1, c2, c3 = st.columns(3)
