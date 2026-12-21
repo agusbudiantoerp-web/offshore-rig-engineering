@@ -9,7 +9,9 @@ from engineering_validation.geometry.fem_frame import assemble_global_stiffness
 from engineering_validation.geometry.main_structure_model import canonical_model_signature, invalidate_stale_fem_results
 from engineering_validation.geometry.fem_load_cases import build_load_case, solve_load_case, combine_load_cases
 from engineering_validation.geometry.fem_advanced_stress import recover_member_force_diagrams, deform_member_coordinates
-from engineering_validation.geometry.structural_mechanics_screening import pipe_circumferential_stress_distribution
+from engineering_validation.geometry.structural_mechanics_screening import (
+    pipe_circumferential_stress_distribution, hydrostatic_external_pressure_pa,
+)
 from engineering_validation.geometry.fem_report_exports import export_fem_pdf, export_fem_xlsx, export_fem_docx
 from engineering_validation.api_rp_2a_lrfd_fem import build_api_rp_2a_lrfd_fem_combination
 from engineering_validation.api_rp_2a_lrfd_tubular_members import axial_demands_from_fem_end_actions, api_rp_2a_lrfd_tubular_axial_check
@@ -290,7 +292,45 @@ if (solved and ass is not None
             value=0.0, step=0.1, format="%.3f",
             key=f"s5_pipe_external_pressure_{selected}_{mid}",
         )
-        st.caption("Pressure inputs are independent screening inputs for thin-wall membrane stress only; they are not hydrostatic load generation or external-pressure collapse checks.")
+        effective_external_pressure_mpa = float(external_pressure_mpa)
+        pressure_input_basis = "MANUAL_USER_INPUT_NOT_LINKED_TO_HYDROSTATIC_LOAD_CASE"
+        selected_case_config = next(
+            (item for item in cases if str(item.get("case_id")) == str(selected)),
+            {},
+        )
+        if str(selected_case_config.get("type", "")).upper() == "WAVE_MORISON":
+            use_hydrostatic = st.checkbox(
+                "Derive external hydrostatic pressure from this WAVE_MORISON case",
+                value=False,
+                key=f"s5_pipe_hydrostatic_{selected}_{mid}",
+                help="Uses rho*g*max(SWL-z, 0) at the selected member station. This is a gauge-pressure membrane input only; it does not add a new FEM load.",
+            )
+            if use_hydrostatic:
+                joint_by_id = {str(item["joint_id"]): item for item in joints}
+                start_joint = joint_by_id[str(selected_member_row["start_joint"])]
+                end_joint = joint_by_id[str(selected_member_row["end_joint"])]
+                ratio = float(d["x_over_L"][station_index])
+                station_z_m = (
+                    float(start_joint["z_m"])
+                    + ratio * (float(end_joint["z_m"]) - float(start_joint["z_m"]))
+                )
+                water_density = float(selected_case_config.get("water_density_kg_m3", 1025.0))
+                still_water_level = float(selected_case_config.get("still_water_level_m", 0.0))
+                external_pressure_pa = hydrostatic_external_pressure_pa(
+                    station_z_m, still_water_level, water_density,
+                )
+                effective_external_pressure_mpa = external_pressure_pa / 1e6
+                pressure_input_basis = (
+                    "DERIVED_GAUGE_HYDROSTATIC_FROM_WAVE_MORISON_CASE:"
+                    f"{selected};z_m={station_z_m:.6g};SWL_m={still_water_level:.6g};"
+                    f"rho_kg_m3={water_density:.6g}"
+                )
+                st.metric("Derived external hydrostatic pressure", f"{effective_external_pressure_mpa:.6f} MPa")
+                st.caption(
+                    f"Station elevation z = {station_z_m:.4f} m; SWL = {still_water_level:.4f} m. "
+                    "Gauge pressure is rho·g·max(SWL − z, 0)."
+                )
+        st.caption("Pressure contributes only to the thin-wall membrane stress estimate. It does not create additional FEM forces or check external-pressure collapse.")
         try:
             circumferential = pipe_circumferential_stress_distribution(
                 selected_profile,
@@ -298,7 +338,7 @@ if (solved and ass is not None
                 My_Nm=float(d["My_Nm"][station_index]),
                 Mz_Nm=float(d["Mz_Nm"][station_index]),
                 internal_pressure_pa=float(internal_pressure_mpa) * 1e6,
-                external_pressure_pa=float(external_pressure_mpa) * 1e6,
+                external_pressure_pa=float(effective_external_pressure_mpa) * 1e6,
                 station_count=int(angular_count),
             )
             circumferential_report = {
@@ -311,8 +351,8 @@ if (solved and ass is not None
                 "My_Nm": float(d["My_Nm"][station_index]),
                 "Mz_Nm": float(d["Mz_Nm"][station_index]),
                 "internal_pressure_pa": float(internal_pressure_mpa) * 1e6,
-                "external_pressure_pa": float(external_pressure_mpa) * 1e6,
-                "pressure_input_basis": "MANUAL_USER_INPUT_NOT_LINKED_TO_HYDROSTATIC_LOAD_CASE",
+                "external_pressure_pa": float(effective_external_pressure_mpa) * 1e6,
+                "pressure_input_basis": pressure_input_basis,
                 "station_count": int(angular_count),
             }
             c1, c2, c3 = st.columns(3)
