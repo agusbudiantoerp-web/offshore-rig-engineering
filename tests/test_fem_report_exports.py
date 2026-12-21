@@ -48,6 +48,7 @@ def _fixture():
         "station_count": 8,
         "internal_pressure_pa": 1.2e6,
         "external_pressure_pa": 0.3e6,
+        "pressure_input_basis": "MANUAL_USER_INPUT_NOT_LINKED_TO_HYDROSTATIC_LOAD_CASE",
         "net_internal_pressure_Pa": 0.9e6,
         "max_tensile_longitudinal_stress_Pa": 1.5e6,
         "max_compressive_longitudinal_stress_Pa": -0.4e6,
@@ -83,6 +84,8 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn(1.1e6, values)
         self.assertIn(3e6, values)
         self.assertIn("internal_pressure_Pa", values)
+        self.assertIn("pressure_input_basis", values)
+        self.assertIn("MANUAL_USER_INPUT_NOT_LINKED_TO_HYDROSTATIC_LOAD_CASE", values)
         self.assertIn(1.2e6, values)
         self.assertIn("max_tensile_longitudinal_stress_Pa", values)
         self.assertIn(-0.4e6, values)
@@ -97,6 +100,8 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("PIPE-01", text)
         self.assertIn("not shell/solid stress", text)
         self.assertIn("p_int = 1.2e+06 Pa", text)
+        self.assertIn("MANUAL_USER_INPUT_NOT_LINKED_TO_HYDROSTATIC_LOAD_CASE", text)
+        self.assertIn("not derived from environmental or hydrostatic load cases", text)
         self.assertIn("hoop = 3 MPa", text)
         self.assertTrue(any("sigma longitudinal" in cell.text
                             for table in document.tables for row in table.rows
@@ -113,6 +118,8 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("REVIEW REQUIRED", text)
         self.assertIn("external-pressure collapse", text)
         self.assertIn("p_int = 1.2e+06 Pa", text)
+        self.assertIn("MANUAL_USER_INPUT_NOT_LINKED_TO_HYDROSTATIC_LOAD_CASE", text)
+        self.assertIn("not derived from environmental or hydrostatic load cases", text)
         self.assertIn("hoop = 3 MPa", text)
 
 
