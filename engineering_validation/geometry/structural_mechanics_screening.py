@@ -316,13 +316,15 @@ def hydrostatic_external_pressure_pa(
     still_water_level_m: float,
     water_density_kg_m3: float = 1025.0,
     gravity_m_s2: float = 9.80665,
+    water_depth_m: float | None = None,
 ) -> float:
-    """Return gauge hydrostatic pressure at an elevation below still water level.
+    """Return gauge hydrostatic pressure within a still-water column.
 
-    The water column is measured vertically from the supplied still-water level.
-    Pressure is zero at/above that level. This is an external-pressure input
-    estimate only; it does not model seabed surcharge, internal fluid, dynamics,
-    trapped air, marine growth, or external-pressure collapse resistance.
+    Pressure is zero at/above the supplied still-water level. When water depth
+    is supplied, submergence is capped at that depth so a structural point below
+    the seabed is not assigned additional water head. This is an external-
+    pressure input estimate only; it does not model seabed surcharge, internal
+    fluid, dynamics, trapped air, marine growth, or collapse resistance.
     """
     z = float(elevation_m)
     swl = float(still_water_level_m)
@@ -330,7 +332,11 @@ def hydrostatic_external_pressure_pa(
     gravity = _positive(gravity_m_s2, "gravity_m_s2")
     if not math.isfinite(z) or not math.isfinite(swl):
         raise ValueError("Elevation and still-water level must be finite.")
-    return rho * gravity * max(0.0, swl - z)
+    submergence = max(0.0, swl - z)
+    if water_depth_m is not None:
+        depth = _positive(water_depth_m, "water_depth_m")
+        submergence = min(submergence, depth)
+    return rho * gravity * submergence
 
 
 def pipe_circumferential_stress_distribution(
