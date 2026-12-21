@@ -361,6 +361,12 @@ if (solved and ass is not None
             c1.metric("Maximum longitudinal tension", f'{circumferential["max_tensile_longitudinal_stress_Pa"]/1e6:.3f} MPa')
             c2.metric("Maximum longitudinal compression", f'{circumferential["max_compressive_longitudinal_stress_Pa"]/1e6:.3f} MPa')
             c3.metric("Hoop membrane stress", f'{circumferential["hoop_normal_stress_Pa"]/1e6:.3f} MPa')
+            c4, _ = st.columns(2)
+            c4.metric(
+                "Maximum normal-stress-only von Mises",
+                f'{circumferential["max_von_mises_normal_stress_only_Pa"]/1e6:.3f} MPa',
+                help="Uses longitudinal and hoop normal stress only; excludes transverse and torsional shear.",
+            )
             st.caption(
                 f'Station x = {float(d["x_m"][station_index]):.4f} m · '
                 f'N = {float(d["N_N"][station_index]):.4g} N · '
@@ -381,6 +387,11 @@ if (solved and ass is not None
                 y=circumferential_frame["sigma_hoop_Pa"] / 1e6,
                 mode="lines", name="Hoop membrane stress",
             ))
+            circumferential_fig.add_trace(go.Scatter(
+                x=circumferential_frame["theta_deg"],
+                y=circumferential_frame["von_mises_normal_stress_only_Pa"] / 1e6,
+                mode="lines", name="Normal-stress-only von Mises",
+            ))
             circumferential_fig.update_layout(
                 height=380, xaxis_title="Circumferential angle θ (degrees)",
                 yaxis_title="Normal stress (MPa)", hovermode="x unified",
@@ -390,7 +401,7 @@ if (solved and ass is not None
                 "station_index", "theta_deg", "y_m", "z_m",
                 "sigma_axial_Pa", "sigma_bending_My_Pa",
                 "sigma_bending_Mz_Pa", "sigma_longitudinal_Pa",
-                "sigma_hoop_Pa",
+                "sigma_hoop_Pa", "von_mises_normal_stress_only_Pa",
             ]], use_container_width=True, hide_index=True)
             with st.expander("Circumferential stress assumptions and limitations"):
                 st.json({
