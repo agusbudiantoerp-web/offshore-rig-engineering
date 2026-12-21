@@ -316,14 +316,16 @@ if (solved and ass is not None
                 )
                 water_density = float(selected_case_config.get("water_density_kg_m3", 1025.0))
                 still_water_level = float(selected_case_config.get("still_water_level_m", 0.0))
+                water_depth = float(selected_case_config.get("water_depth_m", 0.0))
                 external_pressure_pa = hydrostatic_external_pressure_pa(
                     station_z_m, still_water_level, water_density,
+                    water_depth_m=water_depth,
                 )
                 effective_external_pressure_mpa = external_pressure_pa / 1e6
                 pressure_input_basis = (
                     "DERIVED_GAUGE_HYDROSTATIC_FROM_WAVE_MORISON_CASE:"
                     f"{selected};z_m={station_z_m:.6g};SWL_m={still_water_level:.6g};"
-                    f"rho_kg_m3={water_density:.6g}"
+                    f"rho_kg_m3={water_density:.6g};depth_m={water_depth:.6g}"
                 )
                 st.metric("Derived external hydrostatic pressure", f"{effective_external_pressure_mpa:.6f} MPa")
                 st.caption(
