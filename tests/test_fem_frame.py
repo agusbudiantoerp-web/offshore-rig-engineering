@@ -548,7 +548,7 @@ class FrameFEMFoundationTests(unittest.TestCase):
         # to preserve the same physical local-y/local-z section directions.
         for start_joint, end_joint, roll in (
             ("A", "B", 23.0),
-            ("B", "A", 203.0),
+            ("B", "A", -23.0),
         ):
             model = {
                 "joints": joints,
