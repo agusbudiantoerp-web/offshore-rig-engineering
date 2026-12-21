@@ -53,6 +53,8 @@ def _fixture():
         "max_tensile_longitudinal_stress_Pa": 1.5e6,
         "max_compressive_longitudinal_stress_Pa": -0.4e6,
         "hoop_normal_stress_Pa": 3e6,
+        "max_von_mises_normal_stress_only_Pa": 3.2e6,
+        "max_von_mises_normal_stress_only_station_index": 3,
         "classification": "SIGNED_ELASTIC_PIPE_SECTION_NORMAL_STRESS",
         "engineering_status": "REVIEW REQUIRED",
         "stations": [{
@@ -65,6 +67,7 @@ def _fixture():
             "sigma_bending_Mz_Pa": -1e5,
             "sigma_longitudinal_Pa": 1.1e6,
             "sigma_hoop_Pa": 3e6,
+            "von_mises_normal_stress_only_Pa": 3.2e6,
         } for i in range(8)],
     }
     return model, results, diagrams, {}, section
@@ -88,6 +91,9 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("MANUAL_USER_INPUT_NOT_LINKED_TO_HYDROSTATIC_LOAD_CASE", values)
         self.assertIn(1.2e6, values)
         self.assertIn("max_tensile_longitudinal_stress_Pa", values)
+        self.assertIn("max_von_mises_normal_stress_only_Pa", values)
+        self.assertIn(3.2e6, values)
+        self.assertIn("von_mises_normal_stress_only_Pa", values)
         self.assertIn(-0.4e6, values)
 
     def test_docx_contains_selected_pipe_metadata_and_limitation(self):
@@ -103,6 +109,10 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("MANUAL_USER_INPUT_NOT_LINKED_TO_HYDROSTATIC_LOAD_CASE", text)
         self.assertIn("do not create additional", text)
         self.assertIn("hoop = 3 MPa", text)
+        self.assertIn("Maximum normal-stress-only von Mises = 3.2 MPa", text)
+        self.assertTrue(any("VM normal-only" in cell.text
+                            for table in document.tables for row in table.rows
+                            for cell in row.cells))
         self.assertTrue(any("sigma longitudinal" in cell.text
                             for table in document.tables for row in table.rows
                             for cell in row.cells))
@@ -123,6 +133,8 @@ class FEMReportCircumferentialStressTests(unittest.TestCase):
         self.assertIn("Pressure inputs are used only for section membrane stress", text)
         self.assertIn("do not", text)
         self.assertIn("hoop = 3 MPa", text)
+        self.assertIn("Maximum normal-stress-only von Mises = 3.2 MPa", text)
+        self.assertIn("VM normal-only", text)
 
 
 if __name__ == "__main__":
