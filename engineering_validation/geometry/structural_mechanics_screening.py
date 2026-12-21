@@ -342,6 +342,7 @@ def hydrostatic_external_pressure_pa(
 def pipe_circumferential_stress_distribution(
     profile, axial_force_N=0.0, My_Nm=0.0, Mz_Nm=0.0,
     internal_pressure_pa=0.0, external_pressure_pa=0.0, station_count=72,
+    Vy_N=0.0, Vz_N=0.0, T_Nm=0.0,
 ):
     """Signed elastic longitudinal/hoop normal stress around a PIPE section.
 
@@ -363,6 +364,9 @@ def pipe_circumferential_stress_distribution(
         "axial_force_N": float(axial_force_N),
         "My_Nm": float(My_Nm),
         "Mz_Nm": float(Mz_Nm),
+        "Vy_N": float(Vy_N),
+        "Vz_N": float(Vz_N),
+        "T_Nm": float(T_Nm),
     }
     if not all(math.isfinite(v) for v in values.values()):
         raise ValueError("Axial force and signed bending moments must be finite.")
@@ -374,7 +378,10 @@ def pipe_circumferential_stress_distribution(
     iz = props["Iz_m4"]
     c = d / 2.0
     mean_diameter = d - t
+    mean_radius = mean_diameter / 2.0
+    enclosed_mean_area = math.pi * mean_radius**2
     net_pressure = p_int - p_ext
+    torsional_shear = values["T_Nm"] / (2.0 * enclosed_mean_area * t)
     pressure_longitudinal = net_pressure * mean_diameter / (4.0 * t)
     hoop = net_pressure * mean_diameter / (2.0 * t)
     rows = []
@@ -389,8 +396,19 @@ def pipe_circumferential_stress_distribution(
         # Plane-stress equivalent from the two normal components only. Shear
         # components are deliberately excluded and must not be mistaken for
         # a complete von Mises stress field.
+        # Thin-wall closed circular-section shear flow. The transverse
+        # component integrates to Vy/Vz; Bredt shear is uniform and integrates
+        # to the applied torque. This is an ideal membrane approximation.
+        tau_transverse = (
+            values["Vz_N"] * math.cos(theta) - values["Vy_N"] * math.sin(theta)
+        ) / (math.pi * mean_radius * t)
+        tau_total = tau_transverse + torsional_shear
         vm_normal_only = math.sqrt(
             sigma_longitudinal**2 + hoop**2 - sigma_longitudinal * hoop
+        )
+        vm_with_pipe_shear = math.sqrt(
+            max(0.0, sigma_longitudinal**2 + hoop**2
+                - sigma_longitudinal * hoop + 3.0 * tau_total**2)
         )
         rows.append({
             "station_index": index,
@@ -402,13 +420,19 @@ def pipe_circumferential_stress_distribution(
             "sigma_bending_Mz_Pa": sigma_mz,
             "sigma_longitudinal_Pa": sigma_longitudinal,
             "sigma_hoop_Pa": hoop,
+            "tau_transverse_Pa": tau_transverse,
+            "tau_torsion_Pa": torsional_shear,
+            "tau_total_Pa": tau_total,
             "von_mises_normal_stress_only_Pa": vm_normal_only,
+            "von_mises_with_pipe_shear_Pa": vm_with_pipe_shear,
         })
     longitudinal_values = [row["sigma_longitudinal_Pa"] for row in rows]
     vm_values = [row["von_mises_normal_stress_only_Pa"] for row in rows]
+    vm_shear_values = [row["von_mises_with_pipe_shear_Pa"] for row in rows]
     max_index = max(range(count), key=lambda i: longitudinal_values[i])
     min_index = min(range(count), key=lambda i: longitudinal_values[i])
     vm_max_index = max(range(count), key=lambda i: vm_values[i])
+    vm_shear_max_index = max(range(count), key=lambda i: vm_shear_values[i])
     return {
         "classification": "SIGNED_PIPE_SECTION_NORMAL_STRESS_DISTRIBUTION_NOT_CODE_CHECK",
         "coordinate_convention": "y=c*cos(theta), z=c*sin(theta); sigma_x=N/A+My*z/Iy+Mz*y/Iz",
@@ -420,13 +444,18 @@ def pipe_circumferential_stress_distribution(
         "max_compressive_station_index": min_index,
         "max_von_mises_normal_stress_only_Pa": vm_values[vm_max_index],
         "max_von_mises_normal_stress_only_station_index": vm_max_index,
+        "max_von_mises_with_pipe_shear_Pa": vm_shear_values[vm_shear_max_index],
+        "max_von_mises_with_pipe_shear_station_index": vm_shear_max_index,
+        "max_abs_transverse_shear_Pa": max(abs(row["tau_transverse_Pa"]) for row in rows),
+        "torsional_shear_Pa": torsional_shear,
         "hoop_normal_stress_Pa": hoop,
         "net_internal_pressure_Pa": net_pressure,
         "engineering_status": "REVIEW REQUIRED",
         "limitations": [
             "Elastic beam-section normal stress only; no local shell, weld or joint stress concentration.",
             "Thin-wall closed-end pressure membrane approximation; no thick-cylinder or external-pressure collapse solution.",
-            "The reported normal-stress-only von Mises value excludes transverse and torsional shear; it is not a complete von Mises stress field.",
+            "Pipe shear uses ideal thin-wall closed-circle shear flow for transverse force and Bredt torsion; local shear concentrations, warping, joints and thick-wall effects are excluded.",
+            "The shear-inclusive von Mises estimate is an ideal membrane-section estimate, not a shell/solid FE stress field or code check.",
             "No API RP 2A resistance equation, resistance factor or acceptance criterion is applied.",
         ],
     }
