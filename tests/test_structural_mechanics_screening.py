@@ -375,6 +375,37 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
         )
         self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
 
+    def test_pipe_circumferential_shear_flow_closes_transverse_force_and_torque(self):
+        import math
+        vy, vz, torque = 12500.0, -8300.0, 47000.0
+        count = 720
+        result = pipe_circumferential_stress_distribution(
+            self.profile, Vy_N=vy, Vz_N=vz, T_Nm=torque,
+            station_count=count,
+        )
+        radius = (self.profile["outer_diameter_m"] - self.profile["wall_thickness_m"]) / 2.0
+        thickness = self.profile["wall_thickness_m"]
+        dtheta = 2.0 * math.pi / count
+        force_y = sum(
+            -row["tau_total_Pa"] * math.sin(row["theta_rad"])
+            * thickness * radius * dtheta
+            for row in result["stations"]
+        )
+        force_z = sum(
+            row["tau_total_Pa"] * math.cos(row["theta_rad"])
+            * thickness * radius * dtheta
+            for row in result["stations"]
+        )
+        recovered_torque = sum(
+            row["tau_total_Pa"] * thickness * radius**2 * dtheta
+            for row in result["stations"]
+        )
+        self.assertAlmostEqual(force_y, vy, delta=abs(vy) * 1e-10)
+        self.assertAlmostEqual(force_z, vz, delta=abs(vz) * 1e-10)
+        self.assertAlmostEqual(recovered_torque, torque, delta=abs(torque) * 1e-10)
+        self.assertGreater(result["max_von_mises_with_pipe_shear_Pa"], 0.0)
+        self.assertEqual(result["engineering_status"], "REVIEW REQUIRED")
+
     def test_pipe_circumferential_stress_extrema_converge_with_station_count(self):
         import math
         from engineering_validation.geometry.fem_frame import section_properties
