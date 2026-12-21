@@ -4,6 +4,7 @@ from engineering_validation.geometry.structural_mechanics_screening import (
     tubular_joint_geometry_diagnostics, API_RP_2A_CLAUSE_TRACEABILITY,
     local_buckling_descriptors, tubular_joint_action_distribution,
     combined_load_interaction_screen, pipe_circumferential_stress_distribution,
+    hydrostatic_external_pressure_pa,
 )
 
 class StructuralMechanicsScreeningTests(unittest.TestCase):
@@ -281,6 +282,24 @@ class StructuralMechanicsScreeningTests(unittest.TestCase):
             "signed pointwise stress" in item
             for item in result["limitations"]
         ))
+
+    def test_hydrostatic_external_pressure_matches_water_column(self):
+        pressure = hydrostatic_external_pressure_pa(
+            elevation_m=-12.0, still_water_level_m=0.0,
+            water_density_kg_m3=1025.0, gravity_m_s2=9.80665,
+        )
+        self.assertAlmostEqual(pressure, 1025.0 * 9.80665 * 12.0)
+
+    def test_hydrostatic_external_pressure_is_zero_at_and_above_swl(self):
+        self.assertEqual(hydrostatic_external_pressure_pa(0.0, 0.0), 0.0)
+        self.assertEqual(hydrostatic_external_pressure_pa(3.0, 0.0), 0.0)
+
+    def test_hydrostatic_external_pressure_rejects_invalid_inputs(self):
+        for rho in (0.0, -1.0, float("nan"), float("inf")):
+            with self.subTest(rho=rho), self.assertRaises(ValueError):
+                hydrostatic_external_pressure_pa(-5.0, 0.0, rho)
+        with self.assertRaises(ValueError):
+            hydrostatic_external_pressure_pa(float("nan"), 0.0)
 
     def test_pipe_circumferential_stress_distribution_matches_signed_closed_form(self):
         import math
