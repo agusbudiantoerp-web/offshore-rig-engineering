@@ -386,6 +386,12 @@ def pipe_circumferential_stress_distribution(
         sigma_my = values["My_Nm"] * z / iy
         sigma_mz = values["Mz_Nm"] * y / iz
         sigma_longitudinal = sigma_axial + sigma_my + sigma_mz + pressure_longitudinal
+        # Plane-stress equivalent from the two normal components only. Shear
+        # components are deliberately excluded and must not be mistaken for
+        # a complete von Mises stress field.
+        vm_normal_only = math.sqrt(
+            sigma_longitudinal**2 + hoop**2 - sigma_longitudinal * hoop
+        )
         rows.append({
             "station_index": index,
             "theta_rad": theta,
@@ -396,10 +402,13 @@ def pipe_circumferential_stress_distribution(
             "sigma_bending_Mz_Pa": sigma_mz,
             "sigma_longitudinal_Pa": sigma_longitudinal,
             "sigma_hoop_Pa": hoop,
+            "von_mises_normal_stress_only_Pa": vm_normal_only,
         })
     longitudinal_values = [row["sigma_longitudinal_Pa"] for row in rows]
+    vm_values = [row["von_mises_normal_stress_only_Pa"] for row in rows]
     max_index = max(range(count), key=lambda i: longitudinal_values[i])
     min_index = min(range(count), key=lambda i: longitudinal_values[i])
+    vm_max_index = max(range(count), key=lambda i: vm_values[i])
     return {
         "classification": "SIGNED_PIPE_SECTION_NORMAL_STRESS_DISTRIBUTION_NOT_CODE_CHECK",
         "coordinate_convention": "y=c*cos(theta), z=c*sin(theta); sigma_x=N/A+My*z/Iy+Mz*y/Iz",
@@ -409,13 +418,15 @@ def pipe_circumferential_stress_distribution(
         "max_tensile_station_index": max_index,
         "max_compressive_longitudinal_stress_Pa": longitudinal_values[min_index],
         "max_compressive_station_index": min_index,
+        "max_von_mises_normal_stress_only_Pa": vm_values[vm_max_index],
+        "max_von_mises_normal_stress_only_station_index": vm_max_index,
         "hoop_normal_stress_Pa": hoop,
         "net_internal_pressure_Pa": net_pressure,
         "engineering_status": "REVIEW REQUIRED",
         "limitations": [
             "Elastic beam-section normal stress only; no local shell, weld or joint stress concentration.",
             "Thin-wall closed-end pressure membrane approximation; no thick-cylinder or external-pressure collapse solution.",
-            "No transverse shear or torsional shear distribution is included in these normal-stress stations.",
+            "The reported normal-stress-only von Mises value excludes transverse and torsional shear; it is not a complete von Mises stress field.",
             "No API RP 2A resistance equation, resistance factor or acceptance criterion is applied.",
         ],
     }
